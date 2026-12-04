@@ -1,0 +1,18 @@
+<RCC>
+    <!-- SPDX-FileCopyrightText: 2026 lo3612
+         SPDX-License-Identifier: GPL-3.0-or-later -->
+    <qresource prefix="/qbitra/legal">
+        <file alias="AUTHORS">../../AUTHORS</file>
+        <file alias="COPYING">../../COPYING</file>
+        <file alias="COPYING.GPLv2">../../COPYING.GPLv2</file>
+        <file alias="COPYING.GPLv3">../../COPYING.GPLv3</file>
+        <file alias="THIRD_PARTY_NOTICES.md">../../THIRD_PARTY_NOTICES.md</file>
+        <file alias="NOTICES.txt">../../third_party/qt/NOTICES.txt</file>
+        <file alias="QT_TRANSLATIONS_NOTICES.txt">../../third_party/qt-translations/QT_TRANSLATIONS_NOTICES.txt</file>
+        <file alias="ARTWORK_NOTICES.txt">../../third_party/artwork/ARTWORK_NOTICES.txt</file>
+        <file alias="WINDOWS_RUNTIME_NOTICES.txt">../../third_party/windows/WINDOWS_RUNTIME_NOTICES.txt</file>
+        <file alias="distribution.md">../../doc/distribution.md</file>
+        <file alias="thanks.html">../gui/thanks.html</file>
+        <file alias="translators.html">../gui/translators.html</file>
+    </qresource>
+</RCC>

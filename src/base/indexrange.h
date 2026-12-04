@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (C) 2016 Eugene Shalygin
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*
  * Bittorrent Client using Qt and libtorrent.
  * Copyright (C) 2016  Eugene Shalygin
@@ -73,44 +75,6 @@ public:
     using IndexType = Index;
     using IndexDiffType = IndexDiff;
 
-    class Iterator
-    {
-    public:
-        explicit constexpr Iterator(const IndexType index)
-            : m_index {index}
-        {
-        }
-
-        constexpr Iterator(const Iterator &) = default;
-
-        constexpr IndexType operator*() const
-        {
-            return m_index;
-        }
-
-        constexpr Iterator &operator++()
-        {
-            ++m_index;
-            return *this;
-        }
-
-        constexpr Iterator operator++(int)
-        {
-            const Iterator iter {*this};
-            ++(*this);
-            return iter;
-        }
-
-        // comparing iterators from different containers is undefined behavior in C++ standard library
-        friend constexpr bool operator==(const Iterator &left, const Iterator &right)
-        {
-            return (*left == *right);
-        }
-
-    private:
-        IndexType m_index;
-    };
-
     constexpr IndexRange()
         : m_first {0}
         , m_size {0}
@@ -129,16 +93,6 @@ public:
     {
     }
 
-    constexpr Iterator begin() const
-    {
-        return Iterator {m_first};
-    }
-
-    constexpr Iterator end() const
-    {
-        return Iterator {m_first + m_size};
-    }
-
     constexpr IndexDiffType size() const
     {
         return m_size;
@@ -147,16 +101,6 @@ public:
     constexpr IndexType first() const
     {
         return m_first;
-    }
-
-    constexpr IndexType last() const
-    {
-        return (m_first + m_size - 1);
-    }
-
-    constexpr bool isEmpty() const
-    {
-        return (m_size == 0);
     }
 
 private:

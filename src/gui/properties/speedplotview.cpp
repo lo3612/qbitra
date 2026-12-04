@@ -1,5 +1,10 @@
+// SPDX-FileCopyrightText: Copyright (C) 2026 lo3612
+// SPDX-FileCopyrightText: Copyright (C) 2015 Anton Lashkov <lenton_91@mail.ru>
+// SPDX-FileCopyrightText: Copyright (C) 2021 Prince Gupta <guptaprince8832@gmail.com>
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*
  * Bittorrent Client using Qt and libtorrent.
+ * Copyright (C) 2026 lo3612
  * Copyright (C) 2021 Prince Gupta <guptaprince8832@gmail.com>
  * Copyright (C) 2015 Anton Lashkov <lenton_91@mail.ru>
  *
@@ -29,36 +34,69 @@
 
 #include "speedplotview.h"
 
+#include <algorithm>
 #include <cmath>
+#include <utility>
 
+#include <QCoreApplication>
 #include <QLocale>
 #include <QPainter>
 #include <QPen>
 
-#include "base/bittorrent/session.h"
 #include "base/global.h"
-#include "base/unicodestrings.h"
-#include "base/utils/misc.h"
 
 namespace
 {
+    // Keep the official binary units without linking the local engine's utility module.
+    enum class SizeUnit
+    {
+        Byte, KibiByte, MebiByte, GibiByte, TebiByte, PebiByte, ExbiByte
+    };
+
+    int friendlyUnitPrecision(const SizeUnit unit)
+    {
+        switch (unit)
+        {
+        case SizeUnit::Byte: return 0;
+        case SizeUnit::KibiByte:
+        case SizeUnit::MebiByte: return 1;
+        case SizeUnit::GibiByte: return 2;
+        default: return 3;
+        }
+    }
+
+    QString unitString(const SizeUnit unit, const bool)
+    {
+        const struct { const char *source; const char *comment; } units[] =
+        {
+            QT_TRANSLATE_NOOP3("misc", "B", "bytes"),
+            QT_TRANSLATE_NOOP3("misc", "KiB", "kibibytes (1024 bytes)"),
+            QT_TRANSLATE_NOOP3("misc", "MiB", "mebibytes (1024 kibibytes)"),
+            QT_TRANSLATE_NOOP3("misc", "GiB", "gibibytes (1024 mibibytes)"),
+            QT_TRANSLATE_NOOP3("misc", "TiB", "tebibytes (1024 gibibytes)"),
+            QT_TRANSLATE_NOOP3("misc", "PiB", "pebibytes (1024 tebibytes)"),
+            QT_TRANSLATE_NOOP3("misc", "EiB", "exbibytes (1024 pebibytes)")
+        };
+        const auto &label = units[static_cast<int>(unit)];
+        return QCoreApplication::translate("misc", label.source, label.comment)
+            + QCoreApplication::translate("misc", "/s", "per second");
+    }
+
     // table of supposed nice steps for grid marks to get nice looking quarters of scale
     const qreal roundingTable[] = {1.2, 1.6, 2, 2.4, 2.8, 3.2, 4, 6, 8};
 
     struct SplitValue
     {
         qreal arg = 0;
-        Utils::Misc::SizeUnit unit {};
-        qlonglong sizeInBytes() const
+        SizeUnit unit {};
+        qreal sizeInBytes() const
         {
-            return Utils::Misc::sizeInBytes(arg, unit);
+            return arg * std::pow(1024.0, static_cast<int>(unit));
         }
     };
 
     SplitValue getRoundedYScale(qreal value)
     {
-        using Utils::Misc::SizeUnit;
-
         if (value == 0.0) return {0, SizeUnit::Byte};
         if (value <= 12.0) return {12, SizeUnit::Byte};
 
@@ -89,7 +127,7 @@ namespace
         return {10.0, calculatedUnit};
     }
 
-    QString formatLabel(const qreal argValue, const Utils::Misc::SizeUnit unit)
+    QString formatLabel(const qreal argValue, const SizeUnit unit)
     {
         // check is there need for digits after decimal separator
         const int precision = (argValue < 10) ? friendlyUnitPrecision(unit) : 0;
@@ -98,66 +136,6 @@ namespace
     }
 }
 
-SpeedPlotView::Averager::Averager(const milliseconds duration, const milliseconds resolution)
-    : m_resolution {resolution}
-    , m_maxDuration {duration}
-    , m_sink {static_cast<DataCircularBuffer::size_type>(duration / resolution)}
-{
-    m_lastSampleTime.start();
-}
-
-bool SpeedPlotView::Averager::push(const SampleData &sampleData)
-{
-    // Accumulator overflow will be hit in worst case on longest used averaging span,
-    // defined by resolution. Maximum resolution is 144 seconds
-    // Using int32 for accumulator we get overflow when transfer speed reaches 2^31/144 ~~ 14.2 MBytes/s.
-    // With quint64 this speed limit is 2^64/144 ~~ 114 PBytes/s.
-    // This speed is inaccessible to an ordinary user.
-    ++m_counter;
-    for (int id = UP; id < NB_GRAPHS; ++id)
-        m_accumulator[id] += sampleData[id];
-
-    // system may go to sleep, that can cause very big elapsed interval
-    const milliseconds updateInterval {static_cast<int64_t>(BitTorrent::Session::instance()->refreshInterval() * 1.25)};
-    const milliseconds maxElapsed {std::max(updateInterval, m_resolution)};
-    const milliseconds elapsed {std::min(milliseconds {m_lastSampleTime.elapsed()}, maxElapsed)};
-    if (elapsed < m_resolution)
-        return false; // still accumulating
-
-    // it is time final averaging calculations
-    for (int id = UP; id < NB_GRAPHS; ++id)
-        m_accumulator[id] /= m_counter;
-
-    m_currentDuration += elapsed;
-
-    // remove extra data from front if we reached max duration
-    if (m_currentDuration > m_maxDuration)
-    {
-        // once we go above the max duration never go below that
-        // otherwise it will cause empty space in graphs
-        while (!m_sink.empty()
-               && ((m_currentDuration - m_sink.front().duration) >= m_maxDuration))
-        {
-            m_currentDuration -= m_sink.front().duration;
-            m_sink.pop_front();
-        }
-    }
-
-    // now flush out averaged data
-    Q_ASSERT(m_sink.size() < m_sink.capacity());
-    m_sink.push_back({elapsed, m_accumulator});
-
-    // reset
-    m_accumulator = {};
-    m_counter = 0;
-    m_lastSampleTime.restart();
-    return true;
-}
-
-const SpeedPlotView::DataCircularBuffer &SpeedPlotView::Averager::data() const
-{
-    return m_sink;
-}
 
 SpeedPlotView::SpeedPlotView(QWidget *parent)
     : QGraphicsView {parent}
@@ -199,18 +177,27 @@ void SpeedPlotView::setGraphEnable(GraphID id, bool enable)
     viewport()->update();
 }
 
-void SpeedPlotView::pushPoint(const SpeedPlotView::SampleData &point)
+void SpeedPlotView::setSamples(const QList<TimestampedSample> &samples, const qint64 nowMs)
 {
-    for (Averager *averager : {&m_averager5Min, &m_averager30Min
-                                , &m_averager6Hour, &m_averager12Hour
-                                , &m_averager24Hour})
-    {
-        if (averager->push(point))
-        {
-            if (m_currentAverager == averager)
-                viewport()->update();
-        }
-    }
+    m_samples.assign(samples.cbegin(), samples.cend());
+    setCurrentTime(nowMs);
+}
+
+void SpeedPlotView::appendSample(const TimestampedSample &sample, const qint64 oldestTimestamp, const qint64 nowMs)
+{
+    if (!m_samples.empty() && (m_samples.back().timestamp == sample.timestamp))
+        m_samples.back() = sample;
+    else
+        m_samples.push_back(sample);
+    while (!m_samples.empty() && (m_samples.front().timestamp < oldestTimestamp))
+        m_samples.pop_front();
+    setCurrentTime(nowMs);
+}
+
+void SpeedPlotView::setCurrentTime(const qint64 nowMs)
+{
+    m_nowMs = nowMs;
+    viewport()->update();
 }
 
 void SpeedPlotView::setPeriod(const TimePeriod period)
@@ -219,69 +206,66 @@ void SpeedPlotView::setPeriod(const TimePeriod period)
     {
     case SpeedPlotView::MIN1:
         m_currentMaxDuration = 1min;
-        m_currentAverager = &m_averager5Min;
         break;
     case SpeedPlotView::MIN5:
         m_currentMaxDuration = 5min;
-        m_currentAverager = &m_averager5Min;
         break;
     case SpeedPlotView::MIN30:
         m_currentMaxDuration = 30min;
-        m_currentAverager = &m_averager30Min;
         break;
     case SpeedPlotView::HOUR3:
         m_currentMaxDuration = 3h;
-        m_currentAverager = &m_averager6Hour;
         break;
     case SpeedPlotView::HOUR6:
         m_currentMaxDuration = 6h;
-        m_currentAverager = &m_averager6Hour;
         break;
     case SpeedPlotView::HOUR12:
         m_currentMaxDuration = 12h;
-        m_currentAverager = &m_averager12Hour;
         break;
     case SpeedPlotView::HOUR24:
         m_currentMaxDuration = 24h;
-        m_currentAverager = &m_averager24Hour;
         break;
     }
 
     viewport()->update();
 }
 
-const SpeedPlotView::DataCircularBuffer &SpeedPlotView::currentData() const
+std::deque<SpeedPlotView::TimestampedSample>::const_iterator SpeedPlotView::firstVisibleSample() const
 {
-    return m_currentAverager->data();
+    const qint64 firstTimestamp = m_nowMs - m_currentMaxDuration.count();
+    auto first = std::lower_bound(m_samples.cbegin(), m_samples.cend(), firstTimestamp,
+        [](const TimestampedSample &sample, const qint64 timestamp) { return sample.timestamp < timestamp; });
+    // Keep the segment crossing the left edge; the painter clips it to the current period.
+    if ((first != m_samples.cbegin()) && (first != m_samples.cend()) && !first->breakBefore)
+        --first;
+    return first;
 }
 
 quint64 SpeedPlotView::maxYValue() const
 {
-    const DataCircularBuffer &queue = currentData();
-
     quint64 maxYValue = 0;
+    const auto first = firstVisibleSample();
     for (int id = UP; id < NB_GRAPHS; ++id)
     {
-
         if (!m_properties[static_cast<GraphID>(id)].enable)
             continue;
-
-        milliseconds duration {0};
-        for (int i = static_cast<int>(queue.size()) - 1; i >= 0; --i)
+        for (auto sample = first; sample != m_samples.cend(); ++sample)
         {
-            maxYValue = std::max(maxYValue, queue[i].data[id]);
-            duration += queue[i].duration;
-            if (duration >= m_currentMaxDuration)
+            if (sample->timestamp > m_nowMs)
                 break;
+            if (sample->valid[id])
+                maxYValue = std::max(maxYValue, sample->data[id]);
         }
     }
-
     return maxYValue;
 }
 
 void SpeedPlotView::paintEvent(QPaintEvent *)
 {
     QPainter painter(viewport());
+    // QPainter starts with a black pen; the remote graph follows the effective widget palette.
+    painter.fillRect(viewport()->rect(), palette().brush(QPalette::Base));
+    painter.setPen(palette().color(QPalette::Text));
 
     QRect fullRect = viewport()->rect();
     QRect rect = viewport()->rect();
@@ -322,7 +306,9 @@ void SpeedPlotView::paintEvent(QPaintEvent *)
     QPen gridPen;
     gridPen.setStyle(Qt::DashLine);
     gridPen.setWidthF(1);
-    gridPen.setColor(QColor(128, 128, 128, 128));
+    QColor gridColor = palette().color(QPalette::Text);
+    gridColor.setAlpha(64);
+    gridPen.setColor(gridColor);
     painter.setPen(gridPen);
 
     painter.drawLine(fullRect.left(), rect.top(), rect.right(), rect.top());
@@ -342,38 +328,42 @@ void SpeedPlotView::paintEvent(QPaintEvent *)
     painter.setRenderHints(QPainter::Antialiasing);
 
     // draw graphs
-    // averager is duration based, it may go little above the maxDuration
     painter.setClipping(true);
     painter.setClipRect(rect);
 
-    const DataCircularBuffer &queue = currentData();
-
-    // last point will be drawn at x=0, so we don't need it in the calculation of xTickSize
-    const milliseconds lastDuration {queue.empty() ? 0ms : queue.back().duration};
-    const qreal xTickSize = static_cast<qreal>(rect.width()) / (m_currentMaxDuration - lastDuration).count();
-    const qreal yMultiplier = (niceScale.arg == 0) ? 0 : (static_cast<qreal>(rect.height()) / niceScale.sizeInBytes());
-
+    const qreal xTickSize = static_cast<qreal>(rect.right() - rect.left()) / m_currentMaxDuration.count();
+    // QRect includes both edge pixels; using height() puts the maximum above the clipping rectangle.
+    const qreal yMultiplier = (niceScale.arg == 0) ? 0
+        : (static_cast<qreal>(rect.bottom() - rect.top()) / niceScale.sizeInBytes());
+    const auto first = firstVisibleSample();
     for (int id = UP; id < NB_GRAPHS; ++id)
     {
         if (!m_properties[static_cast<GraphID>(id)].enable)
             continue;
 
-        QList<QPoint> points;
-        milliseconds duration {0};
-
-        for (int i = static_cast<int>(queue.size()) - 1; i >= 0; --i)
-        {
-            const int newX = rect.right() - (duration.count() * xTickSize);
-            const int newY = rect.bottom() - (queue[i].data[id] * yMultiplier);
-            points.push_back(QPoint(newX, newY));
-
-            duration += queue[i].duration;
-            if (duration >= m_currentMaxDuration)
-                break;
-        }
-
         painter.setPen(m_properties[static_cast<GraphID>(id)].pen);
-        painter.drawPolyline(points.data(), points.size());
+        QList<QPointF> points;
+        const auto drawSegment = [&painter, &points]
+        {
+            if (points.size() == 1)
+                painter.drawPoint(points.first());
+            else if (points.size() > 1)
+                painter.drawPolyline(points.constData(), points.size());
+            points.clear();
+        };
+        for (auto sample = first; sample != m_samples.cend(); ++sample)
+        {
+            if (sample->timestamp > m_nowMs)
+                break;
+            if (sample->breakBefore || !sample->valid[id])
+                drawSegment();
+            if (!sample->valid[id])
+                continue;
+            const qreal newX = rect.right() - ((m_nowMs - sample->timestamp) * xTickSize);
+            const qreal newY = rect.bottom() - (sample->data[id] * yMultiplier);
+            points.append(QPointF(newX, newY));
+        }
+        drawSegment();
     }
     painter.setClipping(false);
 
@@ -382,7 +372,7 @@ void SpeedPlotView::paintEvent(QPaintEvent *)
 
     qreal legendHeight = 0;
     int legendWidth = 0;
-    for (const auto &property : asConst(m_properties))
+    for (const auto &property : std::as_const(m_properties))
     {
         if (!property.enable)
             continue;
@@ -393,12 +383,12 @@ void SpeedPlotView::paintEvent(QPaintEvent *)
     }
 
     QRectF legendBackgroundRect(QPoint(legendTopLeft.x() - 4, legendTopLeft.y() - 4), QSizeF(legendWidth + 8, legendHeight + 8));
-    QColor legendBackgroundColor = QWidget::palette().color(QWidget::backgroundRole());
+    QColor legendBackgroundColor = palette().color(QPalette::Base);
     legendBackgroundColor.setAlpha(128);  // 50% transparent
     painter.fillRect(legendBackgroundRect, legendBackgroundColor);
 
     i = 0;
-    for (const auto &property : asConst(m_properties))
+    for (const auto &property : std::as_const(m_properties))
     {
         if (!property.enable)
             continue;

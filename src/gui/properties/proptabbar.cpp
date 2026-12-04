@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: Copyright (C) 2010 Christophe Dumez <chris@qbittorrent.org>
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Qbitra remote-client adaptations; modification notice recorded 2026-11-25.
+// Changes copyright (C) 2026 lo3612. Original notices are retained below.
+
 /*
  * Bittorrent Client using Qt and libtorrent.
  * Copyright (C) 2010  Christophe Dumez <chris@qbittorrent.org>
@@ -34,7 +39,7 @@
 #include <QSpacerItem>
 
 #include "base/global.h"
-#include "gui/uithememanager.h"
+#include "remote/uitememanager.h"
 
 PropTabBar::PropTabBar(QWidget *parent)
     : QHBoxLayout(parent)
@@ -43,58 +48,52 @@ PropTabBar::PropTabBar(QWidget *parent)
     setSpacing(3);
     m_btnGroup = new QButtonGroup(this);
     // General tab
-    QPushButton *mainInfosButton = new QPushButton(
+    QPushButton *mainInfosButton = new QPushButton(tr("General"), parent);
 #ifndef Q_OS_MACOS
-            UIThemeManager::instance()->getIcon(u"help-about"_s, u"document-properties"_s),
+    Remote::setThemedIcon(mainInfosButton, u"help-about"_s);
 #endif
-            tr("General"), parent);
     mainInfosButton->setShortcut(Qt::ALT | Qt::Key_G);
     addWidget(mainInfosButton);
     m_btnGroup->addButton(mainInfosButton, MainTab);
     // Trackers tab
-    QPushButton *trackersButton = new QPushButton(
+    QPushButton *trackersButton = new QPushButton(tr("Trackers"), parent);
 #ifndef Q_OS_MACOS
-            UIThemeManager::instance()->getIcon(u"trackers"_s, u"network-server"_s),
+    Remote::setThemedIcon(trackersButton, u"trackers"_s);
 #endif
-            tr("Trackers"), parent);
     trackersButton->setShortcut(Qt::ALT | Qt::Key_C);
     addWidget(trackersButton);
     m_btnGroup->addButton(trackersButton, TrackersTab);
     // Peers tab
-    QPushButton *peersButton = new QPushButton(
+    QPushButton *peersButton = new QPushButton(tr("Peers"), parent);
 #ifndef Q_OS_MACOS
-            UIThemeManager::instance()->getIcon(u"peers"_s),
+    Remote::setThemedIcon(peersButton, u"peers"_s);
 #endif
-            tr("Peers"), parent);
     peersButton->setShortcut(Qt::ALT | Qt::Key_R);
     addWidget(peersButton);
     m_btnGroup->addButton(peersButton, PeersTab);
     // URL seeds tab
-    QPushButton *URLSeedsButton = new QPushButton(
+    QPushButton *URLSeedsButton = new QPushButton(tr("HTTP Sources"), parent);
 #ifndef Q_OS_MACOS
-            UIThemeManager::instance()->getIcon(u"network-server"_s),
+    Remote::setThemedIcon(URLSeedsButton, u"network-server"_s);
 #endif
-            tr("HTTP Sources"), parent);
     URLSeedsButton->setShortcut(Qt::ALT | Qt::Key_B);
     addWidget(URLSeedsButton);
     m_btnGroup->addButton(URLSeedsButton, URLSeedsTab);
     // Files tab
-    QPushButton *filesButton = new QPushButton(
+    QPushButton *filesButton = new QPushButton(tr("Content"), parent);
 #ifndef Q_OS_MACOS
-            UIThemeManager::instance()->getIcon(u"directory"_s),
+    Remote::setThemedIcon(filesButton, u"directory"_s);
 #endif
-            tr("Content"), parent);
     filesButton->setShortcut(Qt::ALT | Qt::Key_Z);
     addWidget(filesButton);
     m_btnGroup->addButton(filesButton, FilesTab);
     // Spacer
     addItem(new QSpacerItem(0, 0, QSizePolicy::Expanding, QSizePolicy::Fixed));
     // Speed tab
-    QPushButton *speedButton = new QPushButton(
+    QPushButton *speedButton = new QPushButton(tr("Speed"), parent);
 #ifndef Q_OS_MACOS
-            UIThemeManager::instance()->getIcon(u"chart-line"_s),
+    Remote::setThemedIcon(speedButton, u"chart-line"_s);
 #endif
-            tr("Speed"), parent);
     speedButton->setShortcut(Qt::ALT | Qt::Key_D);
     addWidget(speedButton);
     m_btnGroup->addButton(speedButton, SpeedTab);

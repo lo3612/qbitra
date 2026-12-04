@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (C) 2025 Vladimir Golovnev <glassez@yandex.ru>
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*
  * Bittorrent Client using Qt and libtorrent.
  * Copyright (C) 2025  Vladimir Golovnev <glassez@yandex.ru>
@@ -49,5 +51,4 @@ signals:
 
 private:
     QCheckBox *m_caption = nullptr;
-    QWidget *m_filterWidget = nullptr;
 };

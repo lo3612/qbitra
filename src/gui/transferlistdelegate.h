@@ -1,3 +1,9 @@
+// SPDX-FileCopyrightText: Copyright (C) 2006 Christophe Dumez <chris@qbittorrent.org>
+// SPDX-FileCopyrightText: Copyright (C) 2025 Vladimir Golovnev <glassez@yandex.ru>
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Qbitra remote-client adaptations; modification notice recorded 2026-11-25.
+// Changes copyright (C) 2026 lo3612. Original notices are retained below.
+
 /*
  * Bittorrent Client using Qt and libtorrent.
  * Copyright (C) 2025  Vladimir Golovnev <glassez@yandex.ru>
@@ -30,6 +36,8 @@
 #pragma once
 
 #include <QStyledItemDelegate>
+#include <QCache>
+#include <QPixmap>
 
 #include "progressbarpainter.h"
 
@@ -43,8 +51,14 @@ public:
 
     QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override;
     void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override;
+    void setProgressBarFollowsTextColor(bool enabled) { m_progressBarFollowsTextColor = enabled; }
 
 private:
+    void paintCell(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const;
+    bool eventFilter(QObject *object, QEvent *event) override;
+    // Cost is measured in KiB, independently of the number of remote torrents.
+    mutable QCache<QByteArray, QPixmap> m_cellPixmaps {16 * 1024};
     ProgressBarPainter m_progressBarPainter;
     mutable int m_nameColHeight = -1;
+    bool m_progressBarFollowsTextColor = false;
 };

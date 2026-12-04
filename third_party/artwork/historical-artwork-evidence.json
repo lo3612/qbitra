@@ -1,0 +1,209 @@
+{
+  "review_date": "2026-11-25",
+  "limits": "Commits establish repository history, not authorship or missing license grants. Shallow Git history was supplemented with path-specific GitHub API history.",
+  "commits": [
+    {
+      "sha": "6d7c15aa334cd76d57286d02e8f3e9d018282e47",
+      "url": "https://github.com/qbittorrent/qBittorrent/commit/6d7c15aa334cd76d57286d02e8f3e9d018282e47",
+      "author": {
+        "name": "Christophe Dumez",
+        "email": "chris@qbittorrent.org",
+        "date": "2007-08-02T15:24:52Z"
+      },
+      "message": "- Improved about dialog a lot. (broke compatibility with Qt4.2, arnaud will fix this soon)\n- Added a missing file for brazilian translation",
+      "relevant_files": [
+        {
+          "filename": "src/Icons/mascot.png",
+          "status": "added",
+          "sha": "7c6512672a2cb20eaa929ed35edfc9e8e068404e"
+        }
+      ]
+    },
+    {
+      "sha": "2f0bee3b192a489f12fec1c4c4c52db678f44369",
+      "url": "https://github.com/qbittorrent/qBittorrent/commit/2f0bee3b192a489f12fec1c4c4c52db678f44369",
+      "author": {
+        "name": "Christophe Dumez",
+        "email": "chris@qbittorrent.org",
+        "date": "2007-04-03T12:24:12Z"
+      },
+      "message": "- Updated splash screen to v0.10.0",
+      "relevant_files": [
+        {
+          "filename": "src/Icons/splash.jpg",
+          "status": "removed",
+          "sha": "4b0b8dcd8b6c04606c89f530edee98fdb6820acf"
+        },
+        {
+          "filename": "src/Icons/splash.png",
+          "status": "added",
+          "sha": "6cfea5b3c38a840da0ae71bc7fcddd9ff63a793a"
+        }
+      ]
+    },
+    {
+      "sha": "85fd33a619e2e041dfe0e683524a865037cb23ac",
+      "url": "https://github.com/qbittorrent/qBittorrent/commit/85fd33a619e2e041dfe0e683524a865037cb23ac",
+      "author": {
+        "name": "Christophe Dumez",
+        "email": "chris@qbittorrent.org",
+        "date": "2007-04-12T22:17:33Z"
+      },
+      "message": "- Updated to v1.0.0alpha8 (not a v0.10 after all)\n- Added a new splash screen by our graphist but still unfinished",
+      "relevant_files": [
+        {
+          "filename": "src/Icons/splash.png",
+          "status": "modified",
+          "sha": "bc7fd5e19f525e94e1509a563ac351fc4c5fc47b"
+        }
+      ]
+    },
+    {
+      "sha": "3894452840d4487b05d91e82d95cdf59a4526ffc",
+      "url": "https://github.com/qbittorrent/qBittorrent/commit/3894452840d4487b05d91e82d95cdf59a4526ffc",
+      "author": {
+        "name": "Christophe Dumez",
+        "email": "chris@qbittorrent.org",
+        "date": "2009-03-08T10:28:58Z"
+      },
+      "message": "- COSMETIC: Redesigned program preferences\n- COSMETIC: Updated icons set",
+      "relevant_files": [
+        {
+          "filename": "AUTHORS",
+          "status": "modified",
+          "sha": "cb876facdf5aca51843cfc1e93d91ce9e896d017",
+          "patch": "@@ -17,6 +17,11 @@ Images Authors:\n   license: GPLv2\n   url: http://ftp.acc.umu.se/pub/GNOME/sources/gnome-icon-theme\n \n+* files: src/oxygen/*.png\n+  copyright: Oxygen Icon Theme (KDE)\n+  license: LGPL\n+  url: http://www.oxygen-icons.org\n+\n * files: src/Icons/flags/*.png\n   copyright: Open Clip Art Library\n   license: Creative Commons Public Domain Dedication"
+        },
+        {
+          "filename": "src/Icons/skin/mascot.png",
+          "status": "renamed",
+          "sha": "7c6512672a2cb20eaa929ed35edfc9e8e068404e",
+          "previous_filename": "src/Icons/mascot.png"
+        },
+        {
+          "filename": "src/Icons/skin/splash.png",
+          "status": "renamed",
+          "sha": "bb91d724ef3d2e748f669a4ee4db6fd263d99906",
+          "previous_filename": "src/Icons/splash.png"
+        }
+      ]
+    },
+    {
+      "sha": "583b8c60bbfaf27dbab16384da0f9d597eb8febc",
+      "url": "https://github.com/qbittorrent/qBittorrent/commit/583b8c60bbfaf27dbab16384da0f9d597eb8febc",
+      "author": {
+        "name": "Christophe Dumez",
+        "email": "chris@qbittorrent.org",
+        "date": "2010-11-04T19:31:12Z"
+      },
+      "message": "Draw qBittorrent version on splashscreen at run time",
+      "relevant_files": [
+        {
+          "filename": "src/Icons/skin/splash.png",
+          "status": "modified",
+          "sha": "1a1993fd19f32c9337e56744938916e0e370d75f"
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "target": "src/icons/rss_read_article.svg",
+      "introduced_or_replaced_at": "b2d6323034b78fbe4b30e87ce8ffe0340f647cd1",
+      "source_git_blob": "a6d03a21c02df2529ecfb6debafb9be82920e6c6",
+      "comparison": "Same bytes except checkout line endings/final newline",
+      "license_status": "No per-file grant identified in reviewed commit; retain unresolved status.",
+      "next_evidence": "Original contribution or design source with applicable grant; commit authorship alone is insufficient."
+    },
+    {
+      "target": "src/icons/rss_unread_article.svg",
+      "introduced_or_replaced_at": "b2d6323034b78fbe4b30e87ce8ffe0340f647cd1",
+      "source_git_blob": "bdaea551c95c74f87c6253a809b3a4f5833138f7",
+      "comparison": "Same bytes except checkout line endings/final newline",
+      "license_status": "No per-file grant identified in reviewed commit; retain unresolved status.",
+      "next_evidence": "Original contribution or design source with applicable grant; commit authorship alone is insufficient."
+    },
+    {
+      "target": "src/icons/stopped.svg",
+      "introduced_or_replaced_at": "5d1c2496063b41874e85af0145b153e006fc92d3",
+      "source_git_blob": "c113984d117c8559aecf99f3ad72c36c35329e35",
+      "comparison": "Byte-identical to both PR ZIP attachments, including final-newline state.",
+      "license_status": "Original drawing author and per-image license remain unresolved after PR attachment/history review; current Qbitra primitive-based SVG is GPL-3.0-or-later, copyright 2026 lo3612.",
+      "next_evidence": "An original drawing source with applicable license, or explicit original-artist authorization, is required before restoring the upstream path bytes. See stop_icon_review."
+    },
+    {
+      "target": "src/icons/torrent-stop.svg",
+      "introduced_or_replaced_at": "5d1c2496063b41874e85af0145b153e006fc92d3",
+      "source_git_blob": "a5ebe582bb3e6d33f885590343fdd9e69a9bc98d",
+      "comparison": "Byte-identical to both PR ZIP attachments, including final-newline state.",
+      "license_status": "Original drawing author and per-image license remain unresolved after PR attachment/history review; current Qbitra primitive-based SVG is GPL-3.0-or-later, copyright 2026 lo3612.",
+      "next_evidence": "An original drawing source with applicable license, or explicit original-artist authorization, is required before restoring the upstream path bytes. See stop_icon_review."
+    }
+  ],
+  "mascot_intro_authors": {
+    "file": "third_party/artwork/qbt-mascot-intro-AUTHORS.txt",
+    "git_blob": "c4b7c822c9f2cf9cf019f1052448b77ffa14fb3f",
+    "limit": "Lists software developers only; does not identify the mascot artist or per-image terms."
+  },
+  "stop_icon_review": {
+    "review_date": "2026-11-25",
+    "upstream_version": "qBittorrent 5.3.0",
+    "upstream_commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+    "pull_request": "https://github.com/qbittorrent/qBittorrent/pull/20532",
+    "integration_commit": "7304263256acd15eb655ae84c8f810185ea01716",
+    "merge_commit": "5d1c2496063b41874e85af0145b153e006fc92d3",
+    "contribution_roles": [
+      {
+        "account": "xavier2k6",
+        "role": "First attachment provider; not established as original artist.",
+        "evidence": "https://github.com/qbittorrent/qBittorrent/pull/20532#issuecomment-1992405454"
+      },
+      {
+        "account": "stalkerok",
+        "role": "Re-uploaded byte-identical attachment; not established as original artist.",
+        "evidence": "https://github.com/qbittorrent/qBittorrent/pull/20532#issuecomment-1993397539"
+      },
+      {
+        "account": "thalieht",
+        "role": "Integrated the attachment in the PR; original artist not inferred from commit authorship.",
+        "evidence": "https://github.com/qbittorrent/qBittorrent/commit/7304263256acd15eb655ae84c8f810185ea01716"
+      },
+      {
+        "account": "glassez",
+        "role": "Merge co-author and earlier alternative-icon contributor; authorship of the final attachment is not established.",
+        "evidence": "https://github.com/qbittorrent/qBittorrent/pull/20532#issuecomment-1989088042"
+      }
+    ],
+    "attachments": [
+      {
+        "url": "https://github.com/qbittorrent/qBittorrent/files/14577786/stop-icons.zip",
+        "sha256": "6bb19c1df3dc9f798cdec7197deae9cc2d4a7b4ba65bcfd9ae11159d0fc0d5a2"
+      },
+      {
+        "url": "https://github.com/qbittorrent/qBittorrent/files/14581882/stop-icons.zip",
+        "sha256": "6bb19c1df3dc9f798cdec7197deae9cc2d4a7b4ba65bcfd9ae11159d0fc0d5a2"
+      }
+    ],
+    "files": [
+      {
+        "path": "src/icons/stopped.svg",
+        "baseline_git_blob": "c113984d117c8559aecf99f3ad72c36c35329e35",
+        "baseline_sha256": "a64a4c794f257a4866709c5c2042bc6fb76f3f67681ee4198b5f967e5017bfc3",
+        "comparison": "Byte-identical to both PR ZIP attachments, including final-newline state.",
+        "current_input": "Independently drawn Qbitra SVG rect, not the upstream Bezier path."
+      },
+      {
+        "path": "src/icons/torrent-stop.svg",
+        "baseline_git_blob": "a5ebe582bb3e6d33f885590343fdd9e69a9bc98d",
+        "baseline_sha256": "e0f8a6b2a6f10fa3b35151375be336e9b65eb53af2c88b9cf6cf8596beeaea0c",
+        "comparison": "Byte-identical to both PR ZIP attachments, including final-newline state.",
+        "current_input": "Independently drawn Qbitra SVG rect, not the upstream Bezier path."
+      }
+    ],
+    "original_artist": "Unresolved. Provider, re-uploader and integrator roles are verified separately.",
+    "original_license": "Unresolved. The ZIPs contain only two SVGs, without copyright or license metadata. Reviewed PR comments, reviews and introduction/merge patches supply no drawing-source identification or explicit per-image grant. The earlier La-Capitaine pause-icon attribution does not establish the new stop shapes license.",
+    "resolution": "Do not restore the unverified original paths. Use basic solid rounded-square SVG rects in the upstream dimensions and colors, authored for Qbitra by lo3612 in 2026 under GPL-3.0-or-later. Exact Bezier corners are not reproduced.",
+    "current_spdx_license_identifier": "GPL-3.0-or-later",
+    "current_copyright": "2026 lo3612"
+  }
+}

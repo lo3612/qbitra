@@ -1,0 +1,7 @@
+Copyright Free Software Foundation, Inc.
+
+Everyone is permitted to copy and distribute verbatim copies
+of this license document, but changing it is not allowed.
+
+This is the permission printed in the retained GNU license documents.
+It applies to those document texts, not to software using a GNU license.

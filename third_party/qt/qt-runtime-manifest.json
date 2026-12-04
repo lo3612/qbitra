@@ -1,0 +1,1286 @@
+{
+  "scope": "Locally deployed Qt DLLs and their SBOM dependency records; not complete release approval",
+  "sources": {
+    "qtbase": {
+      "source": "git://code.qt.io/qt/qtbase.git@025bdad181de241e81bf853c8a2d7bf3d19261a9",
+      "commit": "025bdad181de241e81bf853c8a2d7bf3d19261a9",
+      "sbom": "qtbase-6.12.0.spdx.json",
+      "sbom_sha256": "ec627100f721386be2a72e904af13f2ef3d52e2714aee3e25db279fc9464884d"
+    },
+    "qtsvg": {
+      "source": "git://code.qt.io/qt/qtsvg.git@883a58532078d003cefef0a549bfe9f885ce41f5",
+      "commit": "883a58532078d003cefef0a549bfe9f885ce41f5",
+      "sbom": "qtsvg-6.12.0.spdx",
+      "sbom_sha256": "91d6106ff3a4052c5ab5cfbc231f5af37389a4e9e5416a1567ee49dda0ba44aa"
+    }
+  },
+  "runtime": [
+    {
+      "path": "generic/qtuiotouchplugin.dll",
+      "module": "qtbase",
+      "sha256": "5de903fa0ca5680243c01b8ed7ad0e6c27a6d00c7b29e0a51f581d32e0cdcde7",
+      "installed_sha256": "5de903fa0ca5680243c01b8ed7ad0e6c27a6d00c7b29e0a51f581d32e0cdcde7",
+      "matches_installation": true,
+      "sbom_sha1": "46cfdc61aaba233cc372a906e54001d79bdc0ef8",
+      "matches_sbom_sha1": false,
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "packages": [
+        "SPDXRef-Package-qtbase-qt-plugin-QTuioTouchPlugin-b62004158ac8",
+        "SPDXRef-Package-qtbase-qt-plugin-QTuioTouchPlugin-b62004158ac8"
+      ]
+    },
+    {
+      "path": "iconengines/qsvgicon.dll",
+      "module": "qtsvg",
+      "sha256": "c7d0c59c3d4a593460a41d08b14a7531cdc215f491678fd036a9854fbf552227",
+      "installed_sha256": "c7d0c59c3d4a593460a41d08b14a7531cdc215f491678fd036a9854fbf552227",
+      "matches_installation": true,
+      "sbom_sha1": "b5f9bd9099c5839a38acbfcdd8a6e98d02533cfb",
+      "matches_sbom_sha1": true,
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "packages": [
+        "SPDXRef-Package-qtsvg-qt-plugin-QSvgIconPlugin-908fa7084ea5"
+      ]
+    },
+    {
+      "path": "imageformats/qgif.dll",
+      "module": "qtbase",
+      "sha256": "a1ea6be36c9aedbc54bf88bf391be85f1477d1d80f831f6eaf6a4d10fac8d027",
+      "installed_sha256": "a1ea6be36c9aedbc54bf88bf391be85f1477d1d80f831f6eaf6a4d10fac8d027",
+      "matches_installation": true,
+      "sbom_sha1": "4de4365292276c2b1b37c57a91e4dad5b615681c",
+      "matches_sbom_sha1": false,
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "packages": [
+        "SPDXRef-Package-qtbase-qt-plugin-QGifPlugin-b62004158ac8",
+        "SPDXRef-Package-qtbase-qt-plugin-QGifPlugin-b62004158ac8"
+      ]
+    },
+    {
+      "path": "imageformats/qico.dll",
+      "module": "qtbase",
+      "sha256": "964b39989a4a8dccd809c39b8e7d5813990aa31676d1d39b18aeea97336ddab7",
+      "installed_sha256": "964b39989a4a8dccd809c39b8e7d5813990aa31676d1d39b18aeea97336ddab7",
+      "matches_installation": true,
+      "sbom_sha1": "08d18f8b112c6425c681821d9d2514ffd0dd406c",
+      "matches_sbom_sha1": false,
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "packages": [
+        "SPDXRef-Package-qtbase-qt-plugin-QICOPlugin-b62004158ac8",
+        "SPDXRef-Package-qtbase-qt-plugin-QICOPlugin-b62004158ac8"
+      ]
+    },
+    {
+      "path": "imageformats/qjpeg.dll",
+      "module": "qtbase",
+      "sha256": "9e67dc18c9f67141f5da20646b63a5ee4a57f8cfdad6b1b3c4c5f70e49ace065",
+      "installed_sha256": "9e67dc18c9f67141f5da20646b63a5ee4a57f8cfdad6b1b3c4c5f70e49ace065",
+      "matches_installation": true,
+      "sbom_sha1": "52bcd5007b7b9945f904dd4062c4680754e224b8",
+      "matches_sbom_sha1": false,
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "packages": [
+        "SPDXRef-Package-qtbase-qt-plugin-QJpegPlugin-b62004158ac8",
+        "SPDXRef-Package-qtbase-qt-plugin-QJpegPlugin-b62004158ac8"
+      ]
+    },
+    {
+      "path": "imageformats/qsvg.dll",
+      "module": "qtsvg",
+      "sha256": "fc4040a62dbc2808322ce9f5be3ca3a899f9ac3a22249e169a082a48f9c0b8e2",
+      "installed_sha256": "fc4040a62dbc2808322ce9f5be3ca3a899f9ac3a22249e169a082a48f9c0b8e2",
+      "matches_installation": true,
+      "sbom_sha1": "f11c543b04fbb54deced526feb6f1d817dc797d4",
+      "matches_sbom_sha1": true,
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "packages": [
+        "SPDXRef-Package-qtsvg-qt-plugin-QSvgPlugin-908fa7084ea5"
+      ]
+    },
+    {
+      "path": "networkinformation/qnetworklistmanager.dll",
+      "module": "qtbase",
+      "sha256": "cc66815a9621f41c7fc4925d320a44f564f5d69722a1a23a731753592e5e8058",
+      "installed_sha256": "cc66815a9621f41c7fc4925d320a44f564f5d69722a1a23a731753592e5e8058",
+      "matches_installation": true,
+      "sbom_sha1": "a52777a6fb01795402948f5f8d4fffea6665ed58",
+      "matches_sbom_sha1": false,
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "packages": [
+        "SPDXRef-Package-qtbase-qt-plugin-QNLMNIPlugin-b62004158ac8",
+        "SPDXRef-Package-qtbase-qt-plugin-QNLMNIPlugin-b62004158ac8"
+      ]
+    },
+    {
+      "path": "platforms/qwindows.dll",
+      "module": "qtbase",
+      "sha256": "12eef54bcdb6711b2722e9cef983d91a54546565a96b684d7bd9e2a7370fde92",
+      "installed_sha256": "12eef54bcdb6711b2722e9cef983d91a54546565a96b684d7bd9e2a7370fde92",
+      "matches_installation": true,
+      "sbom_sha1": "77b5bb29d251962ae3af8232b7e62251e599ad38",
+      "matches_sbom_sha1": false,
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "packages": [
+        "SPDXRef-Package-qtbase-qt-plugin-QWindowsIntegrationPlugin-b62004158ac8",
+        "SPDXRef-Package-qtbase-qt-plugin-QWindowsIntegrationPlugin-b62004158ac8"
+      ]
+    },
+    {
+      "path": "Qt6Core.dll",
+      "module": "qtbase",
+      "sha256": "39175459c4837c8cc0f709a637fb6eadb25d696785109c8393559ec876f02703",
+      "installed_sha256": "39175459c4837c8cc0f709a637fb6eadb25d696785109c8393559ec876f02703",
+      "matches_installation": true,
+      "sbom_sha1": "d08a347b62e41cb417fe7e82c7424dda0933a2f4",
+      "matches_sbom_sha1": false,
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "packages": [
+        "SPDXRef-Package-qtbase-qt-module-Core-b62004158ac8",
+        "SPDXRef-Package-qtbase-qt-module-Core-b62004158ac8"
+      ]
+    },
+    {
+      "path": "Qt6Gui.dll",
+      "module": "qtbase",
+      "sha256": "37c79b48b9cc2d9a03d21410c26fea683d236f9280f5c9aaab85d980759f2835",
+      "installed_sha256": "37c79b48b9cc2d9a03d21410c26fea683d236f9280f5c9aaab85d980759f2835",
+      "matches_installation": true,
+      "sbom_sha1": "80f691f59b755d6e3b29eb8d3c41b3c0a415f2cd",
+      "matches_sbom_sha1": false,
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "packages": [
+        "SPDXRef-Package-qtbase-qt-module-Gui-b62004158ac8",
+        "SPDXRef-Package-qtbase-qt-module-Gui-b62004158ac8"
+      ]
+    },
+    {
+      "path": "Qt6Network.dll",
+      "module": "qtbase",
+      "sha256": "9825558f184c64f639c4b8663650cee0ae8ffe01c18d98ff76f006a02389965f",
+      "installed_sha256": "9825558f184c64f639c4b8663650cee0ae8ffe01c18d98ff76f006a02389965f",
+      "matches_installation": true,
+      "sbom_sha1": "7914ace093ce16f7950e6f0ab7ed4edeee3a6e19",
+      "matches_sbom_sha1": false,
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "packages": [
+        "SPDXRef-Package-qtbase-qt-module-Network-b62004158ac8",
+        "SPDXRef-Package-qtbase-qt-module-Network-b62004158ac8"
+      ]
+    },
+    {
+      "path": "Qt6Svg.dll",
+      "module": "qtsvg",
+      "sha256": "d3c636f993873738bf982d1c36732ea06a1a326f0ac9e5a3ab0b118b96173e1e",
+      "installed_sha256": "d3c636f993873738bf982d1c36732ea06a1a326f0ac9e5a3ab0b118b96173e1e",
+      "matches_installation": true,
+      "sbom_sha1": "aa76386a232839ba6464def82aff1c108e207d87",
+      "matches_sbom_sha1": true,
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "packages": [
+        "SPDXRef-Package-qtsvg-qt-module-Svg-908fa7084ea5"
+      ]
+    },
+    {
+      "path": "Qt6Widgets.dll",
+      "module": "qtbase",
+      "sha256": "74138ca203c378a62367cc398e4dac07dec729b5a121486dbb26109854c17ae5",
+      "installed_sha256": "74138ca203c378a62367cc398e4dac07dec729b5a121486dbb26109854c17ae5",
+      "matches_installation": true,
+      "sbom_sha1": "c97cfd68b04bd506e532aa8c31de2230b20af270",
+      "matches_sbom_sha1": false,
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "packages": [
+        "SPDXRef-Package-qtbase-qt-module-Widgets-b62004158ac8",
+        "SPDXRef-Package-qtbase-qt-module-Widgets-b62004158ac8"
+      ]
+    },
+    {
+      "path": "styles/qmodernwindowsstyle.dll",
+      "module": "qtbase",
+      "sha256": "db5ef23d50d53fa66920baea1240a17dd47c6a6037dc72ee0288b07a3396b2c9",
+      "installed_sha256": "db5ef23d50d53fa66920baea1240a17dd47c6a6037dc72ee0288b07a3396b2c9",
+      "matches_installation": true,
+      "sbom_sha1": "c75117e565f3e8762685e737574461f95cf34d73",
+      "matches_sbom_sha1": false,
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "packages": [
+        "SPDXRef-Package-qtbase-qt-plugin-QModernWindowsStylePlugin-b62004158ac8",
+        "SPDXRef-Package-qtbase-qt-plugin-QModernWindowsStylePlugin-b62004158ac8"
+      ]
+    },
+    {
+      "path": "tls/qcertonlybackend.dll",
+      "module": "qtbase",
+      "sha256": "bf7f2550a0c689ede7b90d71a8d6371c6a01b01a8aba26f0b755f3933fb78fe4",
+      "installed_sha256": "bf7f2550a0c689ede7b90d71a8d6371c6a01b01a8aba26f0b755f3933fb78fe4",
+      "matches_installation": true,
+      "sbom_sha1": "8c90e09d5cf58d224206773f610ee0f6ffb98cfd",
+      "matches_sbom_sha1": false,
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "packages": [
+        "SPDXRef-Package-qtbase-qt-plugin-QTlsBackendCertOnlyPlugin-b62004158ac8",
+        "SPDXRef-Package-qtbase-qt-plugin-QTlsBackendCertOnlyPlugin-b62004158ac8"
+      ]
+    },
+    {
+      "path": "tls/qschannelbackend.dll",
+      "module": "qtbase",
+      "sha256": "f37162f9ff47bc552132314dbf1bf6d436edaee983ec67a9a175cb52e0c38045",
+      "installed_sha256": "f37162f9ff47bc552132314dbf1bf6d436edaee983ec67a9a175cb52e0c38045",
+      "matches_installation": true,
+      "sbom_sha1": "6a3615b7fd370cf7bcdffb36bb44218d93fc6d08",
+      "matches_sbom_sha1": false,
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "packages": [
+        "SPDXRef-Package-qtbase-qt-plugin-QSchannelBackendPlugin-b62004158ac8",
+        "SPDXRef-Package-qtbase-qt-plugin-QSchannelBackendPlugin-b62004158ac8"
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-BundledFreetype-Attribution-freetype-bdf-b62004158ac8",
+      "module": "qtbase",
+      "name": "BundledFreetype_Attribution_freetype-bdf",
+      "version": "unknown",
+      "license_expression": "MIT",
+      "copyright": "Copyright (c) 2000 Computing Research Labs, New Mexico State University\nCopyright (c) 2001-2014 Francesco Zappa Nardelli",
+      "source": "http://www.freetype.org",
+      "notice_files": [
+        "qtbase/LICENSES/MIT.txt",
+        "qtbase/src/3rdparty/freetype/BDF-LICENSE.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-BundledFreetype-Attribution-freetype-pcf-b62004158ac8",
+      "module": "qtbase",
+      "name": "BundledFreetype_Attribution_freetype-pcf",
+      "version": "unknown",
+      "license_expression": "MIT AND MIT-open-group",
+      "copyright": "Copyright (c) 2001, 2012 David Turner, Robert Wilhelm, and Werner Lemberg\nCopyright (c) 2000-2014 Francesco Zappa Nardelli\nCopyright (c) 1990, 1994, 1998 The Open Group",
+      "source": "http://www.freetype.org",
+      "notice_files": [
+        "qtbase/LICENSES/MIT-open-group.txt",
+        "qtbase/LICENSES/MIT.txt",
+        "qtbase/src/3rdparty/freetype/PCF-LICENSE.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-BundledFreetype-Attribution-freetype-zlib-b62004158ac8",
+      "module": "qtbase",
+      "name": "BundledFreetype_Attribution_freetype-zlib",
+      "version": "unknown",
+      "license_expression": "Zlib",
+      "copyright": "Copyright (C) 1995-2024 Jean-loup Gailly and Mark Adler",
+      "source": "http://www.freetype.org",
+      "notice_files": [
+        "qtbase/LICENSES/Zlib.txt",
+        "qtbase/src/3rdparty/freetype/ZLIB-LICENSE.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-BundledPcre2-Attribution-pcre2-sljit-b62004158ac8",
+      "module": "qtbase",
+      "name": "BundledPcre2_Attribution_pcre2-sljit",
+      "version": "10.48",
+      "license_expression": "BSD-2-Clause",
+      "copyright": "Copyright Zoltan Herczeg",
+      "source": "https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.48/pcre2-10.48.tar.bz2",
+      "notice_files": [
+        "qtbase/LICENSES/BSD-2-Clause.txt",
+        "qtbase/src/3rdparty/pcre2/LICENSE-SLJIT"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Core-Attribution-blake2-b62004158ac8",
+      "module": "qtbase",
+      "name": "Core_Attribution_blake2",
+      "version": "ed1974ea83433eba7b2d95c5dcd9ac33cb847913",
+      "license_expression": "CC0-1.0 OR Apache-2.0",
+      "copyright": "Copyright 2012, Samuel Neves <sneves@dei.uc.pt>",
+      "source": "https://github.com/BLAKE2/BLAKE2/tree/ed1974ea83433eba7b2d95c5dcd9ac33cb847913",
+      "notice_files": [
+        "qtbase/LICENSES/Apache-2.0.txt",
+        "qtbase/LICENSES/CC0-1.0.txt",
+        "qtbase/src/3rdparty/blake2/COPYING"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Core-Attribution-doubleconversion-b62004158ac8",
+      "module": "qtbase",
+      "name": "Core_Attribution_doubleconversion",
+      "version": "3.4.0",
+      "license_expression": "BSD-3-Clause",
+      "copyright": "Copyright 2006-2012, the V8 project authors",
+      "source": "https://github.com/google/double-conversion/releases/tag/v3.4.0",
+      "notice_files": [
+        "qtbase/LICENSES/BSD-3-Clause.txt",
+        "qtbase/src/3rdparty/double-conversion/LICENSE"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Core-Attribution-easing-b62004158ac8",
+      "module": "qtbase",
+      "name": "Core_Attribution_easing",
+      "version": "unknown",
+      "license_expression": "BSD-3-Clause",
+      "copyright": "Copyright (c) 2001 Robert Penner",
+      "source": "http://robertpenner.com/easing/",
+      "notice_files": [
+        "qtbase/LICENSES/BSD-3-Clause.txt",
+        "qtbase/src/3rdparty/easing/LICENSE"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Core-Attribution-md4-b62004158ac8",
+      "module": "qtbase",
+      "name": "Core_Attribution_md4",
+      "version": "unknown",
+      "license_expression": "CC0-1.0",
+      "copyright": "Written by Alexander Peslyak - better known as Solar Designer <solar@openwall.com> - in 2001, and placed in the public domain. There's absolutely no warranty.",
+      "source": "NOASSERTION",
+      "notice_files": [
+        "qtbase/LICENSES/CC0-1.0.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Core-Attribution-md5-b62004158ac8",
+      "module": "qtbase",
+      "name": "Core_Attribution_md5",
+      "version": "unknown",
+      "license_expression": "CC0-1.0",
+      "copyright": "Written by Colin Plumb in 1993, no copyright is claimed. Ian Jackson <ian@chiark.greenend.org.uk>.",
+      "source": "NOASSERTION",
+      "notice_files": [
+        "qtbase/LICENSES/CC0-1.0.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Core-Attribution-rfc6234-b62004158ac8",
+      "module": "qtbase",
+      "name": "Core_Attribution_rfc6234",
+      "version": "unknown",
+      "license_expression": "BSD-3-Clause",
+      "copyright": "Copyright (c) 2011 IETF Trust and the persons identified as authors of the code.",
+      "source": "NOASSERTION",
+      "notice_files": [
+        "qtbase/LICENSES/BSD-3-Clause.txt",
+        "qtbase/src/3rdparty/rfc6234/LICENSE"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Core-Attribution-sha1-b62004158ac8",
+      "module": "qtbase",
+      "name": "Core_Attribution_sha1",
+      "version": "unknown",
+      "license_expression": "LicenseRef-SHA1-Public-Domain",
+      "copyright": "Copyright (C) Dominik Reichl <dominik.reichl@t-online.de>\nCopyright (C) 2016 The Qt Company Ltd",
+      "source": "http://www.dominik-reichl.de/projects/csha1/",
+      "notice_files": [
+        "qtbase/LICENSES/LicenseRef-SHA1-Public-Domain.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Core-Attribution-sha3-endian-b62004158ac8",
+      "module": "qtbase",
+      "name": "Core_Attribution_sha3_endian",
+      "version": "1.0.0",
+      "license_expression": "BSD-2-Clause",
+      "copyright": "Copyright (c) 1998-2013, Brian Gladman, Worcester, UK. All rights reserved.",
+      "source": "NOASSERTION",
+      "notice_files": [
+        "qtbase/LICENSES/BSD-2-Clause.txt",
+        "qtbase/src/3rdparty/sha3/BRG_ENDIAN_LICENSE"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Core-Attribution-sha3-keccak-b62004158ac8",
+      "module": "qtbase",
+      "name": "Core_Attribution_sha3_keccak",
+      "version": "3.2",
+      "license_expression": "CC0-1.0",
+      "copyright": "Guido Bertoni, Joan Daemen, Michaël Peeters and Gilles Van Assche.\nTo the extent possible under law, the implementers have waived all copyright\nand related or neighboring rights to the source code in this file.",
+      "source": "NOASSERTION",
+      "notice_files": [
+        "qtbase/LICENSES/CC0-1.0.txt",
+        "qtbase/src/3rdparty/sha3/CC0_LICENSE"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Core-Attribution-siphash-b62004158ac8",
+      "module": "qtbase",
+      "name": "Core_Attribution_siphash",
+      "version": "unknown",
+      "license_expression": "CC0-1.0",
+      "copyright": "Copyright (C) 2012-2014 Jean-Philippe Aumasson\nCopyright (C) 2012-2014 Daniel J. Bernstein <djb@cr.yp.to>\nCopyright (C) 2016 Intel Corporation",
+      "source": "https://raw.githubusercontent.com/veorq/SipHash/adcbf09b1684a718f594faa650ffc56bacdb0777/siphash24.c",
+      "notice_files": [
+        "qtbase/LICENSES/CC0-1.0.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Core-Attribution-tika-mimetypes-b62004158ac8",
+      "module": "qtbase",
+      "name": "Core_Attribution_tika-mimetypes",
+      "version": "c29724782854bb5a319f4a1940d0828a58ace3f9",
+      "license_expression": "Apache-2.0",
+      "copyright": "Copyright 2026 The Apache Software Foundation",
+      "source": "https://github.com/apache/tika/blob/c29724782854bb5a319f4a1940d0828a58ace3f9/tika-core/src/main/resources/org/apache/tika/mime/tika-mimetypes.xml",
+      "notice_files": [
+        "qtbase/LICENSES/Apache-2.0.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Core-Attribution-tinycbor-b62004158ac8",
+      "module": "qtbase",
+      "name": "Core_Attribution_tinycbor",
+      "version": "7.0",
+      "license_expression": "MIT",
+      "copyright": "Copyright (C) 2015-2025 Intel Corporation",
+      "source": "https://github.com/intel/tinycbor/archive/v7.0/tinycbor-7.0.tar.gz",
+      "notice_files": [
+        "qtbase/LICENSES/MIT.txt",
+        "qtbase/src/3rdparty/tinycbor/LICENSE"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Core-Attribution-tlexpected-b62004158ac8",
+      "module": "qtbase",
+      "name": "Core_Attribution_tlexpected",
+      "version": "41d3e1f48d682992a2230b2a715bca38b848b269",
+      "license_expression": "CC0-1.0",
+      "copyright": "To the extent possible under law, Sy Brand has waived all copyright and related or neighboring rights to the expected library. This work is published from: United Kingdom.",
+      "source": "https://github.com/TartanLlama/expected/blob/41d3e1f48d682992a2230b2a715bca38b848b269/include/tl/expected.hpp",
+      "notice_files": [
+        "qtbase/LICENSES/CC0-1.0.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Core-Attribution-unicode-character-database-b62004158ac8",
+      "module": "qtbase",
+      "name": "Core_Attribution_unicode-character-database",
+      "version": "36",
+      "license_expression": "Unicode-3.0",
+      "copyright": "Copyright (C) 1991-2025 Unicode, Inc.",
+      "source": "https://www.unicode.org/ucd/",
+      "notice_files": [
+        "qtbase/LICENSES/Unicode-3.0.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Core-Attribution-unicode-cldr-b62004158ac8",
+      "module": "qtbase",
+      "name": "Core_Attribution_unicode-cldr",
+      "version": "v48.2",
+      "license_expression": "Unicode-3.0",
+      "copyright": "Copyright (C) 2004-2025 Unicode, Inc.",
+      "source": "https://cldr.unicode.org/",
+      "notice_files": [
+        "qtbase/LICENSES/Unicode-3.0.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Gui-Attribution-aglfn-b62004158ac8",
+      "module": "qtbase",
+      "name": "Gui_Attribution_aglfn",
+      "version": "1.7",
+      "license_expression": "BSD-3-Clause",
+      "copyright": "Copyright 2002, 2003, 2005, 2006, 2008, 2010, 2015 Adobe Systems",
+      "source": "https://github.com/adobe-type-tools/agl-aglfn",
+      "notice_files": [
+        "qtbase/LICENSES/BSD-3-Clause.txt",
+        "qtbase/src/gui/text/LICENSE.AGLFN.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Gui-Attribution-d3d12memoryallocator-b62004158ac8",
+      "module": "qtbase",
+      "name": "Gui_Attribution_d3d12memoryallocator",
+      "version": "v3.1.0",
+      "license_expression": "MIT",
+      "copyright": "Copyright (c) 2019-2026 Advanced Micro Devices, Inc. All rights reserved.",
+      "source": "https://github.com/GPUOpen-LibrariesAndSDKs/D3D12MemoryAllocator",
+      "notice_files": [
+        "qtbase/LICENSES/MIT.txt",
+        "qtbase/src/3rdparty/D3D12MemoryAllocator/LICENSE.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Gui-Attribution-emoji-segmenter-b62004158ac8",
+      "module": "qtbase",
+      "name": "Gui_Attribution_emoji-segmenter",
+      "version": "0.4.0",
+      "license_expression": "Apache-2.0",
+      "copyright": "Copyright 2019 Google LLC",
+      "source": "https://github.com/google/emoji-segmenter/releases/tag/0.4.0",
+      "notice_files": [
+        "qtbase/LICENSES/Apache-2.0.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Gui-Attribution-grayraster-b62004158ac8",
+      "module": "qtbase",
+      "name": "Gui_Attribution_grayraster",
+      "version": "unknown",
+      "license_expression": "FTL OR GPL-2.0-only",
+      "copyright": "Copyright 2000-2016 by David Turner, Robert Wilhelm, and Werner Lemberg.",
+      "source": "http://www.freetype.org",
+      "notice_files": [
+        "qtbase/LICENSES/FTL.txt",
+        "qtbase/LICENSES/GPL-2.0-only.txt",
+        "qtbase/src/3rdparty/freetype/LICENSE.txt",
+        "qtbase/src/3rdparty/freetype/docs/FTL.TXT",
+        "qtbase/src/3rdparty/freetype/docs/GPLv2.TXT"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Gui-Attribution-icc-srgb-color-profile-b62004158ac8",
+      "module": "qtbase",
+      "name": "Gui_Attribution_icc-srgb-color-profile",
+      "version": "unknown",
+      "license_expression": "LicenseRef-ICC-License",
+      "copyright": "Copyright International Color Consortium, 2015",
+      "source": "http://www.color.org/",
+      "notice_files": [
+        "qtbase/LICENSES/LicenseRef-ICC-License.txt",
+        "qtbase/src/3rdparty/icc/LICENSE.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Gui-Attribution-md4c-b62004158ac8",
+      "module": "qtbase",
+      "name": "Gui_Attribution_md4c",
+      "version": "0.5.3",
+      "license_expression": "MIT",
+      "copyright": "Copyright © 2016-2024 Martin Mitáš",
+      "source": "https://github.com/mity/md4c/releases/tag/release-0.5.3",
+      "notice_files": [
+        "qtbase/LICENSES/MIT.txt",
+        "qtbase/src/3rdparty/md4c/LICENSE.md"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Gui-Attribution-opengl-es2-headers-b62004158ac8",
+      "module": "qtbase",
+      "name": "Gui_Attribution_opengl-es2-headers",
+      "version": "Revision 27673",
+      "license_expression": "MIT",
+      "copyright": "Copyright (c) 2013-2014 The Khronos Group Inc.",
+      "source": "https://www.khronos.org/",
+      "notice_files": [
+        "qtbase/LICENSES/MIT.txt",
+        "qtbase/src/gui/opengl/LICENSE.KHRONOS.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Gui-Attribution-opengl-headers-b62004158ac8",
+      "module": "qtbase",
+      "name": "Gui_Attribution_opengl-headers",
+      "version": "Revision 27684",
+      "license_expression": "MIT",
+      "copyright": "Copyright (c) 2013-2014 The Khronos Group Inc.",
+      "source": "https://www.khronos.org/",
+      "notice_files": [
+        "qtbase/LICENSES/MIT.txt",
+        "qtbase/src/gui/opengl/LICENSE.KHRONOS.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Gui-Attribution-rhi-miniengine-d3d12-mipmap-b62004158ac8",
+      "module": "qtbase",
+      "name": "Gui_Attribution_rhi-miniengine-d3d12-mipmap",
+      "version": "0aa79bad78992da0b6a8279ddb9002c1753cb849",
+      "license_expression": "MIT",
+      "copyright": "Copyright (c) 2015 Microsoft",
+      "source": "https://github.com/microsoft/DirectX-Graphics-Samples",
+      "notice_files": [
+        "qtbase/LICENSES/MIT.txt",
+        "qtbase/src/gui/rhi/LICENSE.MiniEngine.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Gui-Attribution-smooth-scaling-algorithm-b62004158ac8",
+      "module": "qtbase",
+      "name": "Gui_Attribution_smooth-scaling-algorithm",
+      "version": "unknown",
+      "license_expression": "BSD-2-Clause AND Imlib2",
+      "copyright": "Copyright (C) 2004, 2005 Daniel M. Duley.\n(C) Carsten Haitzler and various contributors.\n(C) Willem Monsuwe <willem@stack.nl>",
+      "source": "NOASSERTION",
+      "notice_files": [
+        "qtbase/LICENSES/BSD-2-Clause.txt",
+        "qtbase/LICENSES/Imlib2.txt",
+        "qtbase/src/gui/painting/LICENSE.QIMAGETRANSFORM.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Gui-Attribution-vulkan-xml-spec-b62004158ac8",
+      "module": "qtbase",
+      "name": "Gui_Attribution_vulkan-xml-spec",
+      "version": "1.4.308",
+      "license_expression": "Apache-2.0 OR MIT",
+      "copyright": "Copyright (c) 2015-2025 The Khronos Group Inc.",
+      "source": "https://www.khronos.org/",
+      "notice_files": [
+        "qtbase/LICENSES/Apache-2.0.txt",
+        "qtbase/LICENSES/MIT.txt",
+        "qtbase/src/gui/vulkan/LICENSE.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Gui-Attribution-vulkanmemoryallocator-b62004158ac8",
+      "module": "qtbase",
+      "name": "Gui_Attribution_vulkanmemoryallocator",
+      "version": "3.3.0",
+      "license_expression": "MIT",
+      "copyright": "Copyright (c) 2017-2025 Advanced Micro Devices, Inc. All rights reserved.",
+      "source": "https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator",
+      "notice_files": [
+        "qtbase/LICENSES/MIT.txt",
+        "qtbase/src/3rdparty/VulkanMemoryAllocator/LICENSE.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Gui-Attribution-webgradients-b62004158ac8",
+      "module": "qtbase",
+      "name": "Gui_Attribution_webgradients",
+      "version": "unknown",
+      "license_expression": "MIT",
+      "copyright": "Copyright (c) 2017 itmeo",
+      "source": "https://webgradients.com/",
+      "notice_files": [
+        "qtbase/LICENSES/MIT.txt",
+        "qtbase/util/gradientgen/LICENSE.WEBGRADIENTS.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Gui-Attribution-xserverhelper-b62004158ac8",
+      "module": "qtbase",
+      "name": "Gui_Attribution_xserverhelper",
+      "version": "unknown",
+      "license_expression": "X11 AND HPND",
+      "copyright": "Copyright (c) 1987, 1988 X Consortium\nCopyright 1987, 1988 by Digital Equipment Corporation, Maynard, Massachusetts.",
+      "source": "https://www.x.org/",
+      "notice_files": [
+        "qtbase/LICENSES/HPND.txt",
+        "qtbase/LICENSES/X11.txt",
+        "qtbase/src/gui/painting/LICENSE.XCONSORTIUM.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Gui-Attribution-xsvg-b62004158ac8",
+      "module": "qtbase",
+      "name": "Gui_Attribution_xsvg",
+      "version": "unknown",
+      "license_expression": "HPND-sell-variant",
+      "copyright": "Copyright 2002 USC/Information Sciences Institute",
+      "source": "NOASSERTION",
+      "notice_files": [
+        "qtbase/src/gui/util/LICENSE.XSVG.txt",
+        "qtsvg/LICENSES/HPND-sell-variant.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Gui-Attribution-zlib-b62004158ac8",
+      "module": "qtbase",
+      "name": "Gui_Attribution_zlib",
+      "version": "1.3.2",
+      "license_expression": "Zlib",
+      "copyright": "(C) 1995-2026 Jean-loup Gailly and Mark Adler",
+      "source": "https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz",
+      "notice_files": [
+        "qtbase/LICENSES/Zlib.txt",
+        "qtbase/src/3rdparty/zlib/LICENSE"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Network-Attribution-libpsl-b62004158ac8",
+      "module": "qtbase",
+      "name": "Network_Attribution_libpsl",
+      "version": "664f3dc85259ec65e30248a61fa1c45b7b0e4c3f",
+      "license_expression": "BSD-3-Clause",
+      "copyright": "Copyright 2014-2016 The Chromium Authors. All rights reserved.",
+      "source": "https://github.com/rockdaboot/libpsl",
+      "notice_files": [
+        "qtbase/LICENSES/BSD-3-Clause.txt",
+        "qtbase/src/3rdparty/libpsl/src/LICENSE.chromium"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Network-Attribution-psl-data-b62004158ac8",
+      "module": "qtbase",
+      "name": "Network_Attribution_psl-data",
+      "version": "2026-05-14_08-35-31_UTC",
+      "license_expression": "MPL-2.0",
+      "copyright": "The list was originally provided by Jo Hermans <jo.hermans@gmail.com>.\nIt is now maintained on github (https://github.com/publicsuffix/list).",
+      "source": "https://publicsuffix.org/list/public_suffix_list.dat",
+      "notice_files": [
+        "qtbase/LICENSES/MPL-2.0.txt",
+        "qtbase/src/3rdparty/libpsl/PSL-LICENSE.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Network-Attribution-zlib-b62004158ac8",
+      "module": "qtbase",
+      "name": "Network_Attribution_zlib",
+      "version": "1.3.2",
+      "license_expression": "Zlib",
+      "copyright": "(C) 1995-2026 Jean-loup Gailly and Mark Adler",
+      "source": "https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz",
+      "notice_files": [
+        "qtbase/LICENSES/Zlib.txt",
+        "qtbase/src/3rdparty/zlib/LICENSE"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Platform-Attribution-extra-cmake-modules-b62004158ac8",
+      "module": "qtbase",
+      "name": "Platform_Attribution_extra-cmake-modules",
+      "version": "5.84.0",
+      "license_expression": "BSD-3-Clause",
+      "copyright": "Copyright © 2011-2018 The KDE community",
+      "source": "https://api.kde.org/ecm/",
+      "notice_files": [
+        "qtbase/LICENSES/BSD-3-Clause.txt",
+        "qtbase/cmake/3rdparty/extra-cmake-modules/COPYING-CMAKE-SCRIPTS"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-Platform-Attribution-kwin-b62004158ac8",
+      "module": "qtbase",
+      "name": "Platform_Attribution_kwin",
+      "version": "5.13.4",
+      "license_expression": "BSD-3-Clause",
+      "copyright": "Copyright 2014 Alex Merry <alex.merry@kde.org>\nCopyright 2014 Martin Gräßlin <mgraesslin@kde.org>\nCopyright (c) 2006,2007 Laurent Montel, <montel@kde.org>",
+      "source": "https://www.kde.org/",
+      "notice_files": [
+        "qtbase/LICENSES/BSD-3-Clause.txt",
+        "qtbase/cmake/3rdparty/kwin/COPYING-CMAKE-SCRIPTS"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-3rdparty-sources-QWindowsIntegrationPlugin-Attribution-wintab-b62004158ac8",
+      "module": "qtbase",
+      "name": "QWindowsIntegrationPlugin_Attribution_wintab",
+      "version": "unknown",
+      "license_expression": "LicenseRef-Lcs-Telegraphics",
+      "copyright": "Copyright 1991-1998 by LCS/Telegraphics.",
+      "source": "NOASSERTION",
+      "notice_files": [
+        "qtbase/LICENSES/LicenseRef-Lcs-Telegraphics.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-bundled-3rdparty-module-BundledFreetype-b62004158ac8",
+      "module": "qtbase",
+      "name": "BundledFreetype",
+      "version": "2.14.3",
+      "license_expression": "FTL OR GPL-2.0-only",
+      "copyright": "Copyright (c) 2007-2014 Adobe Systems Incorporated\nCopyright (c) 2004-2026 Albert Chin-A-Young\nCopyright (c) 2018-2026 Armin Hasitzka, David Turner, Robert Wilhelm, and Werner Lemberg\nCopyright (c) 2000 Computing Research Labs, New Mexico State University\nCopyright (c) 1996-2026 David Turner, Robert Wilhelm, Dominik Röttsches, and Werner Lemberg\nCopyright (c) 2004-2026 David Turner, Robert Wilhelm, Werner Lemberg and George Williams\nCopyright (c) 2022-2026 David Turner, Robert Wilhelm, Werner Lemberg, and Moazin Khatti\nCopyright (c) 2008-2026 David Turner, Robert Wilhelm, Werner Lemberg, and suzuki toshiya\nCopyright (c) 2003-2026 David Turner, Robert Wilhelm, and Werner Lemberg\nCopyright (c) 2005-2026 David Turner\nCopyright (c) 2007-2026 Derek Clegg and Michael Toftdal\nCopyright (c) 2007 Dmitry Timoshkov for Codeweavers\nCopyright (c) 2001-2015 Francesco Zappa Nardelli\nCopyright (c) 2005, 2007, 2008, 2013 George Williams\nCopyright (c) 2013-2026 Google, Inc. Google Author(s) Behdad Esfahbod and Stuart Gill\nCopyright (c) 2013-2022 Google, Inc.\nCopyright (c) 2003 Huw D M Davies for Codeweavers\nCopyright (c) 2010-2026 Joel Klinghed\nCopyright (c) 1996-2026 Just van Rossum, David Turner, Robert Wilhelm, and Werner Lemberg\nCopyright (c) 2003-2026 Masatake YAMATO and Redhat K.K.\nCopyright (c) 2004-2026 Masatake YAMATO, Redhat K.K, David Turner, Robert Wilhelm, and Werner Lemberg\nCopyright (c) 2019-2026 Nikhil Ramakrishnan, David Turner, Robert Wilhelm, and Werner Lemberg\nCopyright (c) 2009-2026 Oran Agra and Mickey Gabel\nCopyright (c) 2007-2026 Rahul Bhalerao <rahul.bhalerao@redhat.com>\nCopyright (c) 2002-2026 Roberto Alameda\nCopyright (c) 2015-2026 Werner Lemberg\nCopyright (c) 2004-2026 suzuki toshiya, Masatake YAMATO, Red Hat K.K., David Turner, Robert Wilhelm, and Werner Lemberg\nCopyright (c) 2019 nyorain\nCopyright (c) 2022-2026 David Turner, Robert Wilhelm, Werner Lemberg, George Williams, and Dominik Röttsches\nCopyright (C) 2009, 2023  Red Hat, Inc.",
+      "source": "https://download.savannah.gnu.org/releases/freetype/freetype-2.14.3.tar.gz",
+      "notice_files": [
+        "qtbase/LICENSES/FTL.txt",
+        "qtbase/LICENSES/GPL-2.0-only.txt",
+        "qtbase/src/3rdparty/freetype/LICENSE.txt",
+        "qtbase/src/3rdparty/freetype/docs/FTL.TXT",
+        "qtbase/src/3rdparty/freetype/docs/GPLv2.TXT"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-bundled-3rdparty-module-BundledHarfbuzz-b62004158ac8",
+      "module": "qtbase",
+      "name": "BundledHarfbuzz",
+      "version": "14.5.0",
+      "license_expression": "MIT",
+      "copyright": "Copyright © 2010-2022  Google, Inc.\nCopyright © 2015-2020  Ebrahim Byagowi\nCopyright © 2019,2020  Facebook, Inc.\nCopyright © 2012,2015  Mozilla Foundation\nCopyright © 2011  Codethink Limited\nCopyright © 2008,2010  Nokia Corporation and/or its subsidiary(-ies)\nCopyright © 2009  Keith Stribley\nCopyright © 2011  Martin Hosken and SIL International\nCopyright © 2007  Chris Wilson\nCopyright © 2005,2006,2020,2021,2022,2023  Behdad Esfahbod\nCopyright © 2004,2007,2008,2009,2010,2013,2021,2022,2023  Red Hat, Inc.\nCopyright © 1998-2005  David Turner and Werner Lemberg\nCopyright © 2016  Igalia S.L.\nCopyright © 2022  Matthias Clasen\nCopyright © 2018,2021  Khaled Hosny\nCopyright © 2018,2019,2020  Adobe, Inc\nCopyright © 2013-2015  Alexei Podtelezhnikov",
+      "source": "https://github.com/harfbuzz/harfbuzz/releases/tag/14.5.0",
+      "notice_files": [
+        "qtbase/LICENSES/MIT.txt",
+        "qtbase/src/3rdparty/harfbuzz-ng/COPYING"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-bundled-3rdparty-module-BundledLibjpeg-b62004158ac8",
+      "module": "qtbase",
+      "name": "BundledLibjpeg",
+      "version": "3.2.0",
+      "license_expression": "IJG AND BSD-3-Clause",
+      "copyright": "Copyright (C) 2009-2026 D. R. Commander\nCopyright (C) 1991-1998 Thomas G. Lane\nCopyright (C) 2009 Pierre Ossman for Cendio AB\nCopyright (C) 1999-2006 MIYASAKA Masaru\nCopyright (C) 1999 Ken Murchison\nCopyright (C) 2015-2016, 2018, 2022 Matthieu Darbois\nCopyright (C) 2018 Matthias Räncker\nCopyright (C) 2019-2020 Arm Limited\nCopyright (C) 2022 Felix Hanau\nCopyright (C) 1997-1998 Thomas G. Lane, Todd Newman\nCopyright (C) 2021 Alex Richardson\nCopyright (C) 2015, 2020 Google, Inc.\nCopyright (C) 2013 Linaro Limited\nCopyright (C) 2014 Olle Liljenzin\nCopyright (C) 1991-2020 Thomas G. Lane, Guido Vollbeding\n",
+      "source": "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.0/libjpeg-turbo-3.2.0.tar.gz",
+      "notice_files": [
+        "qtbase/LICENSES/BSD-3-Clause.txt",
+        "qtbase/LICENSES/IJG.txt",
+        "qtbase/src/3rdparty/libjpeg/COPYRIGHT.txt",
+        "qtbase/src/3rdparty/libjpeg/LICENSE",
+        "qtbase/src/3rdparty/libjpeg/ijg-license.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-bundled-3rdparty-module-BundledLibpng-b62004158ac8",
+      "module": "qtbase",
+      "name": "BundledLibpng",
+      "version": "1.6.58",
+      "license_expression": "Libpng AND libpng-2.0",
+      "copyright": "Copyright (c) 1995-2026 The PNG Reference Library Authors\nCopyright (c) 2000-2026 Cosmin Truta\nCopyright (c) 1998-2018 Glenn Randers-Pehrson\nCopyright (c) 1996-1997 Andreas Dilger\nCopyright (c) 1995-1996 Guy Eric Schalnat, Group 42, Inc.\nCopyright (c) 2000-2017 Simon-Pierre Cadieux\nCopyright (c) 2000-2017 Eric S. Raymond\nCopyright (c) 2000-2017 Mans Rullgard\nCopyright (c) 2000-2017 Gilles Vollant\nCopyright (c) 2000-2017 James Yu\nCopyright (c) 2000-2017 Mandar Sahastrabuddhe\nCopyright (c) 1998-2000 Tom Lane\nCopyright (c) 1998-2000 Willem van Schaik\nCopyright (c) 1996-1997 John Bowler\nCopyright (c) 1996-1997 Kevin Bracey\nCopyright (c) 1996-1997 Sam Bushell\nCopyright (c) 1996-1997 Magnus Holmgren\nCopyright (c) 1996-1997 Greg Roelofs\nCopyright (c) 1996-1997 Tom Tanner\nCopyright (c) 1995-1996 Dave Martindale\nCopyright (c) 1995-1996 Paul Schmidt\nCopyright (c) 1995-1996 Tim Wegner",
+      "source": "https://download.sourceforge.net/libpng/libpng-1.6.58.tar.xz",
+      "notice_files": [
+        "qtbase/LICENSES/Libpng.txt",
+        "qtbase/LICENSES/libpng-2.0.txt",
+        "qtbase/src/3rdparty/libpng/LICENSE"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-bundled-3rdparty-module-BundledPcre2-b62004158ac8",
+      "module": "qtbase",
+      "name": "BundledPcre2",
+      "version": "10.48",
+      "license_expression": "LicenseRef-BSD-3-Clause-with-PCRE2-Binary-Like-Packages-Exception",
+      "copyright": "Copyright (c) 1997-2007 University of Cambridge\nCopyright (c) 2007-2024 Philip Hazel\nCopyright (c) 2010-2024 Zoltan Herczeg",
+      "source": "https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.48/pcre2-10.48.tar.bz2",
+      "notice_files": [
+        "qtbase/LICENSES/LicenseRef-BSD-3-Clause-with-PCRE2-Binary-Like-Packages-Exception.txt",
+        "qtbase/src/3rdparty/pcre2/LICENCE.md"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-bundled-3rdparty-module-BundledZLIB-b62004158ac8",
+      "module": "qtbase",
+      "name": "BundledZLIB",
+      "version": "1.3.2",
+      "license_expression": "Zlib",
+      "copyright": "(C) 1995-2026 Jean-loup Gailly and Mark Adler",
+      "source": "https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz",
+      "notice_files": [
+        "qtbase/LICENSES/Zlib.txt",
+        "qtbase/src/3rdparty/zlib/LICENSE"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-module-Core-b62004158ac8",
+      "module": "qtbase",
+      "name": "Core",
+      "version": "6.12.0",
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+      "source": "git://code.qt.io/qt/qtbase.git@025bdad181de241e81bf853c8a2d7bf3d19261a9",
+      "notice_files": [
+        "qtbase/LICENSES/GPL-2.0-only.txt",
+        "qtbase/LICENSES/GPL-3.0-only.txt",
+        "qtbase/LICENSES/LGPL-3.0-only.txt",
+        "qtbase/LICENSES/LicenseRef-Qt-Commercial.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-module-GlobalConfigPrivate-b62004158ac8",
+      "module": "qtbase",
+      "name": "GlobalConfigPrivate",
+      "version": "6.12.0",
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+      "source": "git://code.qt.io/qt/qtbase.git@025bdad181de241e81bf853c8a2d7bf3d19261a9",
+      "notice_files": [
+        "qtbase/LICENSES/GPL-2.0-only.txt",
+        "qtbase/LICENSES/GPL-3.0-only.txt",
+        "qtbase/LICENSES/LGPL-3.0-only.txt",
+        "qtbase/LICENSES/LicenseRef-Qt-Commercial.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-module-Gui-b62004158ac8",
+      "module": "qtbase",
+      "name": "Gui",
+      "version": "6.12.0",
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+      "source": "git://code.qt.io/qt/qtbase.git@025bdad181de241e81bf853c8a2d7bf3d19261a9",
+      "notice_files": [
+        "qtbase/LICENSES/GPL-2.0-only.txt",
+        "qtbase/LICENSES/GPL-3.0-only.txt",
+        "qtbase/LICENSES/LGPL-3.0-only.txt",
+        "qtbase/LICENSES/LicenseRef-Qt-Commercial.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-module-Network-b62004158ac8",
+      "module": "qtbase",
+      "name": "Network",
+      "version": "6.12.0",
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+      "source": "git://code.qt.io/qt/qtbase.git@025bdad181de241e81bf853c8a2d7bf3d19261a9",
+      "notice_files": [
+        "qtbase/LICENSES/GPL-2.0-only.txt",
+        "qtbase/LICENSES/GPL-3.0-only.txt",
+        "qtbase/LICENSES/LGPL-3.0-only.txt",
+        "qtbase/LICENSES/LicenseRef-Qt-Commercial.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-module-OpenGL-b62004158ac8",
+      "module": "qtbase",
+      "name": "OpenGL",
+      "version": "6.12.0",
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+      "source": "git://code.qt.io/qt/qtbase.git@025bdad181de241e81bf853c8a2d7bf3d19261a9",
+      "notice_files": [
+        "qtbase/LICENSES/GPL-2.0-only.txt",
+        "qtbase/LICENSES/GPL-3.0-only.txt",
+        "qtbase/LICENSES/LGPL-3.0-only.txt",
+        "qtbase/LICENSES/LicenseRef-Qt-Commercial.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-module-Platform-b62004158ac8",
+      "module": "qtbase",
+      "name": "Platform",
+      "version": "6.12.0",
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+      "source": "git://code.qt.io/qt/qtbase.git@025bdad181de241e81bf853c8a2d7bf3d19261a9",
+      "notice_files": [
+        "qtbase/LICENSES/GPL-2.0-only.txt",
+        "qtbase/LICENSES/GPL-3.0-only.txt",
+        "qtbase/LICENSES/LGPL-3.0-only.txt",
+        "qtbase/LICENSES/LicenseRef-Qt-Commercial.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-module-PlatformModuleInternal-b62004158ac8",
+      "module": "qtbase",
+      "name": "PlatformModuleInternal",
+      "version": "6.12.0",
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+      "source": "git://code.qt.io/qt/qtbase.git@025bdad181de241e81bf853c8a2d7bf3d19261a9",
+      "notice_files": [
+        "qtbase/LICENSES/GPL-2.0-only.txt",
+        "qtbase/LICENSES/GPL-3.0-only.txt",
+        "qtbase/LICENSES/LGPL-3.0-only.txt",
+        "qtbase/LICENSES/LicenseRef-Qt-Commercial.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-module-PlatformPluginInternal-b62004158ac8",
+      "module": "qtbase",
+      "name": "PlatformPluginInternal",
+      "version": "6.12.0",
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+      "source": "git://code.qt.io/qt/qtbase.git@025bdad181de241e81bf853c8a2d7bf3d19261a9",
+      "notice_files": [
+        "qtbase/LICENSES/GPL-2.0-only.txt",
+        "qtbase/LICENSES/GPL-3.0-only.txt",
+        "qtbase/LICENSES/LGPL-3.0-only.txt",
+        "qtbase/LICENSES/LicenseRef-Qt-Commercial.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-module-Widgets-b62004158ac8",
+      "module": "qtbase",
+      "name": "Widgets",
+      "version": "6.12.0",
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+      "source": "git://code.qt.io/qt/qtbase.git@025bdad181de241e81bf853c8a2d7bf3d19261a9",
+      "notice_files": [
+        "qtbase/LICENSES/GPL-2.0-only.txt",
+        "qtbase/LICENSES/GPL-3.0-only.txt",
+        "qtbase/LICENSES/LGPL-3.0-only.txt",
+        "qtbase/LICENSES/LicenseRef-Qt-Commercial.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-plugin-QGifPlugin-b62004158ac8",
+      "module": "qtbase",
+      "name": "QGifPlugin",
+      "version": "6.12.0",
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+      "source": "git://code.qt.io/qt/qtbase.git@025bdad181de241e81bf853c8a2d7bf3d19261a9",
+      "notice_files": [
+        "qtbase/LICENSES/GPL-2.0-only.txt",
+        "qtbase/LICENSES/GPL-3.0-only.txt",
+        "qtbase/LICENSES/LGPL-3.0-only.txt",
+        "qtbase/LICENSES/LicenseRef-Qt-Commercial.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-plugin-QICOPlugin-b62004158ac8",
+      "module": "qtbase",
+      "name": "QICOPlugin",
+      "version": "6.12.0",
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+      "source": "git://code.qt.io/qt/qtbase.git@025bdad181de241e81bf853c8a2d7bf3d19261a9",
+      "notice_files": [
+        "qtbase/LICENSES/GPL-2.0-only.txt",
+        "qtbase/LICENSES/GPL-3.0-only.txt",
+        "qtbase/LICENSES/LGPL-3.0-only.txt",
+        "qtbase/LICENSES/LicenseRef-Qt-Commercial.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-plugin-QJpegPlugin-b62004158ac8",
+      "module": "qtbase",
+      "name": "QJpegPlugin",
+      "version": "6.12.0",
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+      "source": "git://code.qt.io/qt/qtbase.git@025bdad181de241e81bf853c8a2d7bf3d19261a9",
+      "notice_files": [
+        "qtbase/LICENSES/GPL-2.0-only.txt",
+        "qtbase/LICENSES/GPL-3.0-only.txt",
+        "qtbase/LICENSES/LGPL-3.0-only.txt",
+        "qtbase/LICENSES/LicenseRef-Qt-Commercial.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-plugin-QModernWindowsStylePlugin-b62004158ac8",
+      "module": "qtbase",
+      "name": "QModernWindowsStylePlugin",
+      "version": "6.12.0",
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+      "source": "git://code.qt.io/qt/qtbase.git@025bdad181de241e81bf853c8a2d7bf3d19261a9",
+      "notice_files": [
+        "qtbase/LICENSES/GPL-2.0-only.txt",
+        "qtbase/LICENSES/GPL-3.0-only.txt",
+        "qtbase/LICENSES/LGPL-3.0-only.txt",
+        "qtbase/LICENSES/LicenseRef-Qt-Commercial.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-plugin-QNLMNIPlugin-b62004158ac8",
+      "module": "qtbase",
+      "name": "QNLMNIPlugin",
+      "version": "6.12.0",
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+      "source": "git://code.qt.io/qt/qtbase.git@025bdad181de241e81bf853c8a2d7bf3d19261a9",
+      "notice_files": [
+        "qtbase/LICENSES/GPL-2.0-only.txt",
+        "qtbase/LICENSES/GPL-3.0-only.txt",
+        "qtbase/LICENSES/LGPL-3.0-only.txt",
+        "qtbase/LICENSES/LicenseRef-Qt-Commercial.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-plugin-QSchannelBackendPlugin-b62004158ac8",
+      "module": "qtbase",
+      "name": "QSchannelBackendPlugin",
+      "version": "6.12.0",
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+      "source": "git://code.qt.io/qt/qtbase.git@025bdad181de241e81bf853c8a2d7bf3d19261a9",
+      "notice_files": [
+        "qtbase/LICENSES/GPL-2.0-only.txt",
+        "qtbase/LICENSES/GPL-3.0-only.txt",
+        "qtbase/LICENSES/LGPL-3.0-only.txt",
+        "qtbase/LICENSES/LicenseRef-Qt-Commercial.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-plugin-QTlsBackendCertOnlyPlugin-b62004158ac8",
+      "module": "qtbase",
+      "name": "QTlsBackendCertOnlyPlugin",
+      "version": "6.12.0",
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+      "source": "git://code.qt.io/qt/qtbase.git@025bdad181de241e81bf853c8a2d7bf3d19261a9",
+      "notice_files": [
+        "qtbase/LICENSES/GPL-2.0-only.txt",
+        "qtbase/LICENSES/GPL-3.0-only.txt",
+        "qtbase/LICENSES/LGPL-3.0-only.txt",
+        "qtbase/LICENSES/LicenseRef-Qt-Commercial.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-plugin-QTuioTouchPlugin-b62004158ac8",
+      "module": "qtbase",
+      "name": "QTuioTouchPlugin",
+      "version": "6.12.0",
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+      "source": "git://code.qt.io/qt/qtbase.git@025bdad181de241e81bf853c8a2d7bf3d19261a9",
+      "notice_files": [
+        "qtbase/LICENSES/GPL-2.0-only.txt",
+        "qtbase/LICENSES/GPL-3.0-only.txt",
+        "qtbase/LICENSES/LGPL-3.0-only.txt",
+        "qtbase/LICENSES/LicenseRef-Qt-Commercial.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-qt-plugin-QWindowsIntegrationPlugin-b62004158ac8",
+      "module": "qtbase",
+      "name": "QWindowsIntegrationPlugin",
+      "version": "6.12.0",
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+      "source": "git://code.qt.io/qt/qtbase.git@025bdad181de241e81bf853c8a2d7bf3d19261a9",
+      "notice_files": [
+        "qtbase/LICENSES/GPL-2.0-only.txt",
+        "qtbase/LICENSES/GPL-3.0-only.txt",
+        "qtbase/LICENSES/LGPL-3.0-only.txt",
+        "qtbase/LICENSES/LicenseRef-Qt-Commercial.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtbase-system-3rdparty-WrapAtomic-b62004158ac8",
+      "module": "qtbase",
+      "name": "WrapAtomic",
+      "version": "unknown",
+      "license_expression": "NOASSERTION",
+      "copyright": "NOASSERTION",
+      "source": "NOASSERTION",
+      "notice_files": []
+    },
+    {
+      "id": "SPDXRef-Package-qtsvg-qt-module-Svg-908fa7084ea5",
+      "module": "qtsvg",
+      "name": "Svg",
+      "version": "6.12.0",
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+      "source": "git://code.qt.io/qt/qtsvg.git@883a58532078d003cefef0a549bfe9f885ce41f5",
+      "notice_files": [
+        "qtsvg/LICENSES/GPL-2.0-only.txt",
+        "qtsvg/LICENSES/GPL-3.0-only.txt",
+        "qtsvg/LICENSES/LGPL-3.0-only.txt",
+        "qtsvg/LICENSES/LicenseRef-Qt-Commercial.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtsvg-qt-plugin-QSvgIconPlugin-908fa7084ea5",
+      "module": "qtsvg",
+      "name": "QSvgIconPlugin",
+      "version": "6.12.0",
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+      "source": "git://code.qt.io/qt/qtsvg.git@883a58532078d003cefef0a549bfe9f885ce41f5",
+      "notice_files": [
+        "qtsvg/LICENSES/GPL-2.0-only.txt",
+        "qtsvg/LICENSES/GPL-3.0-only.txt",
+        "qtsvg/LICENSES/LGPL-3.0-only.txt",
+        "qtsvg/LICENSES/LicenseRef-Qt-Commercial.txt"
+      ]
+    },
+    {
+      "id": "SPDXRef-Package-qtsvg-qt-plugin-QSvgPlugin-908fa7084ea5",
+      "module": "qtsvg",
+      "name": "QSvgPlugin",
+      "version": "6.12.0",
+      "license_expression": "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only",
+      "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+      "source": "git://code.qt.io/qt/qtsvg.git@883a58532078d003cefef0a549bfe9f885ce41f5",
+      "notice_files": [
+        "qtsvg/LICENSES/GPL-2.0-only.txt",
+        "qtsvg/LICENSES/GPL-3.0-only.txt",
+        "qtsvg/LICENSES/LGPL-3.0-only.txt",
+        "qtsvg/LICENSES/LicenseRef-Qt-Commercial.txt"
+      ]
+    }
+  ],
+  "notice_sha256": {
+    "qtbase/LICENSES/Apache-2.0.txt": "e3ba223bb1423f0aad8c3dfce0fe3148db48926d41e6fbc3afbbf5ff9e1c89cb",
+    "qtbase/LICENSES/BSD-2-Clause.txt": "8fda146749ca071ac9cdce2e24d25444676ea48d1f9dccc2b7c15c054b717db8",
+    "qtbase/LICENSES/BSD-3-Clause.txt": "9f0490f18656c6f2435bd14f603ef0c96434d1825615363dce43abb42ed1dcce",
+    "qtbase/LICENSES/CC0-1.0.txt": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+    "qtbase/LICENSES/FTL.txt": "08c135755dd589039470f1fdbb400daaabaaa50d0b366d19cebff4d22986baa1",
+    "qtbase/LICENSES/GPL-2.0-only.txt": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+    "qtbase/LICENSES/GPL-3.0-only.txt": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+    "qtbase/LICENSES/HPND.txt": "67ac968431270291f5e9cd3ed76705e1169f57082ee102093b2543b28cef63cf",
+    "qtbase/LICENSES/IJG.txt": "1cb448f5e2e6d3aca60943f4eee1a04675628dc0266a074a42bc1560ebc28d61",
+    "qtbase/LICENSES/Imlib2.txt": "8846f2baba1a7f4c36f7ca19a923a000d8a21afa37cf0fe006f6ce88a6058a89",
+    "qtbase/LICENSES/LGPL-3.0-only.txt": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768",
+    "qtbase/LICENSES/Libpng.txt": "58fe669792f9b4e0740bf75ecfe90b5326128bb2ce7e27e1c342abd9db4d8ea6",
+    "qtbase/LICENSES/LicenseRef-BSD-3-Clause-with-PCRE2-Binary-Like-Packages-Exception.txt": "0526625fcc746a42d3f19a0ab357d3dc8479fdbe3bfd168825498f50215c7a63",
+    "qtbase/LICENSES/LicenseRef-ICC-License.txt": "9e34ff47b3a44814e183342e7e198d127a6740e29d20e8381fba7688dafc79dd",
+    "qtbase/LICENSES/LicenseRef-Lcs-Telegraphics.txt": "c10225ebbd5191bfdd761b0d7752c785f2453ab665d6c454473fb12d254668aa",
+    "qtbase/LICENSES/LicenseRef-Qt-Commercial.txt": "9b1f50aae6267f9d5e0ceb6775ee86450262c25ec7c0573e151fe5d3f18a4700",
+    "qtbase/LICENSES/LicenseRef-SHA1-Public-Domain.txt": "65d86b8ec6b1cd8b8f6e64fd8710274ba00d6a3c520e00dfdcd1c3d2071f3305",
+    "qtbase/LICENSES/MIT-open-group.txt": "c55d2ab72d8a4f9e9cd8fbd1379268e575e8cfa16874affa5899b75a6d754514",
+    "qtbase/LICENSES/MIT.txt": "d040359701c01996a017d5c515678929cd1b0625e64cb86db44025fbb6cdf1fc",
+    "qtbase/LICENSES/MPL-2.0.txt": "3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04",
+    "qtbase/LICENSES/Unicode-3.0.txt": "80bb6294022d8764adb36a9d65ebb6bd94efb1865918a71e31e6c247607d7634",
+    "qtbase/LICENSES/X11.txt": "e2936c6509784b4f0ec27bac74182393866fad9422b29a70e085ff14aba87193",
+    "qtbase/LICENSES/Zlib.txt": "d7e3139972874dc8abdbbfce27ec1e6f942b28279dd7d27453630a8b4610e080",
+    "qtbase/LICENSES/libpng-2.0.txt": "7317e078e2d3b5d7ba5a6159e650945153262b44b76f6700f8e9edb261c5143e",
+    "qtbase/cmake/3rdparty/extra-cmake-modules/COPYING-CMAKE-SCRIPTS": "46cde7dc11e64c78d650b4851b88f6704b4665ff60f22a1caf68ceb15e217e5b",
+    "qtbase/cmake/3rdparty/extra-cmake-modules/qt_attribution.json": "f34f498d6c63a78a882b352fa38c9dd076a59b1696cd6a6f921151a61f2a02e0",
+    "qtbase/cmake/3rdparty/kwin/COPYING-CMAKE-SCRIPTS": "46cde7dc11e64c78d650b4851b88f6704b4665ff60f22a1caf68ceb15e217e5b",
+    "qtbase/cmake/3rdparty/kwin/qt_attribution.json": "bf3a3c09e99f1c9fab7553ebc4a7548b71dc23fcfdbe6e5df0fa0e7847c2efc3",
+    "qtbase/src/3rdparty/D3D12MemoryAllocator/LICENSE.txt": "5478a2f36b736e13dd3250b9c71a4ab521bc327fb9d112a92c647bf3e69ddb68",
+    "qtbase/src/3rdparty/D3D12MemoryAllocator/qt_attribution.json": "ad36f74f9d5bb4c2a5d7bce97507711452a2089c1f4f673473bf75d17851f381",
+    "qtbase/src/3rdparty/VulkanMemoryAllocator/LICENSE.txt": "846d97c8b74ccaa92b9ad031140a04363b3b3985f318094552f297b8bda1c68e",
+    "qtbase/src/3rdparty/VulkanMemoryAllocator/qt_attribution.json": "bdadb296dc4d3aadea5f9eb68f8f4abab2e6a9e135fec084d2914c030af5bab2",
+    "qtbase/src/3rdparty/blake2/COPYING": "4103f471877ed0bae500752c5fcd7ecca409d4a4a8dc2ad40437daba60f1a2bc",
+    "qtbase/src/3rdparty/blake2/qt_attribution.json": "bab552307bdd03ed9a4cf7f8f1397c3d18d4dbee19ee576033284104785245be",
+    "qtbase/src/3rdparty/double-conversion/LICENSE": "4af93c12062c58058378de2397dc1c92bbff9ddfb1d583a01c84127557ce97ca",
+    "qtbase/src/3rdparty/double-conversion/qt_attribution.json": "4d9c7505a7c12e4e6b57bbee63af926c861abb5515cdf802b8f3491e321146fe",
+    "qtbase/src/3rdparty/easing/LICENSE": "92fac99458f1754b73edf50f9c9983e0efaa06ad96e2afd5e538c79f45b4b191",
+    "qtbase/src/3rdparty/easing/qt_attribution.json": "77d67a1db5882bb0b9a1278b014885bee45a4c059d1da9f835b6da5bc4b9c93d",
+    "qtbase/src/3rdparty/emoji-segmenter/qt_attribution.json": "9a980fc0f9e478d2a7e9a571d4cd234c259aaf8e2ea3fb60a0a7cf02cc3c3700",
+    "qtbase/src/3rdparty/freetype/BDF-LICENSE.txt": "e4e792f29e66750f2e410fd7b50a567652c180f6ee15e1a4dfa0bb5cde524537",
+    "qtbase/src/3rdparty/freetype/LICENSE.txt": "bf543cdda11864477b8d2ca2aa9afc2aaa8f9133461b4d962ed6ec73646256a1",
+    "qtbase/src/3rdparty/freetype/PCF-LICENSE.txt": "6938597bfdeca0db191a8f9ede52eaf2482c2c71a0094c084747a1235f9958fe",
+    "qtbase/src/3rdparty/freetype/ZLIB-LICENSE.txt": "2b1f5d615382a151af3eb71462ad17d89e2efee8fa7664058d35d3d9237ebb19",
+    "qtbase/src/3rdparty/freetype/docs/FTL.TXT": "5a5ee54c5001bbad1cdc1a57cc3dd4c42199b2da09d39c7ee41fab002d02967f",
+    "qtbase/src/3rdparty/freetype/docs/GPLv2.TXT": "c4120c6752c910c299e3bd9cb3a46ff262c268303ca2069b61f92f10a5656c18",
+    "qtbase/src/3rdparty/freetype/qt_attribution.json": "628b68bf60eb3bc1616342bc3545b63be2392e78bbebbc4c19f49675dd2ac8a7",
+    "qtbase/src/3rdparty/harfbuzz-ng/COPYING": "ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64",
+    "qtbase/src/3rdparty/harfbuzz-ng/qt_attribution.json": "b869a7f186e4cfc00cc979e7c4ffd369d823f7a0a94b951a6aedb9b3278c8419",
+    "qtbase/src/3rdparty/icc/LICENSE.txt": "9e34ff47b3a44814e183342e7e198d127a6740e29d20e8381fba7688dafc79dd",
+    "qtbase/src/3rdparty/icc/qt_attribution.json": "509da9bd2b3f769c730aa4627b1080d65f39b0ecd4130111c9e1122e13cd35b5",
+    "qtbase/src/3rdparty/libjpeg/COPYRIGHT.txt": "e5b349c6a98d997a8d0f5fcfe5cc900b1f76bbc32743674c52a70981498748c0",
+    "qtbase/src/3rdparty/libjpeg/LICENSE": "ba6bceebcba0fdd35488477c2cca8c4632ce82c74dbfbc87d886ce6fc4433579",
+    "qtbase/src/3rdparty/libjpeg/ijg-license.txt": "1cb448f5e2e6d3aca60943f4eee1a04675628dc0266a074a42bc1560ebc28d61",
+    "qtbase/src/3rdparty/libjpeg/qt_attribution.json": "ed7cb7abdd9124f664acd26cf552ba821c8cf236c4cd34a6737f202215bd41bc",
+    "qtbase/src/3rdparty/libpng/LICENSE": "bdb0a645ea18c60507d0368379b1ac5474b92255fcc2d115e07486a7672ba526",
+    "qtbase/src/3rdparty/libpng/qt_attribution.json": "a43ff8e146c949f7cd14e00bd681f4957e27def06ecafec55ccc7231c451d3fa",
+    "qtbase/src/3rdparty/libpsl/PSL-LICENSE.txt": "3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04",
+    "qtbase/src/3rdparty/libpsl/qt_attribution.json": "ae227b5f2cf40511fe1a84d4c752f4005917b7eeb44e7c4495b1403c27cc3647",
+    "qtbase/src/3rdparty/libpsl/src/LICENSE.chromium": "1d7f52747a9169751cdf2641a8299c0098e9ecdf9429296ffd55bdb14c9ed5b3",
+    "qtbase/src/3rdparty/md4/qt_attribution.json": "34bda63a2fcc23c83f2e5364ccd394553b4baa505b1f79ded9cc2161c56a9b4c",
+    "qtbase/src/3rdparty/md4c/LICENSE.md": "d30937367d5413e7eaa218b1640b8946ff76fd34d97152f6979fd96169d5d0fc",
+    "qtbase/src/3rdparty/md4c/qt_attribution.json": "7b2bc7be22e4be2a2984119ce3d0bfc210ddd0d8ef6193d66e8479d4c22af4ba",
+    "qtbase/src/3rdparty/md5/qt_attribution.json": "20b0f1b17ccd1bd5e8d763b1cdca4b095b8f0c037644b5ee18154536b7d8425e",
+    "qtbase/src/3rdparty/pcre2/LICENCE.md": "197d8a73ffee0d6b09adba2f9c677b5f5aede24edf89258a68e48248d010d811",
+    "qtbase/src/3rdparty/pcre2/LICENSE-SLJIT": "5f216505c0f6ea3273caec89e766eef93cdeb7bbb0c429f9360116d7c938feeb",
+    "qtbase/src/3rdparty/pcre2/qt_attribution.json": "c65e311b057e3ecb8ee9aeddd681add5aa4484485e265d3a6a8e7967abc19948",
+    "qtbase/src/3rdparty/rfc6234/LICENSE": "7ccebd514aaabc86192f957d773cebf06577c12fe9f25ecd419c6cac5da7a14c",
+    "qtbase/src/3rdparty/rfc6234/qt_attribution.json": "fa24413bdc5015fc7fc84297fa17d4c8a598f8f7c76b9495a6e6b26a77b4a324",
+    "qtbase/src/3rdparty/sha1/qt_attribution.json": "53cab2c771f7f7ffbf6a58ff759e5846b746e91d98dfe467d5145edf8cd7d306",
+    "qtbase/src/3rdparty/sha3/BRG_ENDIAN_LICENSE": "2fed6f252ca4a7e813811de3cd3cd08183edd4138bdee909410ef6eee394e82c",
+    "qtbase/src/3rdparty/sha3/CC0_LICENSE": "1f2786e2c5befeb4dcba6638db6528bf96ef5d2cf24bc85ab5a81ef00abef59d",
+    "qtbase/src/3rdparty/sha3/qt_attribution.json": "d904a6c21c150d9cac693c0806a469480306cb4e5879cc13c994fbadba71a56e",
+    "qtbase/src/3rdparty/siphash/qt_attribution.json": "8614947dfc0ca1d21aad2f88b4400598262ab8c08aa87c4f7acc0c2de6e5619e",
+    "qtbase/src/3rdparty/tinycbor/LICENSE": "3c6ba0b5bfa7830505301ffb336a17b0748e0d61c4d34216e9dc98f10e40395e",
+    "qtbase/src/3rdparty/tinycbor/qt_attribution.json": "788408509fb7967042640f24ba78b263712e816d886303ba1733f49753d33863",
+    "qtbase/src/3rdparty/wintab/qt_attribution.json": "b879ea91b719531d45e1cfe33d2241d060a9260200bd91a09ada074b16063f9c",
+    "qtbase/src/3rdparty/zlib/LICENSE": "d7e3139972874dc8abdbbfce27ec1e6f942b28279dd7d27453630a8b4610e080",
+    "qtbase/src/3rdparty/zlib/qt_attribution.json": "0346805e9c4048316dbc7c58d560a20c12482ea0218de264282212e9619b6d64",
+    "qtbase/src/corelib/global/qt_attribution.json": "64698063a65a1502b986bd61163b5eb9c6bde87f93feb28e4eab43ff07a4f10a",
+    "qtbase/src/corelib/mimetypes/3rdparty/qt_attribution.json": "329652c93e6b47663115543cfd746cb56b96a98d774d540d58e64614bd9739eb",
+    "qtbase/src/corelib/text/qt_attribution.json": "4e23736600be956e4214849ad8baaa955441656db7324713fab6353c1163b4f5",
+    "qtbase/src/gui/opengl/LICENSE.KHRONOS.txt": "2e484f3c26ff5008c704a3ca9dd809d43f24a004a1abb6c202660fbff0d19715",
+    "qtbase/src/gui/opengl/qt_attribution.json": "d05626e02386f22186b385b3ce2cd5a6431b84e2fc552c68f7133e38da552fc1",
+    "qtbase/src/gui/painting/LICENSE.QIMAGETRANSFORM.txt": "46b3cbfa2f2946b93291506351e9be1dd0a28d2a53260f5aa488abd36fbeca9d",
+    "qtbase/src/gui/painting/LICENSE.XCONSORTIUM.txt": "a216b01291eb38fc1af93cfccf1fc67b48d9923612e517c2a695e95b3f03c22c",
+    "qtbase/src/gui/painting/qt_attribution.json": "8cddd6c73a885f697261c4d6d60e5cd814a2544fcd407504b52a5eb9b7cc3600",
+    "qtbase/src/gui/rhi/LICENSE.MiniEngine.txt": "cf248820bf1178370bb4f1670a59f8748d46bc96d0f64080cd631511c6046409",
+    "qtbase/src/gui/rhi/qt_attribution.json": "59df3efb041ed346aa797602a76ef8d284e84c3cc6ace30967d6704fc65dbb47",
+    "qtbase/src/gui/text/LICENSE.AGLFN.txt": "40818155548ff41c67d3a40edf355e9658992b292c227f4c1147425cedc746c6",
+    "qtbase/src/gui/text/qt_attribution.json": "7960234e4078c69003e4d9de24c1bf36c9370cfae8a1797ceb1501c4eec81e5d",
+    "qtbase/src/gui/util/LICENSE.XSVG.txt": "3a946598a9f674d44df764279ca0b85b5d6faba08f3bc75d8e0fcf6cd729a9bd",
+    "qtbase/src/gui/util/qt_attribution.json": "95156a38085638f0e14785cdcf95ff06f009ecfddfd64699366ed94446f164cc",
+    "qtbase/src/gui/vulkan/LICENSE.txt": "5f618873b0cdd1e84c611c5529212c2524bfc887bdfd7d1f3b568bad3c649612",
+    "qtbase/src/gui/vulkan/qt_attribution.json": "b4beb6ac27b066a6a71408da116fea60131c06ac9799c9763fe9cef28a76e7b9",
+    "qtbase/util/gradientgen/LICENSE.WEBGRADIENTS.txt": "9be732e45b638c74f9c0e5248541dd54dc7e8e9a5545df96b5c4b7c9ac0c68ba",
+    "qtbase/util/gradientgen/qt_attribution.json": "6e87ac5d79ab92110e6e517b2c74e4f4fd15878540e93eea0300e529d3318572",
+    "qtsvg/LICENSES/GPL-2.0-only.txt": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+    "qtsvg/LICENSES/GPL-3.0-only.txt": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+    "qtsvg/LICENSES/HPND-sell-variant.txt": "3a946598a9f674d44df764279ca0b85b5d6faba08f3bc75d8e0fcf6cd729a9bd",
+    "qtsvg/LICENSES/LGPL-3.0-only.txt": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768",
+    "qtsvg/LICENSES/LicenseRef-Qt-Commercial.txt": "9b1f50aae6267f9d5e0ceb6775ee86450262c25ec7c0573e151fe5d3f18a4700"
+  }
+}

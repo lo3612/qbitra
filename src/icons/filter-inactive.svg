@@ -1,1 +1,6 @@
-<svg height="32" viewBox="0 0 32 32" width="32" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#f00" stroke-linecap="round" stroke-linejoin="round" stroke-width="5.2" transform="matrix(.95741072 0 0 .96843842 .681429 .504985)"><path d="m3.9772656 21.616246 5.7557776 6.240243 5.7557778-6.240243m-5.7557778-17.4726808v22.4648758"/><path d="m28.022734 10.383754-5.755777-6.2402431-5.755778 6.2402431m5.755778 17.472681v-22.4648754"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<!-- SPDX-FileCopyrightText: 2026 lo3612
+     SPDX-License-Identifier: GPL-3.0-or-later
+     Independently constructed for Qbitra on 2026-11-27 from basic SVG primitives. -->
+<g fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v24m-5-6 5 6 5-6" stroke="#f00"/><path d="M23 28V4m-5 6 5-6 5 6" stroke="#f00"/></g>
+</svg>

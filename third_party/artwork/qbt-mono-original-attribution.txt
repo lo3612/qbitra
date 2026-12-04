@@ -1,0 +1,23 @@
+commit 14341f3be23f7fd731a18575b84a011da90336f4
+Author:     Christophe Dumez <chris@qbittorrent.org>
+AuthorDate: Sat Mar 12 20:59:44 2011 +0000
+Commit:     Christophe Dumez <chris@qbittorrent.org>
+CommitDate: Sat Mar 12 20:59:44 2011 +0000
+
+    COSMETIC: Added monochrome tray icon
+
+diff --git a/AUTHORS b/AUTHORS
+index dd22b7f8..e90e561e 100644
+--- a/AUTHORS
++++ b/AUTHORS
+@@ -50,6 +50,10 @@ Images Authors:
+   copyright: Greg Houston <gregory.houston@gmail.com>
+   license: MIT
+ 
++* file: src/Icons/skin/qbittorrent_mono.svg
++  copyright: Daniel Eguren <deguren@gmail.com>
++  license: LGPL
++
+ * file: src/search_engine/engines/btjunkie.png
+   copyright: Downloaded from btjunkie.org
+ 

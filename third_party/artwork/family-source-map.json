@@ -1,0 +1,1036 @@
+{
+  "references": {
+    "lacapitaine": {
+      "repository": "https://github.com/keeferrourke/la-capitaine-icon-theme",
+      "tag": "v0.6.1",
+      "commit": "1717f4d846cff745895ccdefbd65ba3726c20064",
+      "limit": "Original project notices retained. Tree-name candidates are not glyph matches or proof of the historical release used."
+    },
+    "ionicons": {
+      "repository": "https://github.com/ionic-team/ionicons",
+      "tag": "v5.5.2",
+      "commit": "24caaad7d988b0aec02f6a265fd92bee499b0422",
+      "archive_sha256": "71ef84512e39495af97e96ac08439c2d5b8973bce7952d02e4bdc46eee9a547f",
+      "limit": "Three complete path-data matches before recorded transforms; not a rendered-image equality or historical download-version claim."
+    }
+  },
+  "files": [
+    {
+      "target": "src/icons/application-exit.svg",
+      "family": "ionicons",
+      "historical_name": "application-exit.svg",
+      "status": "affine-segments",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "candidate": "src/svg/close.svg",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/application-rss.svg",
+      "family": "lacapitaine",
+      "historical_name": "application-rss+xml.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "mimetypes/scalable/application-rss+xml.svg",
+          "mode": "120000",
+          "sha": "23990f37aa497ef8546e21fc734df6a9f8743a59"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/application-url.svg",
+      "family": "lacapitaine",
+      "historical_name": "application-x-mswinurl.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "mimetypes/scalable/application-x-mswinurl.svg",
+          "mode": "120000",
+          "sha": "c4ba3155f1ffd8376dd8bf540358a1fce9dbe97c"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/chart-line.svg",
+      "family": "ionicons",
+      "historical_name": "office-chart-line.svg",
+      "status": "pinned-source-adaptation",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/checked-completed.svg",
+      "family": "lacapitaine",
+      "historical_name": "checked-completed.svg",
+      "status": "affine-segments",
+      "candidates": [],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "no-same-name-in-reference-tree",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/configure.svg",
+      "family": "lacapitaine",
+      "historical_name": "configure.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/configure.svg",
+          "mode": "120000",
+          "sha": "1718e9771ea14da821e3e90935f7744164162af5"
+        },
+        {
+          "path": "actions/22x22-light/configure.svg",
+          "mode": "120000",
+          "sha": "1718e9771ea14da821e3e90935f7744164162af5"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/connected.svg",
+      "family": "lacapitaine",
+      "historical_name": "connected.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/connected.svg",
+          "mode": "120000",
+          "sha": "425dcc6b86a7288135b392b9b3799344d485a649"
+        },
+        {
+          "path": "actions/22x22-light/connected.svg",
+          "mode": "120000",
+          "sha": "425dcc6b86a7288135b392b9b3799344d485a649"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/dialog-warning.svg",
+      "family": "ionicons",
+      "historical_name": "dialog-warning.svg",
+      "status": "affine-segments",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/directory.svg",
+      "family": "lacapitaine",
+      "historical_name": "inode-directory.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "places/16x16-dark/inode-directory.svg",
+          "mode": "100644",
+          "sha": "7ef3277e4d2f2e761521a1296ec499db8a0e93b7"
+        },
+        {
+          "path": "places/16x16-light/inode-directory.svg",
+          "mode": "100644",
+          "sha": "aa38f3b20e5a0bc6e92fc18f0256100ba70e5e95"
+        },
+        {
+          "path": "places/scalable/inode-directory.svg",
+          "mode": "120000",
+          "sha": "15062ce2d2bd89c3439f8cda6e2ae23332f4dff5"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/disconnected.svg",
+      "family": "lacapitaine",
+      "historical_name": "disconnected.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/disconnected.svg",
+          "mode": "120000",
+          "sha": "a3b26c72020361a26f596a71f7240306a8988645"
+        },
+        {
+          "path": "actions/22x22-light/disconnected.svg",
+          "mode": "120000",
+          "sha": "a3b26c72020361a26f596a71f7240306a8988645"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/edit-copy.svg",
+      "family": "lacapitaine",
+      "historical_name": "edit-copy.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/edit-copy.svg",
+          "mode": "120000",
+          "sha": "b724b871ec43fc12bea377bb37122a2d1b215d3a"
+        },
+        {
+          "path": "actions/22x22-light/edit-copy.svg",
+          "mode": "120000",
+          "sha": "b724b871ec43fc12bea377bb37122a2d1b215d3a"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/edit-find.svg",
+      "family": "ionicons",
+      "historical_name": "edit-find.svg",
+      "status": "affine-segments",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/edit-rename.svg",
+      "family": "lacapitaine",
+      "historical_name": "edit-rename.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/edit-rename.svg",
+          "mode": "120000",
+          "sha": "610b77f4278a4f329b04cb5e0f664d20722ea0d1"
+        },
+        {
+          "path": "actions/22x22-light/edit-rename.svg",
+          "mode": "120000",
+          "sha": "610b77f4278a4f329b04cb5e0f664d20722ea0d1"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/filter-all.svg",
+      "family": "ionicons",
+      "historical_name": "filter-all.svg",
+      "status": "affine-segments",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/firewalled.svg",
+      "family": "ionicons",
+      "historical_name": "firewalled.svg",
+      "status": "affine-segments",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/folder-documents.svg",
+      "family": "lacapitaine",
+      "historical_name": "folder-documents.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "places/16x16-dark/folder-documents.svg",
+          "mode": "100644",
+          "sha": "db4a735279110d914b1b16880607978c2c0fabcd"
+        },
+        {
+          "path": "places/16x16-light/folder-documents.svg",
+          "mode": "100644",
+          "sha": "8d17196b153b47d9f59d0aba3f57f4425109f77b"
+        },
+        {
+          "path": "places/scalable/folder-documents.svg",
+          "mode": "100644",
+          "sha": "3eb97851db88bb39e55a8cc41dd0efc7e36ea4a5"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/folder-new.svg",
+      "family": "lacapitaine",
+      "historical_name": "folder-new.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/folder-new.svg",
+          "mode": "100644",
+          "sha": "40281b6de11746cb6b7b8229ee79d4babd99a499"
+        },
+        {
+          "path": "actions/22x22-light/folder-new.svg",
+          "mode": "100644",
+          "sha": "0de26e3637924d1d95eed566d09cb06a946d747b"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/folder-remote.svg",
+      "family": "ionicons",
+      "historical_name": "folder-remote.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "places/16x16-dark/folder-remote.svg",
+          "mode": "100644",
+          "sha": "2f656be61891d91d8c9330bbb73712862c579352"
+        },
+        {
+          "path": "places/16x16-light/folder-remote.svg",
+          "mode": "100644",
+          "sha": "983bee4980ea54b038cb694514f302f7230e7c64"
+        },
+        {
+          "path": "places/scalable/folder-remote.svg",
+          "mode": "100644",
+          "sha": "69feaebaac5ad0f70ac77be5d4a34e975ec8f8f5"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/go-bottom.svg",
+      "family": "lacapitaine",
+      "historical_name": "go-bottom.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/go-bottom.svg",
+          "mode": "100644",
+          "sha": "abcbea6418e6a3637b118878d362166dd278ed5e"
+        },
+        {
+          "path": "actions/22x22-light/go-bottom.svg",
+          "mode": "100644",
+          "sha": "cfbf6f483abb84758127819f00592876f9db57ba"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/go-down.svg",
+      "family": "lacapitaine",
+      "historical_name": "go-down.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/go-down.svg",
+          "mode": "100644",
+          "sha": "9bda8dba22747021dffc63f6015190df5867b8d9"
+        },
+        {
+          "path": "actions/22x22-light/go-down.svg",
+          "mode": "100644",
+          "sha": "15f16cfd903e653a42102408f28adc8c3d6a519e"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/go-top.svg",
+      "family": "lacapitaine",
+      "historical_name": "go-top.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/go-top.svg",
+          "mode": "100644",
+          "sha": "6622ddd7e6f32346c3a0afdd701129f855264223"
+        },
+        {
+          "path": "actions/22x22-light/go-top.svg",
+          "mode": "100644",
+          "sha": "474a18c0c3af78cd2e864150b38aa15506f238b0"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/go-up.svg",
+      "family": "lacapitaine",
+      "historical_name": "go-up.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/go-up.svg",
+          "mode": "100644",
+          "sha": "8bdbc9d6af2dda841722442acad338fd75ce4ae3"
+        },
+        {
+          "path": "actions/22x22-light/go-up.svg",
+          "mode": "100644",
+          "sha": "ca82c04927b547c3a6d8ac89c0a46ae6a6c82282"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/hash.svg",
+      "family": "lacapitaine",
+      "historical_name": "hash.svg",
+      "status": "affine-segments",
+      "candidates": [],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "no-same-name-in-reference-tree",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/help-about.svg",
+      "family": "ionicons",
+      "historical_name": "help-about.svg",
+      "status": "affine-segments",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/help-contents.svg",
+      "family": "ionicons",
+      "historical_name": "help-contents.svg",
+      "status": "pinned-source-adaptation",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/insert-link.svg",
+      "family": "lacapitaine",
+      "historical_name": "insert-link.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/insert-link.svg",
+          "mode": "100644",
+          "sha": "18923e6938a890300b992437881b68bffc357740"
+        },
+        {
+          "path": "actions/22x22-light/insert-link.svg",
+          "mode": "100644",
+          "sha": "5f28b1d8e3ad2d6add026cf21a72444657162b8b"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/ip-blocked.svg",
+      "family": "lacapitaine",
+      "historical_name": "ip-blocked.svg",
+      "status": "affine-segments",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/list-remove.svg",
+      "family": "ionicons",
+      "historical_name": "list-remove.svg",
+      "status": "pinned-source-adaptation",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/loading.svg",
+      "family": "ionicons",
+      "historical_name": "loading.svg",
+      "status": "affine-segments",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/mail-inbox.svg",
+      "family": "ionicons",
+      "historical_name": "mail-folder-inbox.svg",
+      "status": "pinned-source-adaptation",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/name.svg",
+      "family": "ionicons",
+      "historical_name": "name.svg",
+      "status": "pinned-source-adaptation",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/network-connect.svg",
+      "family": "lacapitaine",
+      "historical_name": "network-connect.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/network-connect.svg",
+          "mode": "100644",
+          "sha": "4c3ba37182f86750d664a19d675e9e4557e2eb3f"
+        },
+        {
+          "path": "actions/22x22-light/network-connect.svg",
+          "mode": "100644",
+          "sha": "032e68b850c69329bacc14ba2c0edfe645eda048"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/network-server.svg",
+      "family": "ionicons",
+      "historical_name": "network-server.svg",
+      "status": "affine-segments",
+      "source": "src/svg/server.svg",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "normalized-path-data-match",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/object-locked.svg",
+      "family": "lacapitaine",
+      "historical_name": "object-locked.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/object-locked.svg",
+          "mode": "120000",
+          "sha": "0c9032221e71217204161312d7af6ceb89352518"
+        },
+        {
+          "path": "actions/22x22-light/object-locked.svg",
+          "mode": "120000",
+          "sha": "0c9032221e71217204161312d7af6ceb89352518"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/pause-session.svg",
+      "family": "lacapitaine",
+      "historical_name": "media-playback-pause.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/media-playback-pause.svg",
+          "mode": "100644",
+          "sha": "61e08e84cefa9a3d8cb6ee1de3a3caa7e01c5dd2"
+        },
+        {
+          "path": "actions/22x22-light/media-playback-pause.svg",
+          "mode": "100644",
+          "sha": "ec09480560f19e94a83fccc663d03f7f8451988e"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/paused.svg",
+      "family": "lacapitaine",
+      "historical_name": "media-playback-pause.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/media-playback-pause.svg",
+          "mode": "100644",
+          "sha": "61e08e84cefa9a3d8cb6ee1de3a3caa7e01c5dd2"
+        },
+        {
+          "path": "actions/22x22-light/media-playback-pause.svg",
+          "mode": "100644",
+          "sha": "ec09480560f19e94a83fccc663d03f7f8451988e"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/peers-add.svg",
+      "family": "ionicons",
+      "historical_name": "user-group-new.svg",
+      "status": "affine-segments",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/peers-remove.svg",
+      "family": "ionicons",
+      "historical_name": "user-group-delete.svg",
+      "status": "affine-segments",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/peers.svg",
+      "family": "ionicons",
+      "historical_name": "edit-find-user.svg",
+      "status": "pinned-source-adaptation",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/plugins.svg",
+      "family": "ionicons",
+      "historical_name": "plugins.svg",
+      "status": "affine-segments",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/preferences-advanced.svg",
+      "family": "ionicons",
+      "historical_name": "preferences-other.svg",
+      "status": "affine-segments",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/preferences-bittorrent.svg",
+      "family": "ionicons",
+      "historical_name": "preferences-system-network.svg",
+      "status": "affine-segments",
+      "source": "src/svg/globe.svg",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "normalized-path-data-match",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/preferences-desktop.svg",
+      "family": "ionicons",
+      "historical_name": "preferences-desktop.svg",
+      "status": "affine-segments",
+      "source": "src/svg/options.svg",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "normalized-path-data-match",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/preferences-webui.svg",
+      "family": "ionicons",
+      "historical_name": "webui.svg",
+      "status": "affine-segments",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "candidate": "src/svg/planet.svg",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/queued.svg",
+      "family": "lacapitaine",
+      "historical_name": "queued.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/queued.svg",
+          "mode": "100644",
+          "sha": "47531baa304d847fef86a2fe714d88fa58f69c06"
+        },
+        {
+          "path": "actions/22x22-light/queued.svg",
+          "mode": "100644",
+          "sha": "47531baa304d847fef86a2fe714d88fa58f69c06"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/ratio.svg",
+      "family": "lacapitaine",
+      "historical_name": "ratio.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/ratio.svg",
+          "mode": "100644",
+          "sha": "5076e15f73022860a5bfe2e02f70595ca8e8a3de"
+        },
+        {
+          "path": "actions/22x22-light/ratio.svg",
+          "mode": "100644",
+          "sha": "8df326c3209b0c45cd9cb30cf761715e3e182259"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/reannounce.svg",
+      "family": "lacapitaine",
+      "historical_name": "reannounce.svg",
+      "status": "affine-segments",
+      "candidates": [],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "no-same-name-in-reference-tree",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/security-high.svg",
+      "family": "ionicons",
+      "historical_name": "security-high.svg",
+      "status": "pinned-source-adaptation",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/security-low.svg",
+      "family": "ionicons",
+      "historical_name": "security-low.svg",
+      "status": "pinned-source-adaptation",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/set-location.svg",
+      "family": "ionicons",
+      "historical_name": "set-location.svg",
+      "status": "affine-segments",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/slow.svg",
+      "family": "qbitra-original",
+      "historical_name": "slow.svg",
+      "status": "original-primitives",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/slow.svg",
+          "mode": "120000",
+          "sha": "8549f34531e1569ada82fea3b71b1c058959757c"
+        },
+        {
+          "path": "actions/22x22-light/slow.svg",
+          "mode": "120000",
+          "sha": "8549f34531e1569ada82fea3b71b1c058959757c"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/slow_off.svg",
+      "family": "qbitra-original",
+      "historical_name": "slow_off.svg",
+      "status": "original-primitives",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/slow_off.svg",
+          "mode": "120000",
+          "sha": "88a2348f6acb022aa2966e966a0aecfecdbe153e"
+        },
+        {
+          "path": "actions/22x22-light/slow_off.svg",
+          "mode": "120000",
+          "sha": "88a2348f6acb022aa2966e966a0aecfecdbe153e"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/speedometer.svg",
+      "family": "qbitra-original",
+      "historical_name": "speedometer.svg",
+      "status": "original-primitives",
+      "candidates": [],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "no-same-name-in-reference-tree",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/system-log-out.svg",
+      "family": "lacapitaine",
+      "historical_name": "system-log-out.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/system-log-out.svg",
+          "mode": "100644",
+          "sha": "5065df053692a7e5c20844fe62888e3910d84aa0"
+        },
+        {
+          "path": "actions/22x22-light/system-log-out.svg",
+          "mode": "100644",
+          "sha": "2a45acd89110869fda76c14456bdd0fa9201819a"
+        },
+        {
+          "path": "apps/scalable/system-log-out.svg",
+          "mode": "100644",
+          "sha": "4628205f6278e5053bc391629e76b73650f9b543"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/tags.svg",
+      "family": "lacapitaine",
+      "historical_name": "tags.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/tags.svg",
+          "mode": "120000",
+          "sha": "4bfd68bd7361506e61f1fbc655b3511a08ed9836"
+        },
+        {
+          "path": "actions/22x22-light/tags.svg",
+          "mode": "120000",
+          "sha": "4bfd68bd7361506e61f1fbc655b3511a08ed9836"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/task-complete.svg",
+      "family": "qbitra-original",
+      "historical_name": "task-complete.svg",
+      "status": "original-primitives",
+      "candidates": [],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "no-same-name-in-reference-tree",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/task-reject.svg",
+      "family": "lacapitaine",
+      "historical_name": "task-reject.svg",
+      "status": "affine-segments",
+      "candidates": [],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "no-same-name-in-reference-tree",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/torrent-creator.svg",
+      "family": "ionicons",
+      "historical_name": "torrent-creator.svg",
+      "status": "affine-segments",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/torrent-magnet.svg",
+      "family": "qbitra-original",
+      "historical_name": "kt-magnet.svg",
+      "status": "original-primitives",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/kt-magnet.svg",
+          "mode": "100644",
+          "sha": "f030a20bb0cd158d7adb61727adf1ebfce74cc2d"
+        },
+        {
+          "path": "actions/22x22-light/kt-magnet.svg",
+          "mode": "100644",
+          "sha": "fd96ece9c27fd2c5c842c39463796bd181e1f3c3"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/torrent-start-forced.svg",
+      "family": "ionicons",
+      "historical_name": "media-seek-forward.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/media-seek-forward.svg",
+          "mode": "100644",
+          "sha": "8a5c97c9ad91d0a4c73638d38c61e45b88d9ab7c"
+        },
+        {
+          "path": "actions/22x22-light/media-seek-forward.svg",
+          "mode": "100644",
+          "sha": "3cc97ebc5fc4a55b84ecaf7aab77610af1d47675"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/torrent-start.svg",
+      "family": "ionicons",
+      "historical_name": "media-playback-start.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/media-playback-start.svg",
+          "mode": "100644",
+          "sha": "2ee1eb0269a4b0f06ac4a012083ad7d6d05e40b1"
+        },
+        {
+          "path": "actions/22x22-light/media-playback-start.svg",
+          "mode": "100644",
+          "sha": "60d40b30c781c2b43d9356b297e3bd6887002067"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/tracker-error.svg",
+      "family": "lacapitaine",
+      "historical_name": "tracker-error.svg",
+      "status": "affine-segments",
+      "candidates": [],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "no-same-name-in-reference-tree",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/tracker-warning.svg",
+      "family": "lacapitaine",
+      "historical_name": "tracker-warning.svg",
+      "status": "affine-segments",
+      "candidates": [],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "no-same-name-in-reference-tree",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/trackerless.svg",
+      "family": "lacapitaine",
+      "historical_name": "trackerless.svg",
+      "status": "affine-segments",
+      "candidates": [],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "no-same-name-in-reference-tree",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/trackers.svg",
+      "family": "lacapitaine",
+      "historical_name": "trackers.svg",
+      "status": "affine-segments",
+      "candidates": [],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "no-same-name-in-reference-tree",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/view-categories.svg",
+      "family": "lacapitaine",
+      "historical_name": "view-categories.svg",
+      "status": "affine-segments",
+      "candidates": [
+        {
+          "path": "actions/22x22-dark/view-categories.svg",
+          "mode": "100644",
+          "sha": "206c9a0cfd46a333910f2d212ecf576901d500eb"
+        },
+        {
+          "path": "actions/22x22-light/view-categories.svg",
+          "mode": "100644",
+          "sha": "e2aa79b3e029c0f38f8577f21938c90874ace4a2"
+        }
+      ],
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "name-candidates-only",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/view-preview.svg",
+      "family": "ionicons",
+      "historical_name": "view-preview.svg",
+      "status": "affine-segments",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/view-refresh.svg",
+      "family": "ionicons",
+      "historical_name": "view-refresh.svg",
+      "status": "pinned-source-adaptation",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/view-statistics.svg",
+      "family": "ionicons",
+      "historical_name": "view-statistics.svg",
+      "status": "affine-segments",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "target": "src/icons/wallet-open.svg",
+      "family": "ionicons",
+      "historical_name": "wallet-open.svg",
+      "status": "affine-segments",
+      "limit": "Pinned current source reference or explicit replacement; historical artist download versions are not certified.",
+      "historical_status": "unverified",
+      "evidence": "third_party/artwork/geometry-audit.json"
+    }
+  ],
+  "review_date": "2026-11-27",
+  "scope": "Current source references. Previous name-only candidates are retained as historical research, not proof."
+}

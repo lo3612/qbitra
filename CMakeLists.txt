@@ -1,68 +1,48 @@
-cmake_minimum_required(VERSION 3.16 FATAL_ERROR) # Policies <= CMP0097 default to NEW
+# SPDX-FileCopyrightText: Copyright (C) 2026 lo3612 (Qbitra additions and modifications)
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 lo3612 (Qbitra additions and modifications)
+# Derived from the qBittorrent build configuration; Qbitra adaptations, 2026-11-25.
 
-project(qBittorrent
-    DESCRIPTION "The qBittorrent BitTorrent client"
-    HOMEPAGE_URL "https://www.qbittorrent.org/"
-    LANGUAGES CXX
-)
-
-# version requirements - older versions may work, but you are on your own
-set(minBoostVersion 1.76)
+cmake_minimum_required(VERSION 3.21 FATAL_ERROR)
+project(Qbitra VERSION 0.1.1 DESCRIPTION "A native Qt remote client for qBittorrent WebAPI" LANGUAGES CXX)
+# Approved releases use an empty suffix; development builds retain a dev suffix.
+set(QBITRA_VERSION_SUFFIX "")
+set(QBITRA_VERSION "${PROJECT_VERSION}${QBITRA_VERSION_SUFFIX}")
+set(QBITRA_SOURCE_REVISION "unavailable")
+set(QBITRA_SOURCE_DIRTY "unknown")
+find_package(Git QUIET)
+if (Git_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/.git")
+    execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse HEAD
+        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" OUTPUT_VARIABLE QBITRA_SOURCE_REVISION
+        OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+    execute_process(COMMAND "${GIT_EXECUTABLE}" status --porcelain --untracked-files=normal
+        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" OUTPUT_VARIABLE source_changes
+        COMMAND_ERROR_IS_FATAL ANY)
+    if (source_changes)
+        set(QBITRA_SOURCE_DIRTY "true")
+    else()
+        set(QBITRA_SOURCE_DIRTY "false")
+    endif()
+endif()
+string(TIMESTAMP QBITRA_CONFIGURED_AT "%Y-%m-%dT%H:%M:%SZ" UTC)
+configure_file(cmake/build-info.json.in build-info.json @ONLY)
+if (WIN32)
+    enable_language(RC)
+endif()
 set(minQt6Version 6.6.0)
-set(minOpenSSLVersion 3.0.2)
-set(minLibtorrent1Version 1.2.19)
-set(minLibtorrentVersion 2.0.10)
-set(minZlibVersion 1.2.11)
-
-include(GNUInstallDirs)
-
-list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake/Modules)
-include(FeatureSummary)
-include(FeatureOptionsSetup)
-
-# features, list is loosely sorted by user's interests
-feature_option(GUI "Build GUI application" ON)
-feature_option(WEBUI "Enable built-in HTTP server for remote control" ON)
-feature_option(PLUGINS "Enable built-in Lua plugins engine" ON)
-feature_option(STACKTRACE "Enable stacktrace support" ON)
-feature_option(TESTING "Build internal testing suite" OFF)
-feature_option(VERBOSE_CONFIGURE "Show information about PACKAGES_FOUND and PACKAGES_NOT_FOUND in the configure output (only useful for debugging the CMake build scripts)" OFF)
-
-if (CMAKE_SYSTEM_NAME STREQUAL "Linux" OR CMAKE_SYSTEM_NAME STREQUAL "FreeBSD")
-    feature_option_dependent(DBUS
-        "Enable support for notifications and power-management features via D-Bus"
-        ON "GUI" OFF
-    )
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Modules")
+option(REMOTE_CONNECTION_UI "Build the native remote client" ON)
+option(MSVC_RUNTIME_DYNAMIC "Use the dynamic MSVC runtime" ON)
+set(QBITRA_MSVC_INCLUDE_PREFIX "" CACHE STRING "Localized MSVC showIncludes prefix")
+if (MSVC AND QBITRA_MSVC_INCLUDE_PREFIX)
+    set(CMAKE_CL_SHOWINCLUDES_PREFIX "${QBITRA_MSVC_INCLUDE_PREFIX}")
 endif()
-
-if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    feature_option_dependent(SYSTEMD
-        "Install systemd service file. Target directory is overridable with `SYSTEMD_SERVICES_INSTALL_DIR` variable"
-        OFF "NOT GUI" OFF
-    )
-endif()
-
-if (MSVC)
-    feature_option(MSVC_RUNTIME_DYNAMIC "Use MSVC dynamic runtime library (-MD) instead of static (-MT)" ON)
-endif()
-
-if (VERBOSE_CONFIGURE)
-    feature_summary(WHAT ALL)
-else()
-    feature_summary(WHAT ENABLED_FEATURES DISABLED_FEATURES)
-endif()
-
-# go check the packages
-include(CheckPackages)
-# configure for specific platform
+find_package(Qt6 ${minQt6Version} REQUIRED COMPONENTS Core Network)
 include(CommonConfig)
+add_subdirectory(src/remote)
 
-# Generate version header
-configure_file("src/base/version.h.in" "${CMAKE_CURRENT_SOURCE_DIR}/src/base/version.h" @ONLY)
-
-add_subdirectory(src)
-add_subdirectory(dist)
-
-if (TESTING)
-    add_subdirectory(test)
+option(BUILD_TESTING "Build the remote client regression tests" OFF)
+include(CTest)
+if (BUILD_TESTING AND REMOTE_CONNECTION_UI)
+    add_subdirectory(tests/remote)
 endif()

@@ -1,0 +1,239 @@
+{
+  "fontawesome": {
+    "repository": "https://github.com/FortAwesome/Font-Awesome",
+    "tag": "5.15.4",
+    "commit": "7d3d774145ac38663f6d1effc6def0334b68ab7e",
+    "glyph": "svgs/solid/sync-alt.svg",
+    "limit": "Matching published source reference; does not prove the artist downloaded this exact release."
+  },
+  "flow_icon": {
+    "original_repository": "https://github.com/nowshed-imran/flow-icon",
+    "resolved_repository": "https://github.com/Mazino-Urek/flow-icon",
+    "commit": "20c12526cdbb2da30c2b877a17e7ae8282d9a485",
+    "archive_url": "https://codeload.github.com/Mazino-Urek/flow-icon/tar.gz/20c12526cdbb2da30c2b877a17e7ae8282d9a485",
+    "archive_sha256": "bdad341d4b3da74882f6e614d502628349aedf86d824393faf13a4a6db19f9ef",
+    "license_git_blob": "f94b61638a33b804950407821e5dab2d8be7c0ab",
+    "limit": "Author repository referenced by qBittorrent redesign README; its root BSD license does not replace La-Capitaine, Ionicons or Font Awesome upstream terms."
+  },
+  "comparisons": [
+    {
+      "source_file": "third_party/artwork/FontAwesome-sync-alt.svg.txt",
+      "target_file": "src/icons/force-recheck.svg",
+      "path_counts": [
+        1,
+        1
+      ],
+      "comparison": "absolute-affine",
+      "scale_fraction": [
+        7,
+        124
+      ],
+      "offset_fraction": [
+        48,
+        31
+      ],
+      "tolerance": 0.0001,
+      "scope": "Full path geometry after scaling and translation; colors and metadata differ."
+    },
+    {
+      "source_file": "third_party/artwork/flow-kt-set-max-download-speed.svg.txt",
+      "target_file": "src/icons/download.svg",
+      "path_counts": [
+        1,
+        1
+      ],
+      "comparison": "path-tokens",
+      "path_index": 0,
+      "tolerance": 0,
+      "scope": "All path tokens; color changes are excluded."
+    },
+    {
+      "source_file": "third_party/artwork/flow-kt-set-max-upload-speed.svg.txt",
+      "target_file": "src/icons/upload.svg",
+      "path_counts": [
+        1,
+        1
+      ],
+      "comparison": "path-tokens",
+      "path_index": 0,
+      "tolerance": 0,
+      "scope": "All path tokens; color changes are excluded."
+    },
+    {
+      "source_file": "third_party/artwork/flow-stalledDL.svg.txt",
+      "target_file": "src/icons/stalledDL.svg",
+      "path_counts": [
+        1,
+        1
+      ],
+      "comparison": "path-tokens",
+      "path_index": 0,
+      "tolerance": 0,
+      "scope": "All path tokens; color changes are excluded."
+    },
+    {
+      "source_file": "third_party/artwork/flow-stalledUP.svg.txt",
+      "target_file": "src/icons/stalledUP.svg",
+      "path_counts": [
+        1,
+        1
+      ],
+      "comparison": "path-tokens",
+      "path_index": 0,
+      "tolerance": 0,
+      "scope": "All path tokens; color changes are excluded."
+    },
+    {
+      "source_file": "third_party/artwork/flow-downloading.svg.txt",
+      "target_file": "src/icons/downloading.svg",
+      "path_counts": [
+        1,
+        1
+      ],
+      "comparison": "path-tokens",
+      "path_index": 0,
+      "tolerance": 1e-05,
+      "scope": "All path tokens; color changes are excluded."
+    },
+    {
+      "source_file": "third_party/artwork/flow-preferences-web-browser-cookies.svg.txt",
+      "target_file": "src/icons/browser-cookies.svg",
+      "path_counts": [
+        1,
+        2
+      ],
+      "comparison": "path-tokens",
+      "path_index": 0,
+      "tolerance": 0,
+      "scope": "First path only; second path is not verified.",
+      "target_snapshot": "Historical pre-2026-11-27 artwork, no longer the current resource; see geometry-audit.json replacements."
+    },
+    {
+      "source_file": "third_party/artwork/Ionicons-server.svg.txt",
+      "target_file": "src/icons/network-server.svg",
+      "source_git_blob": "b0198a6d0fe1b7dd07bcbeeded866a66028c847f",
+      "path_counts": [
+        4,
+        3
+      ],
+      "comparison": "absolute-path-data",
+      "target_transforms": [
+        "matrix(.06730765 0 0 .0625 -1.230751 0)"
+      ],
+      "tolerance": 1e-09,
+      "scope": "All path data after relative/absolute normalization, before target transforms; fill, stroke and rendered dimensions are not compared."
+    },
+    {
+      "source_file": "third_party/artwork/Ionicons-globe.svg.txt",
+      "target_file": "src/icons/preferences-bittorrent.svg",
+      "source_git_blob": "99d919dc12c0ccac68d24a591f22ba068d036c88",
+      "path_counts": [
+        9,
+        2
+      ],
+      "comparison": "absolute-path-data",
+      "target_transforms": [
+        "matrix(.06228321 0 0 .06228321 .055498 .055498)"
+      ],
+      "tolerance": 1e-09,
+      "scope": "All path data after relative/absolute normalization, before target transforms; fill, stroke and rendered dimensions are not compared."
+    },
+    {
+      "source_file": "third_party/artwork/Ionicons-options.svg.txt",
+      "target_file": "src/icons/preferences-desktop.svg",
+      "source_git_blob": "96b25cd405e906e0d3a0a584b4cc45180d41c66d",
+      "path_counts": [
+        3,
+        1
+      ],
+      "comparison": "absolute-path-data",
+      "target_transforms": [
+        "matrix(.06730769 0 0 .07955163 -1.230769 -4.365217)"
+      ],
+      "tolerance": 1e-09,
+      "scope": "All path data after relative/absolute normalization, before target transforms; fill, stroke and rendered dimensions are not compared."
+    },
+    {
+      "source_file": "third_party/artwork/Oxygen-unknown.svg.txt",
+      "target_file": "src/icons/fileicon.svg",
+      "comparison": "clip-path-data",
+      "source_clip": "clipPath3889",
+      "target_clip": "c",
+      "path_counts": [
+        1,
+        1
+      ],
+      "tolerance": 0.0031,
+      "scope": "Only d attributes of named clipping paths before transforms; no rendered artwork, gradients, filters, other paths or ICO pixel comparison.",
+      "target_snapshot": "Historical pre-2026-11-27 artwork, no longer the current resource; see geometry-audit.json replacements."
+    },
+    {
+      "source_file": "third_party/artwork/Oxygen-unknown.svg.txt",
+      "target_file": "src/icons/fileicon.svg",
+      "comparison": "clip-path-data",
+      "source_clip": "clipPath6093",
+      "target_clip": "f",
+      "path_counts": [
+        1,
+        1
+      ],
+      "tolerance": 0.0011,
+      "scope": "Only d attributes of named clipping paths before transforms; no rendered artwork, gradients, filters, other paths or ICO pixel comparison.",
+      "target_snapshot": "Historical pre-2026-11-27 artwork, no longer the current resource; see geometry-audit.json replacements."
+    }
+  ],
+  "flow_remaining": {
+    "absent": [
+      "filter-active.svg",
+      "filter-inactive.svg",
+      "filter-stalled.svg"
+    ],
+    "different_geometry": [
+      "edit-clear.svg",
+      "error.svg",
+      "list-add.svg"
+    ],
+    "partial_geometry": [
+      "browser-cookies.svg"
+    ]
+  },
+  "lacapitaine": {
+    "repository": "https://github.com/keeferrourke/la-capitaine-icon-theme",
+    "tag": "v0.6.1",
+    "commit": "1717f4d846cff745895ccdefbd65ba3726c20064",
+    "limit": "Original project notices retained. Tree-name candidates are not glyph matches or proof of the historical release used.",
+    "archive_url": "https://codeload.github.com/keeferrourke/la-capitaine-icon-theme/tar.gz/1717f4d846cff745895ccdefbd65ba3726c20064",
+    "archive_sha256": "327efee9532f292284838990f1452891d2a81a808666e288cf30688797161df6",
+    "license_git_blobs": {
+      "LICENSE": "1c8034aa4898f8e4c8fe1cb6c8b0da08a24ab58f",
+      "COPYING": "76fa85f39b1e0fc06c95becae3738284ab9412a5",
+      "README.md": "1def7a2cd164abbea84fae901ab9b7eb49addb97",
+      "Credits.md": "13fd3906f1f8131c8d4d1baea4de175572e29852"
+    }
+  },
+  "ionicons": {
+    "repository": "https://github.com/ionic-team/ionicons",
+    "tag": "v5.5.2",
+    "commit": "24caaad7d988b0aec02f6a265fd92bee499b0422",
+    "archive_sha256": "71ef84512e39495af97e96ac08439c2d5b8973bce7952d02e4bdc46eee9a547f",
+    "limit": "Three complete path-data matches before recorded transforms; not a rendered-image equality or historical download-version claim.",
+    "source_files": [
+      "third_party/artwork/Ionicons-server.svg.txt",
+      "third_party/artwork/Ionicons-globe.svg.txt",
+      "third_party/artwork/Ionicons-options.svg.txt"
+    ]
+  },
+  "oxygen": {
+    "repository": "https://invent.kde.org/frameworks/oxygen-icons",
+    "tag": "v5.116.0",
+    "tag_object": "d7eb7275c83bdc9584bca9567b820c4d5b82ff0e",
+    "commit": "44040e666e0677bcd4cb1f666cbb1d05cbbc477f",
+    "source_git_blobs": {
+      "COPYING": "045b62e8b775746c89311d6b100aaa0bcc31d947",
+      "AUTHORS": "1eb68a7633d3cd097800ce006df4f9ae7f49bd15",
+      "scalable/mimetypes/unknown.svgz": "efd81834b9ebc08f3ee1f677e2223ef313b331e3"
+    },
+    "limit": "2024 source reference for two clipping paths only; not the historical 2017 download version, entire fileicon geometry or ICO pixels. Original UTF-8 notice and AUTHORS bytes retained unchanged."
+  },
+  "current_comparisons": "third_party/artwork/geometry-audit.json"
+}

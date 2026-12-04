@@ -1,0 +1,17 @@
+Windows runtime prerequisite
+============================
+
+Qbitra does not redistribute Microsoft VC++ CRT DLLs.
+Install the supported Microsoft Visual C++ v14 x64 Redistributable separately:
+https://aka.ms/vs/17/release/vc_redist.x64.exe
+
+The reviewed build uses MSVC 2022. Use a runtime at least as recent as the
+build toolset; the latest supported x64 installer is recommended. Microsoft
+supplies and licenses that installer directly to its recipients.
+
+The package also excludes dxcompiler.dll, dxil.dll and d3dcompiler_47.dll.
+Windows system libraries are supplied by Windows. No Microsoft binary is
+relicensed under Qbitra's GPL or implicitly covered by the Qt license notices.
+
+third_party/windows/runtime-manifest.json contains an empty additional-DLL set.
+The packaging verifier rejects CRT/DirectX files retained in old deployments.

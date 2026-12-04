@@ -1,0 +1,5 @@
+Author:
+* Christophe Dumez <chris@qbittorrent.org>
+
+Other developers:
+* Arnaud Demaizière <arnaud@qbittorrent.org>

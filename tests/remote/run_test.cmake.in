@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+if (WIN32)
+    set(ENV{PATH} "@qt_bin@;@svg_bin@;$ENV{PATH}")
+    set(ENV{QT_PLUGIN_PATH} "@qt_bin@/../plugins;@svg_bin@/../plugins")
+else()
+    set(ENV{LD_LIBRARY_PATH} "@qt_bin@:@svg_bin@:$ENV{LD_LIBRARY_PATH}")
+    set(ENV{QT_PLUGIN_PATH} "@qt_bin@/../plugins:@svg_bin@/../plugins")
+endif()
+if (NOT DEFINED ENV{QT_QPA_PLATFORM})
+    set(ENV{QT_QPA_PLATFORM} offscreen)
+endif()
+if (WIN32 AND MODE MATCHES "^(cell_render_checks|add_layout_probe|preadd_rename_checks|server_capabilities_checks|.*performance_probe)$")
+    set(ENV{QT_QPA_PLATFORM} windows)
+endif()
+set(ENV{QT_FORCE_STDERR_LOGGING} 1)
+set(ENV{QBITRA_LAYOUT_DIR} "@test_layout@")
+set(ENV{QBITRA_THEME_CHECK_CAPTURE} "@test_layout@/theme.png")
+if (MODE STREQUAL "language_restart_checks")
+    execute_process(COMMAND "@CMAKE_COMMAND@" "-DCHECK=${CHECK}"
+        "-DSETTINGS=@CMAKE_CURRENT_BINARY_DIR@/restart.ini"
+        -P "@CMAKE_CURRENT_SOURCE_DIR@/restart.cmake" RESULT_VARIABLE result)
+else()
+    execute_process(COMMAND "${CHECK}" RESULT_VARIABLE result)
+endif()
+if (NOT result STREQUAL "0")
+    message(FATAL_ERROR "${MODE} failed: ${result}")
+endif()

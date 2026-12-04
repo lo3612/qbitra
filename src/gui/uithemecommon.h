@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (C) 2023-2024 Vladimir Golovnev <glassez@yandex.ru>
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*
  * Bittorrent Client using Qt and libtorrent.
  * Copyright (C) 2023-2024  Vladimir Golovnev <glassez@yandex.ru>
@@ -34,6 +36,7 @@
 #include <QPalette>
 #include <QSet>
 #include <QString>
+#include <QStringView>
 
 #include "base/global.h"
 #include "color.h"
@@ -91,36 +94,47 @@ inline QHash<QString, UIThemeColor> defaultUIThemeColors()
     };
 }
 
-// Palette isn't customizable in default theme
+struct UIThemePaletteRole
+{
+    QStringView name;
+    QPalette::ColorRole role;
+};
+
+inline constexpr UIThemePaletteRole UI_THEME_PALETTE_ROLES[] {
+    {u"Window", QPalette::Window},
+    {u"WindowText", QPalette::WindowText},
+    {u"Base", QPalette::Base},
+    {u"AlternateBase", QPalette::AlternateBase},
+    {u"Text", QPalette::Text},
+    {u"PlaceholderText", QPalette::PlaceholderText},
+    {u"ToolTipBase", QPalette::ToolTipBase},
+    {u"ToolTipText", QPalette::ToolTipText},
+    {u"BrightText", QPalette::BrightText},
+    {u"Highlight", QPalette::Highlight},
+    {u"HighlightedText", QPalette::HighlightedText},
+    {u"Accent", QPalette::Accent},
+    {u"Button", QPalette::Button},
+    {u"ButtonText", QPalette::ButtonText},
+    {u"Link", QPalette::Link},
+    {u"LinkVisited", QPalette::LinkVisited},
+    {u"Light", QPalette::Light},
+    {u"Midlight", QPalette::Midlight},
+    {u"Mid", QPalette::Mid},
+    {u"Dark", QPalette::Dark},
+    {u"Shadow", QPalette::Shadow}
+};
+
 inline QHash<QString, UIThemeColor> defaultPaletteColors()
 {
-    return {
-        {u"Palette.Window"_s, {{}, {}}},
-        {u"Palette.WindowText"_s, {{}, {}}},
-        {u"Palette.Base"_s, {{}, {}}},
-        {u"Palette.AlternateBase"_s, {{}, {}}},
-        {u"Palette.Text"_s, {{}, {}}},
-        {u"Palette.ToolTipBase"_s, {{}, {}}},
-        {u"Palette.ToolTipText"_s, {{}, {}}},
-        {u"Palette.BrightText"_s, {{}, {}}},
-        {u"Palette.Highlight"_s, {{}, {}}},
-        {u"Palette.HighlightedText"_s, {{}, {}}},
-        {u"Palette.Button"_s, {{}, {}}},
-        {u"Palette.ButtonText"_s, {{}, {}}},
-        {u"Palette.Link"_s, {{}, {}}},
-        {u"Palette.LinkVisited"_s, {{}, {}}},
-        {u"Palette.Light"_s, {{}, {}}},
-        {u"Palette.Midlight"_s, {{}, {}}},
-        {u"Palette.Mid"_s, {{}, {}}},
-        {u"Palette.Dark"_s, {{}, {}}},
-        {u"Palette.Shadow"_s, {{}, {}}},
-        {u"Palette.WindowTextDisabled"_s, {{}, {}}},
-        {u"Palette.TextDisabled"_s, {{}, {}}},
-        {u"Palette.ToolTipTextDisabled"_s, {{}, {}}},
-        {u"Palette.BrightTextDisabled"_s, {{}, {}}},
-        {u"Palette.HighlightedTextDisabled"_s, {{}, {}}},
-        {u"Palette.ButtonTextDisabled"_s, {{}, {}}}
-    };
+    QHash<QString, UIThemeColor> colors;
+    for (const auto &descriptor : UI_THEME_PALETTE_ROLES)
+    {
+        const QString id = u"Palette."_s + descriptor.name;
+        colors.insert(id, {});
+        colors.insert(id + u"Inactive", {});
+        colors.insert(id + u"Disabled", {});
+    }
+    return colors;
 }
 
 inline QSet<QString> defaultUIThemeIcons()
@@ -182,7 +196,6 @@ inline QSet<QString> defaultUIThemeIcons()
         u"preferences-desktop"_s,
         u"preferences-webui"_s,
         u"qbittorrent-tray"_s,
-        u"qbittorrent-tray-mono"_s,
         u"queued"_s,
         u"ratio"_s,
         u"reannounce"_s,

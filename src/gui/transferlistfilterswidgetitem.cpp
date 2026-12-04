@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (C) 2025 Vladimir Golovnev <glassez@yandex.ru>
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*
  * Bittorrent Client using Qt and libtorrent.
  * Copyright (C) 2025  Vladimir Golovnev <glassez@yandex.ru>
@@ -65,7 +67,6 @@ namespace
 TransferListFiltersWidgetItem::TransferListFiltersWidgetItem(const QString &caption, QWidget *filterWidget, QWidget *parent)
     : QWidget(parent)
     , m_caption {new ArrowCheckBox(caption, this)}
-    , m_filterWidget {filterWidget}
 {
     QFont font;
     font.setBold(true);
@@ -77,11 +78,11 @@ TransferListFiltersWidgetItem::TransferListFiltersWidgetItem(const QString &capt
     layout->setSpacing(2);
     layout->setAlignment(Qt::AlignLeft | Qt::AlignTop);
     layout->addWidget(m_caption);
-    layout->addWidget(m_filterWidget);
+    layout->addWidget(filterWidget);
 
-    m_filterWidget->setVisible(m_caption->isChecked());
+    filterWidget->setVisible(m_caption->isChecked());
 
-    connect(m_caption, &QCheckBox::toggled, m_filterWidget, &QWidget::setVisible);
+    connect(m_caption, &QCheckBox::toggled, filterWidget, &QWidget::setVisible);
     connect(m_caption, &QCheckBox::toggled, this, &TransferListFiltersWidgetItem::toggled);
 }
 

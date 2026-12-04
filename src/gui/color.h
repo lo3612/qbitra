@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (C) 2022 Mike Tzou (Chocobo1)
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*
  * Bittorrent Client using Qt and libtorrent.
  * Copyright (C) 2022  Mike Tzou (Chocobo1)

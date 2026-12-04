@@ -1,0 +1,3695 @@
+{
+  "schema": 1,
+  "review_date": "2026-11-27",
+  "upstream_commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+  "families": {
+    "qbitra-branding": {
+      "name": "Qbitra branding derived from the qBittorrent logo",
+      "license": "GPL-2.0-or-later logo source grant retained; Qbitra-authored code GPL-3.0-or-later; current application distribution GNU GPL version 3 (see COPYING)",
+      "attribution": "HVS and Atif Afzal upstream logo; neutral charcoal recolor by lo3612 on 2026-11-16",
+      "evidence": "Derived from src/icons/qbittorrent-tray.svg, original geometry retained; editable SVG and tools/generate-app-icon.cjs accompany the source. All third-party authorship remains attributed.",
+      "pending": "Copyright provenance and GPLv2-or-later source terms are recorded. Trademark permission is a separate non-copyright review item.",
+      "texts": [
+        "COPYING.GPLv2"
+      ]
+    },
+    "qbt-logo": {
+      "name": "qBittorrent application logo",
+      "license": "GPL-2.0-or-later (upstream AUTHORS)",
+      "attribution": "HVS <hvs linuxmail org> (raster proposal), Atif Afzal (@atfzl) <atif5801@gmail.com> (vectorized and modified)",
+      "evidence": "Official logo introduced in 48d7bdee0e0572d6021d301f1841d94c5954f960; Windows ICO updated in b3f98fc975dd759dfadccae0cbb4e24817092458. See upstream-evidence.txt.",
+      "pending": "Copyright provenance and GPLv2-or-later source terms are recorded. Trademark permission is a separate non-copyright review item.",
+      "texts": [
+        "COPYING.GPLv2"
+      ]
+    },
+    "flags": {
+      "name": "flag-icons country flags",
+      "license": "MIT",
+      "attribution": "lipis / Panayiotis Lipiridis",
+      "evidence": "All 270 packaged SVGs are byte-identical to flags/4x3 in flag-icons v7.2.3. Official sync commit e6cd9b90d2d3d50b1ce39ec2686ac19744863777 states Release: 7.2.3. Full archive SHA-256 and URL are in artwork-manifest.json.",
+      "pending": "Resolved against flag-icons v7.2.3; future refreshes must update the pinned archive and hashes.",
+      "texts": [
+        "third_party/artwork/flag-icons-MIT.txt"
+      ]
+    },
+    "lacapitaine": {
+      "name": "La-Capitaine artwork and retained derivatives",
+      "license": "GPL-3.0-or-later; historical cross-family MIT attribution retained where recorded",
+      "attribution": "now-im modifications; original La-Capitaine theme by Keefer Rourke",
+      "evidence": "Per-file fixed source references and bounded segment comparisons are in geometry-audit.json. Original v0.6.1 LICENSE/COPYING, README and Credits are retained. Artist-side flow-icon references keep their inherited La-Capitaine terms; the flow-icon root BSD notice is not substituted.",
+      "pending": "Current references are recorded per file. Exact historical downloads and earlier per-glyph theme ancestry remain unproven. The historical Ionicons credit for ip-blocked.svg is retained alongside the matching La-Capitaine reference.",
+      "texts": [
+        "third_party/artwork/La-Capitaine-COPYING.txt",
+        "third_party/artwork/La-Capitaine-LICENSE.txt",
+        "third_party/artwork/La-Capitaine-README.md.txt",
+        "third_party/artwork/La-Capitaine-Credits.md.txt"
+      ]
+    },
+    "ionicons": {
+      "name": "Ionicons-derived icons",
+      "license": "MIT; Qbitra replacement adaptations GPL-3.0-or-later; historical cross-family GPL/MIT grants retained",
+      "attribution": "Ionic / Ionicons; now-im upstream adaptations where retained; 2026 lo3612 replacement sizing, colors and explicitly recorded adaptations.",
+      "evidence": "Fixed v5.5.2 SVG bytes and the original MIT notice are retained. geometry-audit.json records unchanged segment references, ten source replacements and the generated file ICO. Three former La-Capitaine family assignments also match Ionicons references; both historical grants/credits are retained.",
+      "pending": "Current reference paths and replacement operations are explicit. Historical artist downloads are not inferred. Modified replacement SVGs retain MIT and GPL-3.0-or-later notices.",
+      "texts": [
+        "third_party/artwork/ionicons-MIT.txt"
+      ]
+    },
+    "fontawesome": {
+      "name": "Font Awesome-derived force-recheck icon",
+      "license": "CC BY 4.0 as recorded by AUTHORS",
+      "attribution": "Font Awesome Free by @fontawesome (https://fontawesome.com); sync-alt adapted by now-im <now-im.d8gcu@simplelogin.com> through scaling, translation, recoloring and path serialization changes; retained unchanged by Qbitra.",
+      "evidence": "qBittorrent AUTHORS identifies Font Awesome and CC BY 4.0. Full path geometry matches svgs/solid/sync-alt.svg at Font Awesome 5.15.4 commit 7d3d774145ac38663f6d1effc6def0334b68ab7e after scale 7/124 and translation 48/31 (max coordinate delta < 0.000049). Original SVG attribution and LICENSE.txt retained. See source-comparisons.json. License: https://creativecommons.org/licenses/by/4.0/ ; source: https://github.com/FortAwesome/Font-Awesome/blob/7d3d774145ac38663f6d1effc6def0334b68ab7e/svgs/solid/sync-alt.svg",
+      "pending": "Resolved: qBittorrent AUTHORS identify Font Awesome and CC BY 4.0; the pinned 5.15.4 source is a matching reference. The historical download release remains a provenance limit.",
+      "texts": [
+        "third_party/artwork/FontAwesome-LICENSE.txt",
+        "third_party/artwork/CC-BY-4.0.txt"
+      ]
+    },
+    "bsd": {
+      "name": "flow-icon BSD artwork",
+      "license": "BSD 2-Clause as recorded by AUTHORS",
+      "attribution": "now-im <now-im.d8gcu@simplelogin.com>, formerly Nowshed H. Imran <nowshed.imran@gmail.com>. Original flow-icon notice: Copyright (c) 2021, Nowshed H. Imran. All rights reserved.",
+      "evidence": "Six current resources are tied to the original artist repository at 20c12526cdbb2da30c2b877a17e7ae8282d9a485. Complete bounded segment references or exact recoloring are recorded in geometry-audit.json. The recovered original BSD notice is retained.",
+      "pending": "Current source references are recorded. Previous unmatched edit/error/add/filter shapes have been replaced, and the cookies extra outline has been removed. Earlier author working files remain outside the audit.",
+      "texts": [
+        "third_party/artwork/BSD-2-Clause.txt"
+      ]
+    },
+    "qbitra-original": {
+      "name": "Qbitra primitive status, action and RSS artwork",
+      "license": "GPL-3.0-or-later",
+      "attribution": "Copyright (C) 2026 lo3612; basic SVG constructions created for Qbitra on 2026-11-25 and 2026-11-27.",
+      "evidence": "Fifteen current SVGs use independently constructed basic paths, circles and strokes. Eleven replace unmatched historical action/status drawings on 2026-11-27; four RSS/stop replacements date to 2026-11-25. No old path data was reused for these constructions.",
+      "pending": "Current primitive constructions have explicit GPL-3.0-or-later notices. The removed drawings are not used to infer new rights.",
+      "texts": [
+        "COPYING.GPLv3"
+      ]
+    }
+  },
+  "files": [
+    {
+      "path": "src/icons/application-exit.svg",
+      "sha256": "b5900b26701061110ce5271e4b73b2acf09fa16bc546b048f7e78eabbf75f1b0",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/application-exit.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-ionicons-close.svg.txt; maximum recorded target-coordinate delta 0.000550264977. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/application-rss.svg",
+      "sha256": "5c145ce0892a882a730a1b8567b3f7ce38eeb73222989186aa8f7bac9bb7cf6e",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/application-rss.svg"
+      ],
+      "historical_name": "application-rss+xml.svg",
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-lacapitaine-application-rss+xml-symbolic.svg.txt; maximum recorded target-coordinate delta 2.00385553e-05. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/application-url.svg",
+      "sha256": "54148372e2df25c9a7d391e3dd65ea676c378acdfc08d3b6be77d8588f310872",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/application-url.svg"
+      ],
+      "historical_name": "application-x-mswinurl.svg",
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-lacapitaine-folder-remote-symbolic.svg.txt; maximum recorded target-coordinate delta 0.000102399548. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/browser-cookies.svg",
+      "sha256": "9c8bd036d11a8f99e515aa81f53533d480d96e5772829abdee124c9f12c4bf47",
+      "family": "bsd",
+      "resources": [
+        ":/icons/browser-cookies.svg"
+      ],
+      "historical_name": "preferences-web-browser-cookies.svg",
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Complete retained flow-icon source, recolored blue on 2026-11-27; the former unverified additional outline is removed."
+    },
+    {
+      "path": "src/icons/chart-line.svg",
+      "sha256": "b0f8fcef542e128135749077a6d9608a1b28d4c013328670250b89a811b68c7c",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/chart-line.svg"
+      ],
+      "historical_name": "office-chart-line.svg",
+      "note": "Rebased on the retained Ionicons v5.5.2 stats-chart.svg; sizing/colors adapted by lo3612 on 2026-11-27.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/checked-completed.svg",
+      "sha256": "a91feda6f8316ca24b576261eb084f28d71d8c2b1d0aa81da593051feda84fb4",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/checked-completed.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-lacapitaine-completed.svg.txt; maximum recorded target-coordinate delta 1.38734576e-06. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/configure.svg",
+      "sha256": "fe9d135bc35621b9a3c84215fde6ec6b5cfe918071ac92efc4099600e53ecb4f",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/configure.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-configure.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/connected.svg",
+      "sha256": "be9bc12e16070b064016a5ae4a064c5defb8a092f030346f6ad0e1526a04a132",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/connected.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-connected.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/dialog-warning.svg",
+      "sha256": "398cf780c1f5555d6e118aaeedbf071e98824dddce0d8e96f2711d4451403575",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/dialog-warning.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-ionicons-warning.svg.txt; maximum recorded target-coordinate delta 0.000500184747. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/directory.svg",
+      "sha256": "0faeac52ed5d8064898deb24f2abe87c804f2b4493c5e00d5be7e7823dc4dc39",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/directory.svg"
+      ],
+      "historical_name": "inode-directory.svg",
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-inode-directory.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/disconnected.svg",
+      "sha256": "cc71e01019d780ce02ef6bdcfbcafdf7fb4286feb97360ecaa45ba696899b2b0",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/disconnected.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-connected.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/download.svg",
+      "sha256": "170c46f573a3d64e90e88b3b8bc29f602e809a5aa537b47d6d5b9adc7c7b2513",
+      "family": "bsd",
+      "resources": [
+        ":/icons/download.svg"
+      ],
+      "historical_name": "kt-set-max-download-speed.svg",
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-kt-set-max-download-speed.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/downloading.svg",
+      "sha256": "121e0483a5445eb29554317925ec1c1daadbdde6d9210576094051ec76184a99",
+      "family": "bsd",
+      "resources": [
+        ":/icons/downloading.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-download.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/edit-clear.svg",
+      "sha256": "996822c4744d71c216262e8f34cea6d37b631fef70f04b9a19e31dcd9f99c475",
+      "family": "qbitra-original",
+      "resources": [
+        ":/icons/edit-clear.svg"
+      ],
+      "note": "Independent Qbitra primitive construction, 2026-11-27; replaces the previous unverified geometry. No upstream path data reused.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/edit-copy.svg",
+      "sha256": "da2a299e24d1c0434f7cd2a1836aa1bd3f06a4ccde914254c42ae2d80605053c",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/edit-copy.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-lacapitaine-edit-copy-symbolic.svg.txt; maximum recorded target-coordinate delta 2.39798338e-06. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/edit-find.svg",
+      "sha256": "fc2a84ed5637a2dacb0c10eedbb7bc3714c552c4a5ef52c5c12368af1f51c0d8",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/edit-find.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-edit-find.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/edit-rename.svg",
+      "sha256": "dea366b6c8beea4cc400376555c98dc1bc764e9b9714434437d422eab816d706",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/edit-rename.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-lacapitaine-document-edit.svg.txt; maximum recorded target-coordinate delta 8.22582574e-05. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/error.svg",
+      "sha256": "9fe343c30a0077fa156ac58a383488d5b089042ba565d8f85fda705d3a5c6c34",
+      "family": "qbitra-original",
+      "resources": [
+        ":/icons/error.svg"
+      ],
+      "note": "Independent Qbitra primitive construction, 2026-11-27; replaces the previous unverified geometry. No upstream path data reused.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/fileicon.svg",
+      "sha256": "8362378f56ef924324e9d60096a9e26967b5355227d8c82eebeaceb0e520e3f8",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/fileicon.svg"
+      ],
+      "note": "Rebased on the retained Ionicons v5.5.2 document.svg; sizing/colors adapted by lo3612 on 2026-11-27.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/filter-active.svg",
+      "sha256": "4915e14664fff8208b80a7010858973519093f86356abe8fd40f87154f2c7782",
+      "family": "qbitra-original",
+      "resources": [
+        ":/icons/filter-active.svg"
+      ],
+      "note": "Independent Qbitra primitive construction, 2026-11-27; replaces the previous unverified geometry. No upstream path data reused.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/filter-all.svg",
+      "sha256": "d38b85429d4760575f3628d6638570721036d865c6cefefdd98b8db784199d3c",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/filter-all.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-ionicons-shuffle-outline.svg.txt; maximum recorded target-coordinate delta 7.10542736e-15. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/filter-inactive.svg",
+      "sha256": "b25127a66e25b810c2fa78e88a7762dacb93b55d6be9b2d7f1c36dd8372ed813",
+      "family": "qbitra-original",
+      "resources": [
+        ":/icons/filter-inactive.svg"
+      ],
+      "note": "Independent Qbitra primitive construction, 2026-11-27; replaces the previous unverified geometry. No upstream path data reused.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/filter-stalled.svg",
+      "sha256": "f108f04009a0bb6d2e5d68c3a4faebc49718330aa9685d7b50e6ad7fcfee3fbb",
+      "family": "qbitra-original",
+      "resources": [
+        ":/icons/filter-stalled.svg"
+      ],
+      "note": "Independent Qbitra primitive construction, 2026-11-27; replaces the previous unverified geometry. No upstream path data reused.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/firewalled.svg",
+      "sha256": "fda4053cb72986932561dda66eb8c7e0b695e64ba288fcb38b99227583c17527",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/firewalled.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-firewalled.svg.txt; maximum recorded target-coordinate delta 0.00056656822. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/flags/ad.svg",
+      "sha256": "5d1a748c1a26a6748d91591e5c8a5f2be78f2355ed6332cda20ce72bda0f6b92",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ad.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ae.svg",
+      "sha256": "3bc52a4aac7c6c68cd7c0a04013fa14f715abfe6958e7a6e3194f0793c9eb816",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ae.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/af.svg",
+      "sha256": "442967f43feed1dfe2d1b66ca0c596ad2ee802849fd6502a2bedf54c7a74de9a",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/af.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ag.svg",
+      "sha256": "131282135f0f5cfca72efa3a6dc6a3392b5999b5b15e1cbd0f3f73253c24080d",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ag.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ai.svg",
+      "sha256": "06aeb7cf50d894093f69b57d77e4b8cf69af4fce602339ad38d0e414977d9401",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ai.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/al.svg",
+      "sha256": "57743b2da4222d0b192fa8d7de106c7f89514a87d952cffc613abe982fab3d76",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/al.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/am.svg",
+      "sha256": "efb6cdaad5658ae5024c86b099a96c4e3769028894240f4015cbc090a0e90e0f",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/am.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ao.svg",
+      "sha256": "4321af76f78e12171558b9ea691092c3e1ae7fd8cfff79ab39b305a11145b49d",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ao.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/aq.svg",
+      "sha256": "454424bf718820a74ce2c21507f9dd2623d4c0dd0d88f138cb393e0724802722",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/aq.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ar.svg",
+      "sha256": "77870402916f45a3cbbf5fe2b666117475377872764b9747c5ab995c936e85c4",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ar.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/arab.svg",
+      "sha256": "e6c1aa2eeab62d185d3f5e40b78b2641066457d724e3caa1160d8d1345fd0efc",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/arab.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/as.svg",
+      "sha256": "71f068fd5649f9c2de734e014ad9b6eeb2adde7c71ac36770ec224feef8155d4",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/as.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/at.svg",
+      "sha256": "c0e5cb3c1d59fd002afd6e2b0dd03787677ca3c9e7b2321f4af6d9e28256ebcd",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/at.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/au.svg",
+      "sha256": "cbb2206c5e59a25d79228306af973666a191e163f0ae337681f447977e6edb18",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/au.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/aw.svg",
+      "sha256": "6cabd9394138d55a421da65a8a5b7aebd612c5df48d97fd23790ebfbd59bd1ac",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/aw.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ax.svg",
+      "sha256": "1f2bddd37b8663637561e785b3dd0286a9dd6b9966d2a7955ff5d3bfb87654a4",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ax.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/az.svg",
+      "sha256": "33ad245b2125c36fbf0f863b0edd5c85cbef37587900e101db3a615870504502",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/az.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ba.svg",
+      "sha256": "b321fe9b47c1cd741c61b330aee66cf00550622a6a9e740161a9f240a14e0787",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ba.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/bb.svg",
+      "sha256": "46cfd88ab5ea96e75627e044d008462586fbd04a346205dfd258984a46ffc27a",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/bb.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/bd.svg",
+      "sha256": "1aabb4a772651fb9a673660233d5bc6f3d78dfc71df09d567769bc97b9eb554f",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/bd.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/be.svg",
+      "sha256": "d6aff6fa4c913404eafd53f91c0a9b240fcecaddc8f0ac2160d362e38469342c",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/be.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/bf.svg",
+      "sha256": "606b17add6a8aeb9610b06aae674785a3e795c22b564f5a204c6de93753e612e",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/bf.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/bg.svg",
+      "sha256": "b6d979fc96dc6b46c1697a5e05ecfe1fac1fa912ed480ca7a2a9b450f087faf6",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/bg.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/bh.svg",
+      "sha256": "7a519f58c9007731d70a975a48cc81fcf516ab52ab972f9739eace370431e0c2",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/bh.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/bi.svg",
+      "sha256": "5ef1a56b4ebe90326d6d807bbf61bd2d6f0b752fd6966588cd42471a886307bb",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/bi.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/bj.svg",
+      "sha256": "0a46cbae6018acdbc4a485f6b1c4a3df7a7b36680439f6eb5d1bfb957f704888",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/bj.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/bl.svg",
+      "sha256": "d511eb84cf9313e11f8b648de6a0122d4fa6c1662b0111890303b7867ad71d24",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/bl.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/bm.svg",
+      "sha256": "45607c4621dc500b0dd42650481fc2d07f25ef85589211adf07aff85e87c1caa",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/bm.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/bn.svg",
+      "sha256": "03fb1b01076762e704e068f4d7dc461cac11b26ed73ee204e60ae9a0c9f29b02",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/bn.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/bo.svg",
+      "sha256": "9936b5b0c32ad76fb857a6081c2f048a48fc830814c25303c4156812a63d959a",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/bo.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/bq.svg",
+      "sha256": "23881e6caad00e2f7f8ce50448bf419e1e1c44029db022a4a12d49416469c4d3",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/bq.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/br.svg",
+      "sha256": "45531de3e2b3e8a7f6db53f8021ba18482176600bd5cf66e547b3e7fc8aa99ea",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/br.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/bs.svg",
+      "sha256": "1f179c39f296e5e3e062114d62fea394ff0ea487bd29cdffbe3837b7238d46dc",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/bs.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/bt.svg",
+      "sha256": "04653c4c04da3601739491a452945c1c238c906b6ce9ff7ccd55e91d79c29443",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/bt.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/bv.svg",
+      "sha256": "d972d58c5ff46de1c76f3bd465f42300bb5777d37be2c006079ce3b3b21aec50",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/bv.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/bw.svg",
+      "sha256": "180bfa4e76b78fa7b52bf9f3c8e99d3c1b4aa520b97a239661a8953dc90658b3",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/bw.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/by.svg",
+      "sha256": "b5007565250a349356361959e1d01084f69287046c9109f5e1b883c49f8bfd15",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/by.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/bz.svg",
+      "sha256": "c51823694a8ae30b87f75b0edd22716a8c7964b33f1c312b7d1ae8a2f2ce190f",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/bz.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ca.svg",
+      "sha256": "6f1837841200ae8d7255f76e35fcccbe9de4b08dc87fe0150e7df0b806327ce4",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ca.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/cc.svg",
+      "sha256": "51906da282d3514c5835880bb2cc24031ae757c8402331604fdec3a9a408cc99",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/cc.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/cd.svg",
+      "sha256": "ad93c1afd68e6a7364d141e0989a798e81a202fe4674f21fece3ceea83fd167c",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/cd.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/cefta.svg",
+      "sha256": "bfefb0f6ff7870d97d6395b84304931c6eedc79553bbc9a147fbd3c9d66f2b07",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/cefta.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/cf.svg",
+      "sha256": "1b58dc2035ff0039c82e4dfb16a536dcf74ee09ab4d95b75221d404ad616dc0f",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/cf.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/cg.svg",
+      "sha256": "628dcfc7f00ab09cc9074b837863c31fe4472c7c3e17c30e233332d94c37585b",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/cg.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ch.svg",
+      "sha256": "ac676cd39d7032988598ef2dd73f6bebcd767738e3e469705d6a437835ac485c",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ch.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ci.svg",
+      "sha256": "4ecfea70e4e0860fdb49a523db7cd64431b4da8130ee9038cf87bfcc85c3806e",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ci.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ck.svg",
+      "sha256": "b17c039f7195b292265dd28b50f85b3668e28e490b48df760e953e3ab0bc3557",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ck.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/cl.svg",
+      "sha256": "bcf0ccdf0999a1cd82061202988e1f6088c2070e3e76794d67cb375ef325ef76",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/cl.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/cm.svg",
+      "sha256": "c9a327dc0e355739a9f2bc0a91e1293f8e08e13910e718bc63fda35a244acef5",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/cm.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/cn.svg",
+      "sha256": "981da9bdf82d48e31691f20578cefcb26cf7d0bd95e4ebd5c0df00bdfe988c1a",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/cn.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/co.svg",
+      "sha256": "6bab3c96c1657510c6e49354dd40203c69401bee54da497392ab9267334e5fd4",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/co.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/cp.svg",
+      "sha256": "bd880fc59f9db3264a52432cca962e1b2408f4836458677f12583d3285dfacb2",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/cp.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/cr.svg",
+      "sha256": "4775ef01d28b8a887cde3dbe2826466ed77c87aae4d00517c99d4977afdbdc20",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/cr.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/cu.svg",
+      "sha256": "15013e0bb414c074af963bab167806dc81b7e1bb6dabc05dac20b2583511e535",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/cu.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/cv.svg",
+      "sha256": "2fa67e0a2477306f0427877b78d2276c58c496ff50faf4b3d69252350821e138",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/cv.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/cw.svg",
+      "sha256": "c845d0cad7f00344a2729257315afbf81c70c08bf0772211eb913a716b9aae7c",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/cw.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/cx.svg",
+      "sha256": "ae25f09ce0c847e67a1d0e99d5c76bfd6a22ad2292c24bf2e9ea7246171b3a4d",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/cx.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/cy.svg",
+      "sha256": "c74cf841a157b721bb8771ed95dde66c414978da8d036b1f57e9d173d40d24c9",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/cy.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/cz.svg",
+      "sha256": "d601fcc2e5b1fd48b79d53c55108af4c0e90793f146db51f3ee449d8d69512bc",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/cz.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/de.svg",
+      "sha256": "efd480af5a154a7651f29da23ee0d09dbc892410fb4041898ddf8face336c575",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/de.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/dg.svg",
+      "sha256": "6f80e54adb39ae2a7b3044bd94cfab1c243ca1bb751b94a9884f43ecb89311c4",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/dg.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/dj.svg",
+      "sha256": "2a22d382f85cef20ba39a9abb6e6ecffdfa806d46afea3f6d26b8a23a5c12e43",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/dj.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/dk.svg",
+      "sha256": "d2847c0bd7a1fb97977ee51f2f618c5ebc5898dd66ef9804f187613c27bdca1a",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/dk.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/dm.svg",
+      "sha256": "3eb04b1609cb06e397639d4b61440181cf86b3445e8b39923d548601eb3fbe40",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/dm.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/do.svg",
+      "sha256": "277d6b3cc5512e524162ea97f882a78d01c9013e30039cde5d8e74d7d9ac5b86",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/do.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/dz.svg",
+      "sha256": "9ea0cf93222ab7b5e7b77b9576afcad80dad1eff33827e8e58dbfbb42aeb8213",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/dz.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/eac.svg",
+      "sha256": "0c89903816f0bcc875076632ede6bf8c70301b37c1a91d56731a128096277de4",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/eac.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ec.svg",
+      "sha256": "da347b6ccf641cc0f63e88eaafb2fff0ce12fc5d9e4c693e6de8a7682397a263",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ec.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ee.svg",
+      "sha256": "25642310e287fbdc02e1ac3e0e08fadca9a32eae195f67b6863bf0fc6247176b",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ee.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/eg.svg",
+      "sha256": "c5997f42129e5df98495c59310db752ede9c493dc31811af58016b86264a5053",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/eg.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/eh.svg",
+      "sha256": "a957f2aedbb4178a79710d178de3fdb77ebdd3b441ef8fb59e51d9b11966b06b",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/eh.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/er.svg",
+      "sha256": "fb5f4394b72a94f65e17937d9eb5a663fe3ed12bb9bd695cd2d968f76a11d262",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/er.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/es-ct.svg",
+      "sha256": "11229703126cc831021cf10b69552e3e5ed4534efadc44fa9aec151d2d4cca00",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/es-ct.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/es-ga.svg",
+      "sha256": "5642a44f1f4ec079a875a7b0f5d1c01e2367b3e76563e90a588d46ac533d2b1d",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/es-ga.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/es-pv.svg",
+      "sha256": "70a6e0fb02e2147452f72f6f2a26d80ca7903458a4abb7382e1b3be911c6b7de",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/es-pv.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/es.svg",
+      "sha256": "28172513456aaf0bad0ff97b3d64657d53cd264c4f9474619d4e6f5a31cbf954",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/es.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/et.svg",
+      "sha256": "43d5922fff81ae1accda75ed99b1b6e68dbebaa3d88a5d87f10a744f17cba34c",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/et.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/eu.svg",
+      "sha256": "67040ccd286857e513262bc59a6825ea8520b3e6990e42f1075712c072460c09",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/eu.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/fi.svg",
+      "sha256": "012edd984cf1879463c2855b7df02dea2f7de7f7a66b244fb1e22b4227f7aa65",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/fi.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/fj.svg",
+      "sha256": "2c027e36ec8041c0a691cfab6ffb64e437f03d304fac52d9e2fc9c95ae476cc3",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/fj.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/fk.svg",
+      "sha256": "d7a1f432ed3888324e90b5ecb25140798c61c44dd711bd90f4bbb32711ddff42",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/fk.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/fm.svg",
+      "sha256": "23db3e9fe582cc8dd5d3b9ad58aff1ef5cb359c330bbed59fc053d76355434de",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/fm.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/fo.svg",
+      "sha256": "ec85991b8a9255cae6ea4241413ae3bd836d8afd985cc3a6cc5f91a37a00a1b4",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/fo.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/fr.svg",
+      "sha256": "8cdacc8d79bcf210cdca2777a2c0de1f9e5862526877bd3026c9d59ecdcd4578",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/fr.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ga.svg",
+      "sha256": "f7b775c474b0331222ed84a3d1b5a5d66af1c097c8565766db17a5cff5237c93",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ga.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/gb-eng.svg",
+      "sha256": "53797ba9e2dd9b18cd5344255f4e9ae9fad743ecb628fc9feb98abea4f48f90e",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/gb-eng.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/gb-nir.svg",
+      "sha256": "a34747d6437283ee220c3d11f8270f830e251e68b87fc6ec81aaafec25ce1a91",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/gb-nir.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/gb-sct.svg",
+      "sha256": "7b55bce70824742222ccd804a4bc3d0e0f0f9416d103d05a46dd60825ce559f7",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/gb-sct.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/gb-wls.svg",
+      "sha256": "3a95845d4ebbfaeae77d3cb9ca2d9c7a33067293104c1d382475b6df096c9d67",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/gb-wls.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/gb.svg",
+      "sha256": "c8be1e7208798a4ae692ee1e937065d498bb29e741943f6172b29118b8ed8066",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/gb.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/gd.svg",
+      "sha256": "ecf92e0ec9c2d7dece8cdde3c5840a28165b3e0ba02ed57057d54b25c53d81be",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/gd.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ge.svg",
+      "sha256": "3821d90a8bfbfd9d139193efddbf60f32912e33feac4e4eca827515ad1e9d176",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ge.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/gf.svg",
+      "sha256": "cb5464e28e5fafd01fa1222c9605d6b7e67eb683e881fe59a3eb048f7f0b7b6b",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/gf.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/gg.svg",
+      "sha256": "ea806b4831074904a767c9744ca6defc2d8f44b8565c56528f5dcd1ecc54e9f5",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/gg.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/gh.svg",
+      "sha256": "53c55ca455293bceecfe6a5d6b12dc0bb670734c50bfd95cb21dc4ef12197405",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/gh.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/gi.svg",
+      "sha256": "9fde3a8d2228a4ada3437bd26e0d9e95bc322e0919c21fa6af0bf9addfc2246c",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/gi.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/gl.svg",
+      "sha256": "15a60b078ed13383947233241fd26f2a3a6e7e88658ef3b90f2bd6c4e658411e",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/gl.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/gm.svg",
+      "sha256": "2aa3fad4e8820fb42386f62d3efee1d3923817a49ed2bb05ba364c58d0ca4d3f",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/gm.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/gn.svg",
+      "sha256": "ee01e7dd4abb0a995980ec8d0ba2bf314b564c73fcaba39fed8a5f48a7c49753",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/gn.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/gp.svg",
+      "sha256": "ee9d78d0ee512858949eb8571960d1366e73ce751833b0da91154c2f74f88456",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/gp.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/gq.svg",
+      "sha256": "b8d96a07cb3bacaa529c0c3eaa74d11878750b11dd3a52ef6c7fc0bf55cc7188",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/gq.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/gr.svg",
+      "sha256": "a184070f7678b06777be8ac38cb05ba41829591a6dac9b64b2b72db66aec82f5",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/gr.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/gs.svg",
+      "sha256": "ba7c7e0d071982c99f4cfe61219c6739ce10fad9c1d928a21b8f3c02a772bdda",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/gs.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/gt.svg",
+      "sha256": "60de265e44af431a712cccffc11bf6afa1d98e27501d3319b5aa548d7d66147f",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/gt.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/gu.svg",
+      "sha256": "e5cb4dffd024627f67f2d9db8ee512e240c68e9d730b60c2a7979388f838a9c0",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/gu.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/gw.svg",
+      "sha256": "6b81a234b51ceacb4b67e889bb5b7ccf5f1084ac34b4fded2b97af5336f4797e",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/gw.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/gy.svg",
+      "sha256": "5bd7a7b326efd9c28c3ec3b23118b241cb7643967fe9410611f392bc3deb65b0",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/gy.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/hk.svg",
+      "sha256": "d9d142b2b97ec3b8190bff3802072c1b4f15573a679eead89a0ce59986dcad0c",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/hk.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/hm.svg",
+      "sha256": "b57fb521c08a8f80adf13aa96f151db87e192c9ea3d22e0918fa57a187b3792f",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/hm.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/hn.svg",
+      "sha256": "67130fa043e9d30dda7691e0d59567ff32db435a0d72e4e57309bd439fd79995",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/hn.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/hr.svg",
+      "sha256": "969d4f47b6762b31faf9dccc409f6f3edfb19f50fb598d8db8024754cd3303c2",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/hr.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ht.svg",
+      "sha256": "2d5cc3562973f12923f61024900736c9a4d54c89ec5c9dfc8e69c02d015d0e54",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ht.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/hu.svg",
+      "sha256": "ffc4edd580d4b9789bee68f33cef24afe826ae571464350fe7b98c7a36b4ff8f",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/hu.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ic.svg",
+      "sha256": "9a584e048b173dfdde0a5f007f9240072c32a42ad06021f8ee58368b26bbfac0",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ic.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/id.svg",
+      "sha256": "5cd3acc4939dd7eae6318c8d75df8c0d1733f650e2504a2635b0dbf3dfabb040",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/id.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ie.svg",
+      "sha256": "f82568d70bd1624ff7ce3ced8712a718a224ff2424fd2ade2da4339be3bba463",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ie.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/il.svg",
+      "sha256": "04a099ac4370b5e856f5f8d44ce0822ec47a6d3bc395a7d048d3a46d69274d68",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/il.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/im.svg",
+      "sha256": "14dd48d64b8dfa96b83c3a03e3579707a4a428188975392460b611efd2a68964",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/im.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/in.svg",
+      "sha256": "91185efa1a9b52cdc0e470712518efeefc4e4d6a6555bae9de997ba71885bb98",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/in.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/io.svg",
+      "sha256": "0561beabcf9ec65ce0fadd08eb489b225250faf82f69139aba2d0ce7691a1b93",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/io.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/iq.svg",
+      "sha256": "b6c0c264bbcbd38332e6db13bf5e2ba497b97852b386f5f288011e460ae3f04d",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/iq.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ir.svg",
+      "sha256": "cb363e09bafbff6de7c2fba6a002ca33f0563dc83a2328d34adb492cf80ca629",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ir.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/is.svg",
+      "sha256": "4ef2de6fb25ff5a16789e8ffc3b68894527e68c89dce3b4e1118f5bbcc0bb7ae",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/is.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/it.svg",
+      "sha256": "9fa88118818d9b64838f578e2babcca3d0630aed21b5c33b34aff7ac5ce506bc",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/it.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/je.svg",
+      "sha256": "dbdfee3f7ea50fbc049c29cd3d2b6c2f15c5ff7fe8b0b2ace805d25f3bb7d5c4",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/je.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/jm.svg",
+      "sha256": "f837df1ac21a4c64be2c977e2faeb6d6593624703d7c61b71a857fa8355b7f47",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/jm.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/jo.svg",
+      "sha256": "e3a570d5c50c15f4aca73d27b2543ee335fd04151847e3d8ef2b42e5ac1ebe12",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/jo.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/jp.svg",
+      "sha256": "bfea80baf9989383dc4bf7ca594ed95be0df0ff125bfc88d0bfa878eb0198022",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/jp.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ke.svg",
+      "sha256": "699163d87382eb969d8a26d4ce1a99a00264e8b7b95276abf585476506f46e82",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ke.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/kg.svg",
+      "sha256": "177caf2d0a010f20cded6829dca0716674669c04b3e1cb2767cec59a3e5ddb1f",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/kg.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/kh.svg",
+      "sha256": "706c89a186c49bb071abdb95998eb11726625ed6d7b3ccd62514777ca6bfa74e",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/kh.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ki.svg",
+      "sha256": "7d34b300817f1cfd0c6382774b628c6dc5d0e2deec77efa5466bde1545a7f5f6",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ki.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/km.svg",
+      "sha256": "81e1befbbdeab3b2a4ec451e060b161bbcc6de00b97ef9d99791bc5741dfddab",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/km.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/kn.svg",
+      "sha256": "0832acb7396986c7ba99bdfdadc563df322363f91659775f14aeeeacdd546c7e",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/kn.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/kp.svg",
+      "sha256": "c0815d9c8c05391055ce6bd1a0d07674bca8f6f261a50e4e2c5d762b6ceac2fe",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/kp.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/kr.svg",
+      "sha256": "7a6cd5b51d0e2841ed8b79b1147ad8a66cf3c09f6344d4a63b5e4413ffa5d15b",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/kr.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/kw.svg",
+      "sha256": "172a4281fdaf4b168471afcffc9e9ea277d6b5e54acc1a18b2f8ddc0a255cd7c",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/kw.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ky.svg",
+      "sha256": "cedf3c90cf003c7990ec31ea04fac799dfc80c09a9aedce8fad9f155729a69c2",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ky.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/kz.svg",
+      "sha256": "ff45b58488783ccc3207912686c5423f75a80583ddb009c3c3c7bd65ce3fd095",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/kz.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/la.svg",
+      "sha256": "da591b989d90a90d03c736d8515fe567832eb9f24dcfa7a2870b1cf3196fdb05",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/la.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/lb.svg",
+      "sha256": "251c575c815201043a1dbda0df8a9cc40631d4af082cbcbb414c8ec4d845b51a",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/lb.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/lc.svg",
+      "sha256": "99645e005699eba454a0c3bf052b84d161267b615d8be60c41acb41f9355e47d",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/lc.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/li.svg",
+      "sha256": "6dbe6c67eeed65a20208296aa1c9983223688c61c9aeb2b6c370206fe101b192",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/li.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/lk.svg",
+      "sha256": "7cacc04f2c9aecc84ada15739d7f2a330744059e38b55af67927c88b9db9572d",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/lk.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/lr.svg",
+      "sha256": "69f2ce4b9490ab3c94ca30dc94862e5f1e8cb0f84344e5db0eb9300df5c66146",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/lr.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ls.svg",
+      "sha256": "83d2e4152ef06ed39f5792dd2d5b9aa9953e3cbfe645f0384449e87b73dc96fb",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ls.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/lt.svg",
+      "sha256": "dc0401993f6e14b3a58fa496d874b95dfcb58614052a868b14492166782c1006",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/lt.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/lu.svg",
+      "sha256": "a0a530e396ac2e2490d32d432a89c08a3d35081816ba089241b9b2b2a76a049e",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/lu.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/lv.svg",
+      "sha256": "15d4e812a30208a1caaba6922a3f585db17827d67afae81626ffe4e1e9344ea7",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/lv.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ly.svg",
+      "sha256": "47d96b6e011cd540bdeb30155cbd7994f929cd2f5b84cffdd50936b876823f41",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ly.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ma.svg",
+      "sha256": "28cfcdecf9675b0a14fbfae176324aea03711edab1a13592cfb7d58e6772b25c",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ma.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/mc.svg",
+      "sha256": "690c23fe64b6ac71770657fd87f744b88196a7853abb28017b5bff54473ae0da",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/mc.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/md.svg",
+      "sha256": "72e632c427bf30c14b9ae17b767d630af1673974cd38f4bec46c634efa026c1c",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/md.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/me.svg",
+      "sha256": "2d8a2d9236b0da4a8cf475bdc1c2ce0fc3f0a639eb76f4c9e49743d5857a937b",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/me.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/mf.svg",
+      "sha256": "137b371d2ccb0e2901e0eec84e9273cfc8b0b941fcb0e3239ab62a8af0eda649",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/mf.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/mg.svg",
+      "sha256": "59246c21300e2456c0c5170791698e43399b089de80a69474deeac00697d2b7b",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/mg.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/mh.svg",
+      "sha256": "96d7c0b917a5c064636d11239b2a3031e574bc782e2445ec917208eeb051ccaa",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/mh.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/mk.svg",
+      "sha256": "22488dc890fe1e5f7a8bea423dfe2e74f8ccf04402e75090cdeca030b12ca010",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/mk.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ml.svg",
+      "sha256": "49e84081981f2b8ec245dcc66ebf44521fc91b3eae6e9f10c925616f78951f14",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ml.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/mm.svg",
+      "sha256": "c0b2e23a7e202ff2ad69421ea1b528e58af4e541fc2f4b986479a9cdef7f18e0",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/mm.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/mn.svg",
+      "sha256": "adf2695f8435c4ee3883f4b988815454b729395503551913c9b706c82b3e8674",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/mn.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/mo.svg",
+      "sha256": "72c3a2b05b4b38f4bed002c4900edf9c08003bd0e17b091753d648cd82272c4b",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/mo.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/mp.svg",
+      "sha256": "732180a3162b12e3fabb3f7a33b1eced5560e440a7b156e379ff1a0411faefa2",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/mp.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/mq.svg",
+      "sha256": "94315e14207c968bbaae8673d446075bd406263756986a86dd19852aff91a20e",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/mq.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/mr.svg",
+      "sha256": "7f3c3ca0b04990e1cbfdd8963b91418a3fb12de1aa69e10c9e91897b84fab33b",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/mr.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ms.svg",
+      "sha256": "497011d5d60b7403e1bb26e87529fe742ff2f12239fafcef110f667fd769e22b",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ms.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/mt.svg",
+      "sha256": "796f6bfa59f11d9010258c27e28192ccb046cf4170f832335351f15f1d6c55c0",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/mt.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/mu.svg",
+      "sha256": "51f86810118855ca9a0b0501f3d363e0556fe74f429a66d1be9af5c027b3b593",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/mu.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/mv.svg",
+      "sha256": "5546d527d669b3935bbff11e0344fb8522200cf5ea84eba730d8a7a0b1e86f15",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/mv.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/mw.svg",
+      "sha256": "81a7fe8f882bf78532a6f3db297cda5ec50d5b2efa5d9c2b00241ea569bddd7a",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/mw.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/mx.svg",
+      "sha256": "0a06e057cc7fe804a1814b643cae8819a46c5f27762629d2bce276644b0cd948",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/mx.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/my.svg",
+      "sha256": "da82a094cfdfc2c4936c8aff7e8bccae928e7ab1f813c11ae4933d1ef6dfb301",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/my.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/mz.svg",
+      "sha256": "207c2ddc28b1435c3eedeea7f5a80bb6757647242e601496a8276470755607c2",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/mz.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/na.svg",
+      "sha256": "caa43fcdebb595ebf9808be7c5ba326a65bb40f78172182b1470102dd97a0182",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/na.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/nc.svg",
+      "sha256": "f8b9e2408e033a567b9ec6b7d1f2f37b6dd6c2863e84ccc98bd6d31b5b11bc2e",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/nc.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ne.svg",
+      "sha256": "4b91653d53f76ddaf492a61adad3c1be86528ee9f23d7a18a6044c4eed165cad",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ne.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/nf.svg",
+      "sha256": "298cf95f20d95ed2bbd2660c818f3069a2e917931a0c94d6605521079e9e8a20",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/nf.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ng.svg",
+      "sha256": "b7a2a45a6499095efce41592428ff558ec5bd83d2751858dfe5fa4589334b66f",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ng.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ni.svg",
+      "sha256": "f3892526c14951739340bd8f79f5695e6d0c1dae9c97a79527da7c087988bc34",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ni.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/nl.svg",
+      "sha256": "8f691f17fe70894537af8e92f2ca47761d353639b0defc15cbe561eb503ab010",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/nl.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/no.svg",
+      "sha256": "ceea17af051dceefd5759a824213eb40ac8a8095aa88a6874a7bbc8de637357a",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/no.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/np.svg",
+      "sha256": "090783874e86418a639438950ac060cee8db3b97e2be65a81dfa0023e1be11ab",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/np.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/nr.svg",
+      "sha256": "f1de4b06479d454bb0a23a1bfee221e97d68e0a128002bfef1a1b3ea4c88ad46",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/nr.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/nu.svg",
+      "sha256": "835c94f3f7aa08d717e2f4254234947bfab26eaa925cbd50871b1de3d31676c5",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/nu.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/nz.svg",
+      "sha256": "794a2c8c09796090ab748a74bc35aed825e701eaddc46b138f300401ac9a25cd",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/nz.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/om.svg",
+      "sha256": "bd5e4e78230b5f403b02595d87499c7d7f60018a13ae9b571227d1a86e29e91b",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/om.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/pa.svg",
+      "sha256": "6181586e499d3bafb6190e0304904662dc31fc878ec8efcfab879455c15e83c4",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/pa.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/pc.svg",
+      "sha256": "540c3f0b0197881ea09f955c00b52824446c61268f8869b71d38b2bad52f016a",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/pc.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/pe.svg",
+      "sha256": "e9dd299d453d9c173203e60f69623ef2148dbee24b2a1763328e94d4dfece05f",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/pe.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/pf.svg",
+      "sha256": "7568f177e94801af0e55ab5c2829df066b97f6d68c4a58767dfe9d9b6016c69f",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/pf.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/pg.svg",
+      "sha256": "39b3e01cb4da85ec04652d8c9cca5be7c8b29c8fc02ffc27d6adc2e207d8d905",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/pg.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ph.svg",
+      "sha256": "4cccf4036c36fb246bbebe74ae61ef367f7c9033c78e01e2d4744884d9609d66",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ph.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/pk.svg",
+      "sha256": "d4949a03d58afa89bcee33659a1067dad6d6bcdaebd1c713b33a39e7a2449bad",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/pk.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/pl.svg",
+      "sha256": "369bb3e14ee718df1ee15fd2fb3ad0dae713f78f622e277710fb2b30a313f2aa",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/pl.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/pm.svg",
+      "sha256": "10cc79ca2b0f93864b6b16599a55f82c6b1c3af3f2b6be81ecde99031fc5f5f2",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/pm.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/pn.svg",
+      "sha256": "e4bc9080d0efd6f7184dfab2ee4b2a83a49c1e2f7a99f0f9ca92c6c47ac24e72",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/pn.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/pr.svg",
+      "sha256": "968c343f7074f4312871383337f26454040aaa84f304460d518da549b2549f8d",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/pr.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ps.svg",
+      "sha256": "3045c52bc43a85c05306d2fd0393aec7f54de8e59ae9642ea0abec53952dcab4",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ps.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/pt.svg",
+      "sha256": "552399764beecea60b61acb72ebe596670e983459a09951b4ea0a6239074f3a0",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/pt.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/pw.svg",
+      "sha256": "a61ab9d94f2968304eaf62d838e0ba1674977da8a5056beae5776fe912a8e233",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/pw.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/py.svg",
+      "sha256": "20b8e69838dc9b7ba50d90d402a0ed886f19fac550e6bd8c486a987512633905",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/py.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/qa.svg",
+      "sha256": "fb955ef352ff3ba1ea980090c31d5cf15257729d32949d04b18402651e93b986",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/qa.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/re.svg",
+      "sha256": "7b5a5202ed96511c206fd9fcbcd07c6fd36588941ea013f16d942e525e75635c",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/re.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ro.svg",
+      "sha256": "17a3a747fc5e63302aaa670a667e5812f3676f46768e5a3e87b254bd41762840",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ro.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/rs.svg",
+      "sha256": "840a9b00eef36036b7e2fe807d9c6eb6ddc94f77b0b64ac5b962fbde050c3688",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/rs.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ru.svg",
+      "sha256": "7100aaae51ff3b6a2bf0ca932b3bc518bdc760814725e7cca31d821a26c3dd7c",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ru.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/rw.svg",
+      "sha256": "9512100aa3e8079ed3780e8b3d6cd6a49639d0986ad78a709f81e9d0827b65b2",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/rw.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/sa.svg",
+      "sha256": "07dd281423e6786772693f95fab5046ff43427e6a7d692eb0122250f2536a751",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/sa.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/sb.svg",
+      "sha256": "b34eabf373af639cec1d7de7c0dff84df6487737f04510efcc356810147c2cfa",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/sb.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/sc.svg",
+      "sha256": "30cdbe42a1aed2dab0b26cb7b510901813cad3289835ef58e07d5ff1b554ec61",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/sc.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/sd.svg",
+      "sha256": "25b3fa24693ccbb80991235e235e9370895f182c509c687e96824faf6b65809a",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/sd.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/se.svg",
+      "sha256": "b3b5071e6c1d4a0e3db828bab5c7dfd68d0e90fcf3b25b15e9a2c4f96c1f79c9",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/se.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/sg.svg",
+      "sha256": "25de9044c2e2775f7ccf9c1df02dd02342f915715b22c43248452b7ae24079a5",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/sg.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/sh-ac.svg",
+      "sha256": "16e23419edb9af2c871e4986f7b28b994cae3e27bd62547d316100e01fd76222",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/sh-ac.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/sh-hl.svg",
+      "sha256": "68d0949b080f81dacd45698414ada918e95c7501dff9fbae2513553873420d86",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/sh-hl.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/sh-ta.svg",
+      "sha256": "4ac8d5d38a3c0b06a2c53748d4687ed48fb6879827b09e3be27bfd7a13a590f1",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/sh-ta.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/sh.svg",
+      "sha256": "559acea1c3e57186410e4058e3eca3a51c6b54744342434fdf6a74d71f0c2383",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/sh.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/si.svg",
+      "sha256": "c73e4b63645d376b92f5533fcd0aa90835fae941e4661f5c0fd277b5e29198a3",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/si.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/sj.svg",
+      "sha256": "b60dad0ef05ccf28511eda8bfb21773223c696ef597378e77b7d518fdfb21a76",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/sj.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/sk.svg",
+      "sha256": "e82f6617359300b35d610e89e207a4e8e007e932fc0fb3e79f4ca402a712a748",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/sk.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/sl.svg",
+      "sha256": "d0c384b03a037f4eeb6c967346e3faafb4a09a3706667ac762999e54b55bc647",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/sl.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/sm.svg",
+      "sha256": "3c448abba96ccb9c88347b9b9dbda2ae60a8580d04aa269e753331dbe7ba2ffd",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/sm.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/sn.svg",
+      "sha256": "6437db13c13fa5cc1b121e6b59739902c6583be6db361260873ce2664f666478",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/sn.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/so.svg",
+      "sha256": "249e1acb87efcd0ef0f685285f14f5063f0bf260e0d28ca462e713c3f6178e7d",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/so.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/sr.svg",
+      "sha256": "5194a6af4e0d8a350ba7c1f66873725a9e1c91f2054fb9e85fc59cf7f7f2c0f2",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/sr.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ss.svg",
+      "sha256": "f7ac7017201841eee0b261f66be6787200a80fbeadbb869dc6e8823e3b2ec220",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ss.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/st.svg",
+      "sha256": "880c17f94cb564b1818f604b764ac8c3b87e019d97724a7ebb9e69aa96821238",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/st.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/sv.svg",
+      "sha256": "94e59678b6382554f776908f26b174e9cce061bbc0a74b0fdded978e5a8605d5",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/sv.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/sx.svg",
+      "sha256": "514cc8e63bcce39d32dbf44ba245b87e2d3cdaa1c78aab14d8268922a988a714",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/sx.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/sy.svg",
+      "sha256": "9f4f226b5253849db86a7e88d686342aa3f14e9e7c7a54292d390bb5ac49f01c",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/sy.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/sz.svg",
+      "sha256": "cc06803f0607c8fe4cebd69b852d89f9a1f92449b6f4e0e0a588a65a9b6ea8c4",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/sz.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/tc.svg",
+      "sha256": "83c267214a8ad9502f232aa083b1e0c75c65b5f294f506b1aa785bf33f871df6",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/tc.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/td.svg",
+      "sha256": "19a278fbd88e7fa245b44b40a829bd2bc83f4a2b5521feb665cee8d629e2f026",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/td.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/tf.svg",
+      "sha256": "0bf7174a781219bcc47895ff64101403a41632e62711f96a1d3dc8a1e1bbb531",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/tf.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/tg.svg",
+      "sha256": "ec624b49c82cc005eed51f68bee71ca3706e16f7d992334396417d1e40f0d7e5",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/tg.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/th.svg",
+      "sha256": "329cc0d520536d6eb4b9304105f23650c2d02bbdba8f8696e996dbf166de6f2e",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/th.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/tj.svg",
+      "sha256": "93a976af1f9b23d057c341990675ae3f43ddc85c07b5028a22707daf5705e3d1",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/tj.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/tk.svg",
+      "sha256": "8040c00b82d542b3ff7c2b4cf4542ea7d36bb4f252fd3a954dcf60f3a99303a2",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/tk.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/tl.svg",
+      "sha256": "09c763aa3e5a48e2092348367b0bc93b1bc0536f5b527b31175e493132c55e19",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/tl.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/tm.svg",
+      "sha256": "257cc21c50867490ad712a32b7d3a77f7ba0b30ed3bb0c9372b21c761db3891e",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/tm.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/tn.svg",
+      "sha256": "8e0274e5762a4d5f783e64f1206dd69008454f750de21d3ba61439d0af3c577c",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/tn.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/to.svg",
+      "sha256": "b351703fccc1e08a13d2d57260dd71bee8280e393030b879b9df1c7ccd3a9538",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/to.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/tr.svg",
+      "sha256": "256a1d6afbedb9f731566982331a1cd1ad14aba211b8a61d338855879505e74f",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/tr.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/tt.svg",
+      "sha256": "04c13dcd0b3690f91e752680653def1c2bbe5b4553b9e5dc75748b9339636749",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/tt.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/tv.svg",
+      "sha256": "d94fa5f107cbacdba29731226bc5ad06edc95784e3d29c20e1ea41fe384530b7",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/tv.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/tw.svg",
+      "sha256": "931757f06b9ee751fd1a0cc8dd7cf862e21fdcaf894d10ed7bcc68dabcca59ad",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/tw.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/tz.svg",
+      "sha256": "fd317abae009fa3629c51b82a6b9f1c529a7254406478047734bb52de83611cd",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/tz.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ua.svg",
+      "sha256": "2d869c23ebfefb2ae0a633297c11dee06fcb666ce7b3ca75eba09b7a1a3a03ac",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ua.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ug.svg",
+      "sha256": "cfbbc57edf1b9403bd786c0ae8591ddd579dcff3b3fb59d6037c58f6f1149008",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ug.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/um.svg",
+      "sha256": "60a633301685f6e5218db358980dadd36a6994034ab5edfbebf24422ee7ce27b",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/um.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/un.svg",
+      "sha256": "1bbe9b9fc1786a60f30f77af77d76ae527b0d1ee7ed58a16df6dd5a942abc9cb",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/un.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/us.svg",
+      "sha256": "e7be4240cf57987926673708f09233be1ab6bdf35acc7b86bd32a263f197a2a7",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/us.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/uy.svg",
+      "sha256": "47656c0bf4961a1f7233841eb78756cd45d074e7d4061b8a1217bba7754a30fe",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/uy.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/uz.svg",
+      "sha256": "62ce6f1073416e8d3d599639ec8b105f4de167c0730f036e47c650e686c4ff5d",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/uz.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/va.svg",
+      "sha256": "78d508dbe58152818345511f62bb759298188563bef4b07c67e901bf63f5031c",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/va.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/vc.svg",
+      "sha256": "4e0a86447af4924dc11f26179f5cbb91195451ae766b2f777effe9c5f7cbc8f6",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/vc.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ve.svg",
+      "sha256": "5712f1c63ba0bfa25a853c100cdebfd6698cce98fc2e0ba8d3fab35df541efa1",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ve.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/vg.svg",
+      "sha256": "7cd2b24c2587752d36fe7013eca3e8d74fd6416856639fc8a6c7611a19820db1",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/vg.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/vi.svg",
+      "sha256": "91e6caf985ca36cac138318d384119f114b786d2ce91355024632e905f68dff7",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/vi.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/vn.svg",
+      "sha256": "2355037201315d74581ab0ad60b5587a29a087d26b0525bdeb8676e64fae5b86",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/vn.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/vu.svg",
+      "sha256": "f7bd4168eb7d3ee3ea14be526d539111b092e8ab42e78def3ed53463b625e563",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/vu.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/wf.svg",
+      "sha256": "ad34db05b0badcbab865a0cbcd45cd0251479a20aa505173f276ca4a45b4fc6e",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/wf.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ws.svg",
+      "sha256": "6b1a7ebcce97d75020af84da13b918875ba38ba4535b4d990b2be8985a67b8ad",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ws.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/xk.svg",
+      "sha256": "b73926fa01bba4e08a187fb8304137fcf69979eb45fc34c108303c553d661c95",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/xk.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/xx.svg",
+      "sha256": "5f776f5b5a4a4e13f5bc1780fe341e7f968dcf53ea9b526258b99adcdf6101f1",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/xx.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/ye.svg",
+      "sha256": "4ad43705cb40095dc7dd16d6981eb2a3f46dcebe879eed54b188c62cf48e9c65",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/ye.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/yt.svg",
+      "sha256": "f6ed4975d7f834a036bbd8a5cb59147c1515922055d41d7f1bb3291df2e43bfe",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/yt.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/za.svg",
+      "sha256": "1755a5e16f1c9f5120e4871e8454bdee663beb4fb4827012bcd02cb9044249c2",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/za.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/zm.svg",
+      "sha256": "32fbded94226e40df3537525e73c667c7698e66d472736ccbb107f8baf360c4b",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/zm.svg"
+      ]
+    },
+    {
+      "path": "src/icons/flags/zw.svg",
+      "sha256": "de8ce5888be3cbb39bce5092ed412e4a7d2ce8ee8731a8bb4cb12a5e64f42ca7",
+      "family": "flags",
+      "resources": [
+        ":/icons/flags/zw.svg"
+      ]
+    },
+    {
+      "path": "src/icons/folder-documents.svg",
+      "sha256": "f0d172767599809e1242cdf2a7399d665243ca16df802fe4470ab912162edbe3",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/folder-documents.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-folder-documents.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/folder-new.svg",
+      "sha256": "1a1d6bb4d49cbf98077c47f22a7cab17a70f2efc93df65b46d8522f0d65695de",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/folder-new.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-folder-new.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/folder-remote.svg",
+      "sha256": "d45204307e871d200c5c112b707f3bcb221644f39ec08eeea5eabca533943a0c",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/folder-remote.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "historical_family": "lacapitaine",
+      "note": "Full segment reference matches ionicons; qBittorrent AUTHORS historically grouped this as lacapitaine. Both recorded grants and credits are retained; no historical download version is inferred."
+    },
+    {
+      "path": "src/icons/force-recheck.svg",
+      "sha256": "de72966759bf8826de0549a2a93d2005cf61be95f1b256291a92702d5ff3651b",
+      "family": "fontawesome",
+      "resources": [
+        ":/icons/force-recheck.svg"
+      ],
+      "source_evidence": "third_party/artwork/source-comparisons.json",
+      "note": "Full path geometry after scaling and translation; colors and metadata differ. Source: third_party/artwork/FontAwesome-sync-alt.svg.txt. Maximum permitted coordinate delta: 0.0001."
+    },
+    {
+      "path": "src/icons/go-bottom.svg",
+      "sha256": "76e55170cf9eea016a8aaea4f88a3c35d3c12afd043b1f75ed5406f83f45ef71",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/go-bottom.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-go-bottom.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/go-down.svg",
+      "sha256": "22f52a8ef734a35e5e541bf4d6172f2bd24b2df93d6b10ecad77fb5c6ab355d2",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/go-down.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-go-down.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/go-top.svg",
+      "sha256": "dad3d62212b8a866aece7c7d549ab38f1a9a4d12fd9e9bcd5ad92ba57ff93c2a",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/go-top.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-go-top.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/go-up.svg",
+      "sha256": "b4b796a6c5181b76e0ebf56951b503bfcb801a7be3e722c9cafcca1c89188f76",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/go-up.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-lacapitaine-go-up.svg.txt; maximum recorded target-coordinate delta 2.00620281e-06. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/hash.svg",
+      "sha256": "56e74b333c3f42d88992a3dc24d89df789bb2eb4acf85b4dccb907349962f183",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/hash.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-lacapitaine-irc-operator.svg.txt; maximum recorded target-coordinate delta 3.49999999e-07. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/help-about.svg",
+      "sha256": "ef6e81f2a21fccf3a8e3718d49a32d482ee9d93b98fb6d5760ec8b1c205b3243",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/help-about.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-ionicons-information-circle.svg.txt; maximum recorded target-coordinate delta 1.88155553e-08. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/help-contents.svg",
+      "sha256": "66c8bf9aceb68a12a771ca0a18c4bb2409779e01e50f2ac8063f3233f422edb2",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/help-contents.svg"
+      ],
+      "note": "Rebased on the retained Ionicons v5.5.2 book.svg; sizing/colors adapted by lo3612 on 2026-11-27.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/insert-link.svg",
+      "sha256": "71cd0efa80c5a85c2d57ce9c7c8be96980253bec950d64fcef1a4d2e8f2b75fe",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/insert-link.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-insert-link.svg.txt; maximum recorded target-coordinate delta 1.50000002e-07. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/ip-blocked.svg",
+      "sha256": "70e28b65fb636e632eaf7a083185f9750b09ba8afb4485055093be7382108935",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/ip-blocked.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "historical_family": "ionicons",
+      "note": "Full segment reference matches lacapitaine; qBittorrent AUTHORS historically grouped this as ionicons. Both recorded grants and credits are retained; no historical download version is inferred."
+    },
+    {
+      "path": "src/icons/list-add.svg",
+      "sha256": "0c5faec9d9af52e08993ac3bc50f028b944ccf4c554b311a9c75b901d6496ca2",
+      "family": "qbitra-original",
+      "resources": [
+        ":/icons/list-add.svg"
+      ],
+      "note": "Independent Qbitra primitive construction, 2026-11-27; replaces the previous unverified geometry. No upstream path data reused.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/list-remove.svg",
+      "sha256": "1a102d4d6d84cd978e0bb5fa69df1661d31b3cae598e08056d2b5a436af66572",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/list-remove.svg"
+      ],
+      "note": "Rebased on the retained Ionicons v5.5.2 trash-bin.svg; sizing/colors adapted by lo3612 on 2026-11-27.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/loading.svg",
+      "sha256": "ab21442c05d2de06f3e409a406e12cac07196002d5c09f585ef492e00738d052",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/loading.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-ionicons-infinite.svg.txt; maximum recorded target-coordinate delta 5.53802083e-06. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/mail-inbox.svg",
+      "sha256": "9841ae8365e726dd6f13bec2156ce9f8e024419b9b000e65d27427d50eb4aee2",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/mail-inbox.svg"
+      ],
+      "historical_name": "mail-folder-inbox.svg",
+      "note": "Rebased on the retained Ionicons v5.5.2 mail-unread.svg; sizing/colors adapted by lo3612 on 2026-11-27.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/name.svg",
+      "sha256": "cd66816bdca16df2a99e400d38df27b4d502eea2920f5c5503b298e352957b4e",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/name.svg"
+      ],
+      "note": "Rebased on the retained Ionicons v5.5.2 text.svg; sizing/colors adapted by lo3612 on 2026-11-27.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/network-connect.svg",
+      "sha256": "f660eb8bd9f62e30bc61e59f26c597c8379adc469d7559aa9bfcd7abf9561cf5",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/network-connect.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-lacapitaine-network-connect.svg.txt; maximum recorded target-coordinate delta 6.25e-06. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/network-server.svg",
+      "sha256": "4276c779bd45ab07d6a8f2788fe73d5fd90075bd66fe431d92ad305a6af30565",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/network-server.svg"
+      ],
+      "note": "Retained complete segment reference: third_party/artwork/reference-ionicons-server.svg.txt; maximum recorded target-coordinate delta 3.55271368e-15. Styling/strokes/clipping and historical download version are outside this comparison.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/object-locked.svg",
+      "sha256": "ee5cc8b7c3dc4ab6687e63fc857a3b4754b27a3d49f7387f2e88454cac6a0551",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/object-locked.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-lacapitaine-document-encrypted.svg.txt; maximum recorded target-coordinate delta 4.90375152e-06. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/pause-session.svg",
+      "sha256": "4bc5053a8096479013e43799a7f63506d01b727dba58e686d1240b44f61d7814",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/pause-session.svg"
+      ],
+      "historical_name": "media-playback-pause.svg",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-media-playback-pause.svg.txt; maximum recorded target-coordinate delta 3.55271368e-15. Styling/strokes/clipping and historical download version are outside this comparison.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/paused.svg",
+      "sha256": "0ac6a42cd3f2202f6dda669f6cdad474ab4be474b7cb25e2d2a0b460ed6ecf2b",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/paused.svg"
+      ],
+      "historical_name": "media-playback-pause.svg",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-media-playback-pause.svg.txt; maximum recorded target-coordinate delta 3.55271368e-15. Styling/strokes/clipping and historical download version are outside this comparison.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/peers-add.svg",
+      "sha256": "6dd9e939576a3c0f2795f7792f815df44dc5983d69019ed21bb457ee434b4474",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/peers-add.svg"
+      ],
+      "historical_name": "user-group-new.svg",
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-ionicons-person-add-outline.svg.txt; maximum recorded target-coordinate delta 6.80459333e-07. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/peers-remove.svg",
+      "sha256": "b3ba530cfca7190fe9dc91f584635c20c8066c4c9377e77dec208b7cb3bc8777",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/peers-remove.svg"
+      ],
+      "historical_name": "user-group-delete.svg",
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-ionicons-person-remove-outline.svg.txt; maximum recorded target-coordinate delta 6.80460388e-07. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/peers.svg",
+      "sha256": "02a847ad36b552983409627465b03372e735f30d6938e41bb61e69dce1326c86",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/peers.svg"
+      ],
+      "historical_name": "edit-find-user.svg",
+      "note": "Rebased on the retained Ionicons v5.5.2 people.svg; sizing/colors adapted by lo3612 on 2026-11-27.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/plugins.svg",
+      "sha256": "76ce53f406eb12141e68790f64f5861d98f50a122776faa79d716d504b96d103",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/plugins.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-ionicons-extension-puzzle.svg.txt; maximum recorded target-coordinate delta 8.73743293e-07. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/preferences-advanced.svg",
+      "sha256": "24ed1ebed62f14b90fb35c885407ef9cb3924c4aeabf1b283eef41099bc91e78",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/preferences-advanced.svg"
+      ],
+      "historical_name": "preferences-other.svg",
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-preferences-other.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/preferences-bittorrent.svg",
+      "sha256": "328fa924361e198acda303df8d5e77babaf0dac88713e06198f83e59cd3d37b6",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/preferences-bittorrent.svg"
+      ],
+      "historical_name": "preferences-system-network.svg",
+      "note": "Retained complete segment reference: third_party/artwork/reference-ionicons-globe.svg.txt; maximum recorded target-coordinate delta 1.59872116e-14. Styling/strokes/clipping and historical download version are outside this comparison.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/preferences-desktop.svg",
+      "sha256": "beb8ad00b0673daf82f3efd95ef7434d111258cb45af66a263cfa153c6111a76",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/preferences-desktop.svg"
+      ],
+      "note": "Retained complete segment reference: third_party/artwork/reference-ionicons-options.svg.txt; maximum recorded target-coordinate delta 1.0658141e-14. Styling/strokes/clipping and historical download version are outside this comparison.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/preferences-webui.svg",
+      "sha256": "73f4186300cf61fa844c5abb148c9c1e9189121ae8b137b55420fb72f09af3a9",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/preferences-webui.svg"
+      ],
+      "historical_name": "webui.svg",
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-ionicons-planet.svg.txt; maximum recorded target-coordinate delta 6.75015599e-14. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/qbittorrent-tray.svg",
+      "sha256": "371d532463d91677316853c807f35991e8140b3cd8f6fe25ced10eeef7ee035d",
+      "family": "qbt-logo",
+      "resources": [
+        ":/icons/qbittorrent-tray.svg",
+        ":/icons/qbittorrent.svg"
+      ]
+    },
+    {
+      "path": "src/icons/qbittorrent.ico",
+      "sha256": "c5c6da117b4319f378fc2523b6b6299048db5ec7783097b5629cd61ba516d833",
+      "family": "qbt-logo",
+      "resources": [
+        ":/icons/qbittorrent.ico"
+      ]
+    },
+    {
+      "path": "src/icons/qbittorrent_file.ico",
+      "sha256": "8b4353b34470ad0b0dd03f87f506147ff7fd020786d37810833452add06833fe",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/qbittorrent_file.ico"
+      ],
+      "note": "Generated from the current Ionicons-derived fileicon.svg; see tools/generate-app-icon.cjs --file-icon.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/queued.svg",
+      "sha256": "db6081d77e3af0a0e99caae214c88eed0788bb7cc5d3f2b8204057c5ecfc0dbe",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/queued.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-lacapitaine-document-open-recent.svg.txt; maximum recorded target-coordinate delta 2.22670484e-06. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/ratio.svg",
+      "sha256": "5673c8112141397d9ba50557f32bfb630978c1a35a85fca2eed86da05289267d",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/ratio.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-lacapitaine-ratio.svg.txt; maximum recorded target-coordinate delta 6.01489258e-07. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/reannounce.svg",
+      "sha256": "a36c26d7c0b566926bb95f5f18a757a73f7d8b746db5e207cfb23fac21d3a841",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/reannounce.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-lacapitaine-irc-voice.svg.txt; maximum recorded target-coordinate delta 8.32600621e-07. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/rss_read_article.svg",
+      "sha256": "88ffbfd11c5c9e6af7d7efa2a82fa4ba2845456fcc0facbbc90d57cf93f4c4d7",
+      "family": "qbitra-original",
+      "resources": [
+        ":/icons/rss_read_article.svg"
+      ],
+      "note": "Original Qbitra replacement on 2026-11-25; former upstream resource is not distributed."
+    },
+    {
+      "path": "src/icons/rss_unread_article.svg",
+      "sha256": "0a7115bb3dabdde3839e07aeee11e4972acaa2d466a1e23c6c8d8a4a248acb08",
+      "family": "qbitra-original",
+      "resources": [
+        ":/icons/rss_unread_article.svg"
+      ],
+      "note": "Original Qbitra replacement on 2026-11-25; former upstream resource is not distributed."
+    },
+    {
+      "path": "src/icons/security-high.svg",
+      "sha256": "920ef0dc638d9ef97f1ce376e42ddf05c50d64714086db30c3bebf34802fc52c",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/security-high.svg"
+      ],
+      "note": "Rebased on the retained Ionicons v5.5.2 shield-checkmark.svg; sizing/colors adapted by lo3612 on 2026-11-27.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/security-low.svg",
+      "sha256": "41580a7d6e63adaef050aa67736727762063858b6aa7750cde145e24d6918a75",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/security-low.svg"
+      ],
+      "note": "Rebased on the retained Ionicons v5.5.2 shield.svg; sizing/colors adapted by lo3612 on 2026-11-27. An original primitive exclamation cutout is added to the shield.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/set-location.svg",
+      "sha256": "dc83415374989893b644c0c204f01caf2896f47ebe4ae941ce91911261e357d3",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/set-location.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-ionicons-locate-outline.svg.txt; maximum recorded target-coordinate delta 8.19999997e-07. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/slow.svg",
+      "sha256": "527fec200a86159eb37cdd70b374e5cbb49e016b8c6c6e1afd26ed15ecf9af35",
+      "family": "qbitra-original",
+      "resources": [
+        ":/icons/slow.svg"
+      ],
+      "note": "Independent Qbitra primitive construction, 2026-11-27; replaces the previous unverified geometry. No upstream path data reused.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/slow_off.svg",
+      "sha256": "e634b1d9b14b4a47350fdc67ee8dc547df6396d13923eb56d32133b7d2fe9378",
+      "family": "qbitra-original",
+      "resources": [
+        ":/icons/slow_off.svg"
+      ],
+      "note": "Independent Qbitra primitive construction, 2026-11-27; replaces the previous unverified geometry. No upstream path data reused.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/speedometer.svg",
+      "sha256": "9b1e091f9947e8ea9d9f006c7fb7d6f3688f801f57a500a24139a8eacd8c5810",
+      "family": "qbitra-original",
+      "resources": [
+        ":/icons/speedometer.svg"
+      ],
+      "note": "Independent Qbitra primitive construction, 2026-11-27; replaces the previous unverified geometry. No upstream path data reused.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/stalledDL.svg",
+      "sha256": "d2e691566d122316cb1ffb6753aaa18595f0cdba878fc33eac01642f7537f88e",
+      "family": "bsd",
+      "resources": [
+        ":/icons/stalledDL.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-stalledDL.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/stalledUP.svg",
+      "sha256": "40b3dfafd70e8657e8426aabe1a8a77dd0ebcc0fb3ef2981b6f104c74679d46f",
+      "family": "bsd",
+      "resources": [
+        ":/icons/stalledUP.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-stalledUP.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/stopped.svg",
+      "sha256": "992401c4660234f7b4a7ed702cbec2cf8b3560d5e28dfadc0f4bbae1ceee3042",
+      "family": "qbitra-original",
+      "resources": [
+        ":/icons/stopped.svg"
+      ],
+      "note": "Solid rounded-square rect created for Qbitra on 2026-11-25; upstream size and color convention retained, no original path data reused. GPL-3.0-or-later; copyright 2026 lo3612."
+    },
+    {
+      "path": "src/icons/system-log-out.svg",
+      "sha256": "e49ba41a6cecc11a45b0e3a81fd0a397bd8ce55b766807c975ff39326fe9c09f",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/system-log-out.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-system-log-out.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/tags.svg",
+      "sha256": "71fbb8119976fa7f7c000ff4e0cd84f4f893bb4e48444101c0e7a33888184704",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/tags.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-lacapitaine-action-rss_tag.svg.txt; maximum recorded target-coordinate delta 9.84303884e-07. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/task-complete.svg",
+      "sha256": "5bc484482a2ccad4db08f760844c42e9a533964b2ca11b8b877a9a1a12526b1c",
+      "family": "qbitra-original",
+      "resources": [
+        ":/icons/task-complete.svg"
+      ],
+      "note": "Independent Qbitra primitive construction, 2026-11-27; replaces the previous unverified geometry. No upstream path data reused.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/task-reject.svg",
+      "sha256": "a3daab668f78e654f655f9c808a9da8a21be7c98d15aaedad366ecd6c5ad14c9",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/task-reject.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-lacapitaine-process-stop-symbolic.svg.txt; maximum recorded target-coordinate delta 9.66666667e-06. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/torrent-creator.svg",
+      "sha256": "e93bf6513cc240839e92fef14789150db24cd47c1814aa6aafc209a4ff437ac7",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/torrent-creator.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-ionicons-color-palette.svg.txt; maximum recorded target-coordinate delta 5.83076923e-05. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/torrent-magnet.svg",
+      "sha256": "6ea63fcf99b3ea4c62a1104aa9e5bf0cc068094e0641a7cc5f78446ebd2e2cba",
+      "family": "qbitra-original",
+      "resources": [
+        ":/icons/torrent-magnet.svg"
+      ],
+      "historical_name": "kt-magnet.svg",
+      "note": "Independent Qbitra primitive construction, 2026-11-27; replaces the previous unverified geometry. No upstream path data reused.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/torrent-start-forced.svg",
+      "sha256": "9f870dbcae19b7e6f3b3095d71c01c3e7e8b2126351175cc16fdee9b04ea75a2",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/torrent-start-forced.svg"
+      ],
+      "historical_name": "media-seek-forward.svg",
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "historical_family": "lacapitaine",
+      "note": "Full segment reference matches ionicons; qBittorrent AUTHORS historically grouped this as lacapitaine. Both recorded grants and credits are retained; no historical download version is inferred."
+    },
+    {
+      "path": "src/icons/torrent-start.svg",
+      "sha256": "9140a12c50694fb5fbdd1a522c8a3ca5438b51070c56115e784c130e30a337c4",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/torrent-start.svg"
+      ],
+      "historical_name": "media-playback-start.svg",
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "historical_family": "lacapitaine",
+      "note": "Full segment reference matches ionicons; qBittorrent AUTHORS historically grouped this as lacapitaine. Both recorded grants and credits are retained; no historical download version is inferred."
+    },
+    {
+      "path": "src/icons/torrent-stop.svg",
+      "sha256": "f1e99e6a1fb68f8868155371cd8585305e049bea50eed135629ec13d9aa03ef9",
+      "family": "qbitra-original",
+      "resources": [
+        ":/icons/torrent-stop.svg"
+      ],
+      "historical_name": "media-playback-pause.svg",
+      "note": "Solid rounded-square rect created for Qbitra on 2026-11-25; upstream size and color convention retained, no original path data reused. GPL-3.0-or-later; copyright 2026 lo3612."
+    },
+    {
+      "path": "src/icons/tracker-error.svg",
+      "sha256": "c469b3ad34afc221a98fe2488e31c131a88306dba9e323196cf044e29dfa1c21",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/tracker-error.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-trackers.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/tracker-warning.svg",
+      "sha256": "a9879aabf2ead828364c9540d06e747f1119dd9141c548d90ac46cf5d57a8f78",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/tracker-warning.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-trackers.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/trackerless.svg",
+      "sha256": "2d9fbb6189482ea0101da5f1444b9ce8655ce352b2f3cc38aa492dce1d71af49",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/trackerless.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-trackers.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/trackers.svg",
+      "sha256": "464a15989a47b7db785850e1fcbfcd6c75acebae6ed662e622b45b8dbb6daff9",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/trackers.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-trackers.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/upload.svg",
+      "sha256": "3628a372d44965b1be7759185d79cc9f414cf5ba0de3752ff0be2fc87bf19a52",
+      "family": "bsd",
+      "resources": [
+        ":/icons/upload.svg"
+      ],
+      "historical_name": "kt-set-max-upload-speed.svg",
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-kt-set-max-upload-speed.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/view-categories.svg",
+      "sha256": "008c09f1c186ddea5eb85fb0e6570cfa9d3b820e464fe6b27b8dca6093f2ad41",
+      "family": "lacapitaine",
+      "resources": [
+        ":/icons/view-categories.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-lacapitaine-kt-queue-manager.svg.txt; maximum recorded target-coordinate delta 1.575e-05. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/view-preview.svg",
+      "sha256": "6d41d42cc49a278115b31be9036172396ab2910653ed8979c622793f8addaf7e",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/view-preview.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-view-preview.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/view-refresh.svg",
+      "sha256": "2a3fa609aef20c71a9a18d6d717c3325c1fd7ac262b8794fc4a4fce962ace99d",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/view-refresh.svg"
+      ],
+      "note": "Rebased on the retained Ionicons v5.5.2 reload.svg; sizing/colors adapted by lo3612 on 2026-11-27.",
+      "source_evidence": "third_party/artwork/geometry-audit.json"
+    },
+    {
+      "path": "src/icons/view-statistics.svg",
+      "sha256": "2d6467ef181e7a285af4262cd57fb48b703827bccf2d39c93829358be237131d",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/view-statistics.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-ionicons-pie-chart.svg.txt; maximum recorded target-coordinate delta 7.65138395e-07. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/icons/wallet-open.svg",
+      "sha256": "57bbb444c16d5624b12fcb857c71777ea242182366dd67c1e459e283801c40b4",
+      "family": "ionicons",
+      "resources": [
+        ":/icons/wallet-open.svg"
+      ],
+      "source_evidence": "third_party/artwork/geometry-audit.json",
+      "note": "Retained complete segment reference: third_party/artwork/reference-flow-icon-wallet-open.svg.txt; maximum recorded target-coordinate delta 0. Styling/strokes/clipping and historical download version are outside this comparison."
+    },
+    {
+      "path": "src/remote/qbitra.ico",
+      "sha256": "68ff0edd3399279966a533c73716367a28c463de675e91c83f75afd013f63e72",
+      "family": "qbitra-branding",
+      "resources": [
+        "Windows executable ICON resource"
+      ]
+    },
+    {
+      "path": "src/remote/qbitra.svg",
+      "sha256": "4f3e3a1236171cf381f6522a006f9833935d975bc338a5e7eb1b51dd22a892c5",
+      "family": "qbitra-branding",
+      "resources": [
+        ":/qbitra/branding/qbitra.svg"
+      ]
+    }
+  ],
+  "evidence_files": [
+    {
+      "path": "AUTHORS",
+      "sha256": "34c2f86dc39938066e55a08db40c1f0402d412c964ac4ddea0c66fd3f7467425"
+    },
+    {
+      "path": "COPYING.GPLv2",
+      "sha256": "edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6"
+    },
+    {
+      "path": "COPYING.GPLv3",
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    },
+    {
+      "path": "src/icons/icons.qrc",
+      "sha256": "2239fcec9b2c36db56cd87f802fca4d15f22faa8c798d838b2e787d760af9fec"
+    },
+    {
+      "path": "src/remote/qbitra.rc",
+      "sha256": "e5815f06a99da16870a35244d0381306de87b67c458ae824ca67c57198469961"
+    },
+    {
+      "path": "src/remote/qbitra_branding.qrc",
+      "sha256": "1b30b428dda1c3f5548d7eaed242680756f5b5f518dbd7f62f2254c27a6de202"
+    },
+    {
+      "path": "third_party/artwork/BSD-2-Clause.txt",
+      "sha256": "4addc977520756f57cbb70e63952a5933b97e93b57dc3b9d664a85e1034d8439"
+    },
+    {
+      "path": "third_party/artwork/CC-BY-4.0.txt",
+      "sha256": "d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744"
+    },
+    {
+      "path": "third_party/artwork/FontAwesome-LICENSE.txt",
+      "sha256": "e779748dfe75e84f974df3c7bc07f842011a100159158b0f1f49b2f2a5a515cb"
+    },
+    {
+      "path": "third_party/artwork/FontAwesome-sync-alt.svg.txt",
+      "sha256": "93e19ed575e2f65798e5b723a63fda4d91c74e645777204d6da060cff07f366d"
+    },
+    {
+      "path": "third_party/artwork/Ionicons-globe.svg.txt",
+      "sha256": "6ff289770a1b3749a2402d877532e98020cc1f6a2cc57a125f050ac45eb6c3b1"
+    },
+    {
+      "path": "third_party/artwork/Ionicons-options.svg.txt",
+      "sha256": "a975fd4dabd33c5e2090c8d2088b252f9479cead1818f34154c02c7f7f5cf973"
+    },
+    {
+      "path": "third_party/artwork/Ionicons-server.svg.txt",
+      "sha256": "63432710d069af9305ae0bc107cc7d367cdd4685194f0686c8622107266f399f"
+    },
+    {
+      "path": "third_party/artwork/La-Capitaine-COPYING.txt",
+      "sha256": "473d299fb5c264b64b504f868d8d58acf8ac929e3434461497ddb7bea1a21656"
+    },
+    {
+      "path": "third_party/artwork/La-Capitaine-Credits.md.txt",
+      "sha256": "91475e50976f7a214b7082d4c2b2a7bf2b8a4505921629a9a67e85b86c1ce70f"
+    },
+    {
+      "path": "third_party/artwork/La-Capitaine-LICENSE.txt",
+      "sha256": "d7752980fdb6234c07bb99fba0b9a3fc4524626a6dceb278d0d5c16fc4d78c3a"
+    },
+    {
+      "path": "third_party/artwork/La-Capitaine-README.md.txt",
+      "sha256": "3b2b21ac547ca9acc2327d43f54cc16ea9d20a06a7ac5f2576691044aa81209f"
+    },
+    {
+      "path": "third_party/artwork/Oxygen-AUTHORS.txt",
+      "sha256": "8fd61909ef7db717ed52cc498fcf4bcd529a9602201d4e600349dbda04dc13c4"
+    },
+    {
+      "path": "third_party/artwork/Oxygen-COPYING.txt",
+      "sha256": "64a812ef99d8d5ece3c7fa14b7a96933dca30a51c39ba7e01d62a53df1681bf6"
+    },
+    {
+      "path": "third_party/artwork/Oxygen-unknown.svg.txt",
+      "sha256": "d3bc300fd30324add224a1a5ffbf597582ae455ba9e5c8145e4ba661b0869023"
+    },
+    {
+      "path": "third_party/artwork/Oxygen-unknown.svgz",
+      "sha256": "3b476449e242467fe57f7171c6606479bebb5cf9a8b00e8730bd05aeb0ccb125"
+    },
+    {
+      "path": "third_party/artwork/family-source-map.json",
+      "sha256": "5a41a45414374c871f2ce174ee57ad73f97910c3bfd06635f626ce3740bcd835"
+    },
+    {
+      "path": "third_party/artwork/flag-icons-MIT.txt",
+      "sha256": "8f1195d55a2fd315a07d812328470ca9ba2abb78c8d317ff19619d5125e00cea"
+    },
+    {
+      "path": "third_party/artwork/flow-downloading.svg.txt",
+      "sha256": "e9920e482e3ed1e1269591b37c491400e5a34c111ca4fdb9fcfdbf9657934741"
+    },
+    {
+      "path": "third_party/artwork/flow-icon-README.txt",
+      "sha256": "8875e5c47005480ffdf7b944584e2fa875f9e4e8fe54b995f0d62b5b62b93656"
+    },
+    {
+      "path": "third_party/artwork/flow-kt-set-max-download-speed.svg.txt",
+      "sha256": "fe49053145129627fea4c04586119a68eeb92ccc2fc37e8f6e14e2f08d09b013"
+    },
+    {
+      "path": "third_party/artwork/flow-kt-set-max-upload-speed.svg.txt",
+      "sha256": "abf8c98cf1a10c4240f377c06050478ef716ecfc844624e0ac1ce4976e0852e8"
+    },
+    {
+      "path": "third_party/artwork/flow-preferences-web-browser-cookies.svg.txt",
+      "sha256": "db99ad72b95c70e74ebd84042e859ff0a9390722f2d60c47a38ee03ec578cdd1"
+    },
+    {
+      "path": "third_party/artwork/flow-stalledDL.svg.txt",
+      "sha256": "260c81e6812735cc4d6a0f6f31971c9b60ece95c6f77474379e75ae8374f20b8"
+    },
+    {
+      "path": "third_party/artwork/flow-stalledUP.svg.txt",
+      "sha256": "57d71475e3a180afd16c013ff55c1690913c6ad23cde1050f5c71bb664619a96"
+    },
+    {
+      "path": "third_party/artwork/geometry-audit.json",
+      "sha256": "078badcf870882db6892e3f2c7d5b98b4abd0e6bbcbb36b89c0564a49c34a410"
+    },
+    {
+      "path": "third_party/artwork/historical-artwork-evidence.json",
+      "sha256": "c1d6278fdc2b9f045619f1b53039f2262c3048c7a60db8bf6f81a4a6c6e3e91b"
+    },
+    {
+      "path": "third_party/artwork/ionicons-MIT.txt",
+      "sha256": "c89dabc60b2e4e1a04b33bd7010b5a56bb4725ffe8c00d793a5ae009fbbfebd8"
+    },
+    {
+      "path": "third_party/artwork/qbittorrent-redesign-README.txt",
+      "sha256": "ab4714477a1aca9827b16008a12ba0b288c9493119d1ba832fa53f0a9eccadb9"
+    },
+    {
+      "path": "third_party/artwork/qbt-mascot-intro-AUTHORS.txt",
+      "sha256": "fe0409b8b7de8dfba5800a580e1a68d72b1761d9ec134af5e0fe07bddec415cb"
+    },
+    {
+      "path": "third_party/artwork/qbt-mono-original-attribution.txt",
+      "sha256": "4b9df028a653760ac2db579a2507ea53f76286fa450a569dc3a7aad12b51c7ce"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-configure.svg.txt",
+      "sha256": "105f348ceaca8a4bb6b396b5d936e43d2b53af1897bab0c1f603f507d45145a1"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-connected.svg.txt",
+      "sha256": "7c7c89855ef0a809c3e6b6b27f80c989ca7975bb10419fbd509ffcc8ed6a244c"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-download.svg.txt",
+      "sha256": "0ba16f64032b1895a98a2e591932de1728e963da4f6b3b7c8903eb681a75859b"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-edit-find.svg.txt",
+      "sha256": "40cc3127b0b0db9cc98e4e24d7566a9dceaf23fa363aeb19e31ee938ba7805cd"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-firewalled.svg.txt",
+      "sha256": "7bcfde189f69020e2547db1065deafdf38c5f5af0ffd51ee56fb67a15e5fce15"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-folder-documents.svg.txt",
+      "sha256": "8ecf702d8158d0f1b7d3452bc5f8ef1ee961d062a0d148adac580eefa9e33bda"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-folder-new.svg.txt",
+      "sha256": "6a824558eb6ca0d9059d66b64a2b83a444bcdc3fbad5e355ba9659d6fee76815"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-go-bottom.svg.txt",
+      "sha256": "d7b20389881f2b4164dbf531c34b8a12e7507ee1f50da0ac9d90a999e51bde37"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-go-down.svg.txt",
+      "sha256": "f5b9017ed540fc7617a9b2288f4016cc729eb966f86c42d000cc078780ffe5c2"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-go-top.svg.txt",
+      "sha256": "fb12d0e210784017de76d53c17a9c14dd4f1e9d6886628245887497f7bafe996"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-inode-directory.svg.txt",
+      "sha256": "4f5eec3fb15328f3245a1b5f2ddbdcf735546c5b03bd0d520dfed8c0b5bafe05"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-insert-link.svg.txt",
+      "sha256": "497facb0355bc9f22105379fa4492816626e5e5c585ab4751f8e529ba8177f29"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-kt-set-max-download-speed.svg.txt",
+      "sha256": "fe49053145129627fea4c04586119a68eeb92ccc2fc37e8f6e14e2f08d09b013"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-kt-set-max-upload-speed.svg.txt",
+      "sha256": "abf8c98cf1a10c4240f377c06050478ef716ecfc844624e0ac1ce4976e0852e8"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-media-playback-pause.svg.txt",
+      "sha256": "14ae5e79099e55db284a9cec3c1c45ee9a4ae796b23f40254b7319c695f8ebfc"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-preferences-other.svg.txt",
+      "sha256": "df596eb5907c133639ed75d35118a2615414675341ca9ba99021c02e7cd5f3ec"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-stalledDL.svg.txt",
+      "sha256": "260c81e6812735cc4d6a0f6f31971c9b60ece95c6f77474379e75ae8374f20b8"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-stalledUP.svg.txt",
+      "sha256": "57d71475e3a180afd16c013ff55c1690913c6ad23cde1050f5c71bb664619a96"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-system-log-out.svg.txt",
+      "sha256": "f5eb74f93433061d385a0e8f964a88bcf158b274cb2a92dfb26274fd57160374"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-trackers.svg.txt",
+      "sha256": "21d81f35d7e82acb3e8f0bfad3a26e3f0cf904fa9d83130b7d5f27bf4794c849"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-view-preview.svg.txt",
+      "sha256": "80dc18f6c7ec6495a93ff65d532bf448afc5458510053dab46c16972296e9172"
+    },
+    {
+      "path": "third_party/artwork/reference-flow-icon-wallet-open.svg.txt",
+      "sha256": "286756b033d5e0c008e3c0dc22b769842b5f5a50941c10e443a34234052fa2de"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-book.svg.txt",
+      "sha256": "666600d6297c7cafc0583e4f024fa77d94f734868da566753b079526fd0cb1fe"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-close.svg.txt",
+      "sha256": "6c06e4cef57a544b7d0359c43fa61a7215e7eccf5cc441a5508c6f6ca634fc45"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-color-palette.svg.txt",
+      "sha256": "a58a34ea37b8b2efb303425f96557ef5b722e36ca9b1aa289a3f2ba051d9c1ab"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-document.svg.txt",
+      "sha256": "15ffb907547410b3ad4a56cdf4c8ca9f21e2b047e745be7c22e58b1d18f8eb74"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-extension-puzzle.svg.txt",
+      "sha256": "ae4e74894bc239f62efbcfdd14099280d5b5e4c8c1f55f0b6b67443ac1220223"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-globe.svg.txt",
+      "sha256": "6ff289770a1b3749a2402d877532e98020cc1f6a2cc57a125f050ac45eb6c3b1"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-infinite.svg.txt",
+      "sha256": "8fc638d0ce4c3145d0462b304a30716587690f154989ff7380481d26df5bd27e"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-information-circle.svg.txt",
+      "sha256": "7b9998828f1e89a16ede1ca90cffc22523c553f269410b607ee6d4fc0d9b569e"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-locate-outline.svg.txt",
+      "sha256": "d3d9a353f01aa1d1a75fc3e4c5f348b46f1942fd9ff9591ac3d9a1637d5b0a7b"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-mail-unread.svg.txt",
+      "sha256": "8969dc521cbb98bd5786bc089b7a7a0b0e31a11a38421c37f46913cd6aed7aca"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-options.svg.txt",
+      "sha256": "a975fd4dabd33c5e2090c8d2088b252f9479cead1818f34154c02c7f7f5cf973"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-people.svg.txt",
+      "sha256": "710476dc653adacd76232b256768fff30bcaea4f5c5eecf8697e8ae54e8e58fb"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-person-add-outline.svg.txt",
+      "sha256": "4c6c9c285d4f0ee3da9d0291c9c6c5628e2ab70b6aa9e2467daa025cadc3e456"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-person-remove-outline.svg.txt",
+      "sha256": "41cbd09288cab2c0d5328fea00644d800b32db6a9c9148ff34611a457e88bbeb"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-pie-chart.svg.txt",
+      "sha256": "0f02869d4e651ff41a803049aa9e5c7d6e6e3a82a57dc6627da3433baaa12467"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-planet.svg.txt",
+      "sha256": "3cc02ad0f7b9f346bfe0b95d923923ba62a70f5d73b60e812b91c1cc81ac7b81"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-play-forward-outline.svg.txt",
+      "sha256": "a6c8db9c004cc445dfabb8d48c61c69b518c7b86da31916661ec147a805acab2"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-play-outline.svg.txt",
+      "sha256": "fbfb1b1ff7723531a9a2948c9778feda21d16b9ef2f2d8a638b3c94e644a2be6"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-reload.svg.txt",
+      "sha256": "17c21c7a8ac94c66e36b3739396f1233f550a42ef0e3524459fb13b33b834b35"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-server.svg.txt",
+      "sha256": "63432710d069af9305ae0bc107cc7d367cdd4685194f0686c8622107266f399f"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-shield-checkmark.svg.txt",
+      "sha256": "10ebb5d6c22906b4cfea758ba9ecfaf77bd8b46aa2d149f79c3f9570d4c6d59a"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-shield.svg.txt",
+      "sha256": "dc803453da877be8a2509ddcfabec365e40b4538993ca273dcba8606c9a15689"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-shuffle-outline.svg.txt",
+      "sha256": "7b5b96cb642e988a3724f9c3345079dc15bf64ea1583809d9b88717fd48a8b0b"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-stats-chart.svg.txt",
+      "sha256": "02fc59f9293c1edd1481dcb0f3f24f2ce8e3e93512e3d599e7030fb0a00d40ad"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-text.svg.txt",
+      "sha256": "efbbc2a214831ac63f195c043234bb44f9348d2402ac8d85fe80c2b25d701351"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-trash-bin.svg.txt",
+      "sha256": "dc194616c266ac8bfe3e53e0825cc23107728e1fe9dcee96316aaf666d143c3e"
+    },
+    {
+      "path": "third_party/artwork/reference-ionicons-warning.svg.txt",
+      "sha256": "4e6b393b9c06f394d738dbe29de8725bcaa5351b3beff8a6cda1fc0b93f2a624"
+    },
+    {
+      "path": "third_party/artwork/reference-lacapitaine-action-rss_tag.svg.txt",
+      "sha256": "97e94a217333107b91af28f0e0fdd7dc5d04eece1f507424c62cfe819cc1e8ea"
+    },
+    {
+      "path": "third_party/artwork/reference-lacapitaine-application-rss+xml-symbolic.svg.txt",
+      "sha256": "4df766c6ea7c15122851f14cb2c99d8e6589b73494fda297ca90b730c7b438b3"
+    },
+    {
+      "path": "third_party/artwork/reference-lacapitaine-completed.svg.txt",
+      "sha256": "3cd78691bb4e9c1fd87eecd32bc34fb04b1525ed15503a45e84881633a6d8540"
+    },
+    {
+      "path": "third_party/artwork/reference-lacapitaine-dialog-cancel.svg.txt",
+      "sha256": "c65db49bd9c530403f8b1aef1071fab30def1bc35c0d94996a66a7e8993a1b7e"
+    },
+    {
+      "path": "third_party/artwork/reference-lacapitaine-document-edit.svg.txt",
+      "sha256": "e5d6e8267b34e4ba0118a58c83abce6f544c1680da9690d8db17b62d828b3cb6"
+    },
+    {
+      "path": "third_party/artwork/reference-lacapitaine-document-encrypted.svg.txt",
+      "sha256": "1637217fd78e728d5b42edd1bbc2a6bb094891851830f5847ea2154a105e6cda"
+    },
+    {
+      "path": "third_party/artwork/reference-lacapitaine-document-open-recent.svg.txt",
+      "sha256": "6f4845dc818767a51b414afabe057a27261d76cb8a4f8688fbd00c7a9fc939d9"
+    },
+    {
+      "path": "third_party/artwork/reference-lacapitaine-edit-copy-symbolic.svg.txt",
+      "sha256": "65351ee1765c06dad6798140043e55b3f254517632a5e1794054f8774bca3989"
+    },
+    {
+      "path": "third_party/artwork/reference-lacapitaine-folder-remote-symbolic.svg.txt",
+      "sha256": "0f525f895d1ba293786ded84419fca5818b37f95eec16b14d3de55b4a791f540"
+    },
+    {
+      "path": "third_party/artwork/reference-lacapitaine-go-up.svg.txt",
+      "sha256": "0266b3b6c9bb7f9da5f35843a28ced8a2f7c9fd899c5c25df013bc2cab074102"
+    },
+    {
+      "path": "third_party/artwork/reference-lacapitaine-irc-operator.svg.txt",
+      "sha256": "4227f91883f054cdc7e1bd2b9f6bba7e7d35b1a033dbdc1897900f91affe5bfb"
+    },
+    {
+      "path": "third_party/artwork/reference-lacapitaine-irc-voice.svg.txt",
+      "sha256": "5869f48e98871dfeb4b2877495c744675509d61de5a0b75b3946b5becb66b782"
+    },
+    {
+      "path": "third_party/artwork/reference-lacapitaine-kt-queue-manager.svg.txt",
+      "sha256": "1ee770636a9f6f2417aef53faf30eed976c8dfea0dbf85f37575cef42c555281"
+    },
+    {
+      "path": "third_party/artwork/reference-lacapitaine-network-connect.svg.txt",
+      "sha256": "2c83fc5e94b0f92bc386e88613f396d4ec5fd326635500f73472b11047111d12"
+    },
+    {
+      "path": "third_party/artwork/reference-lacapitaine-process-stop-symbolic.svg.txt",
+      "sha256": "a68ba7a602e61945bc06fcd0fba24317429e91216e3b4642c17b8aad672e77f4"
+    },
+    {
+      "path": "third_party/artwork/reference-lacapitaine-ratio.svg.txt",
+      "sha256": "bca577362229182febfc4b905728c1b1be1fb6d4cf9e91afc2dafd14a2f228a0"
+    },
+    {
+      "path": "third_party/artwork/source-comparisons.json",
+      "sha256": "98b972f677d4c789d31589f87af67852574c39d79f43b8a20330742da64c21e2"
+    },
+    {
+      "path": "third_party/artwork/upstream-evidence.txt",
+      "sha256": "f2c0f0923eec8f5e2b99a0ddee8dc4c12e139b57520888dcf7e3416c0c301bc5"
+    }
+  ],
+  "flag_source": {
+    "archive_root": "flag-icons-7.2.3",
+    "archive_sha256": "501c7ff41a4c9919614feb9546531e081b614a57e944e03b85e7ea02f03ce084",
+    "url": "https://codeload.github.com/lipis/flag-icons/tar.gz/refs/tags/v7.2.3"
+  },
+  "rename_commit": "748226be299376876f4139b88d1cff6bf8d87696",
+  "pure_renames": {
+    "src/icons/application-rss.svg": "src/icons/application-rss+xml.svg",
+    "src/icons/application-url.svg": "src/icons/application-x-mswinurl.svg",
+    "src/icons/browser-cookies.svg": "src/icons/preferences-web-browser-cookies.svg",
+    "src/icons/chart-line.svg": "src/icons/office-chart-line.svg",
+    "src/icons/directory.svg": "src/icons/inode-directory.svg",
+    "src/icons/download.svg": "src/icons/kt-set-max-download-speed.svg",
+    "src/icons/mail-inbox.svg": "src/icons/mail-folder-inbox.svg",
+    "src/icons/peers-add.svg": "src/icons/user-group-new.svg",
+    "src/icons/peers-remove.svg": "src/icons/user-group-delete.svg",
+    "src/icons/peers.svg": "src/icons/edit-find-user.svg",
+    "src/icons/preferences-advanced.svg": "src/icons/preferences-other.svg",
+    "src/icons/preferences-bittorrent.svg": "src/icons/preferences-system-network.svg",
+    "src/icons/preferences-webui.svg": "src/icons/webui.svg",
+    "src/icons/torrent-magnet.svg": "src/icons/kt-magnet.svg",
+    "src/icons/torrent-start-forced.svg": "src/icons/media-seek-forward.svg",
+    "src/icons/torrent-start.svg": "src/icons/media-playback-start.svg",
+    "src/icons/torrent-stop.svg": "src/icons/media-playback-pause.svg",
+    "src/icons/upload.svg": "src/icons/kt-set-max-upload-speed.svg"
+  },
+  "text_sources": {
+    "third_party/artwork/flag-icons-MIT.txt": {
+      "url": "https://codeload.github.com/lipis/flag-icons/tar.gz/refs/tags/v7.2.3",
+      "member": "flag-icons-7.2.3/LICENSE",
+      "status": "Matched release: all 270 flags byte-identical"
+    },
+    "third_party/artwork/ionicons-MIT.txt": {
+      "url": "https://codeload.github.com/ionic-team/ionicons/tar.gz/refs/tags/v5.5.2",
+      "archive_sha256": "71ef84512e39495af97e96ac08439c2d5b8973bce7952d02e4bdc46eee9a547f",
+      "member": "ionicons-5.5.2/LICENSE",
+      "status": "Original pinned v5.5.2 MIT notice; current source references and explicit replacements are in geometry-audit.json. Historical artist download versions remain unknown.",
+      "commit": "24caaad7d988b0aec02f6a265fd92bee499b0422",
+      "git_blob": "6be4c3e10d8acc5e5268d72c381cdd5685805312"
+    },
+    "third_party/artwork/CC-BY-4.0.txt": {
+      "url": "https://raw.githubusercontent.com/spdx/license-list-data/v3.25.0/text/CC-BY-4.0.txt",
+      "status": "Standard license text; does not establish glyph attribution"
+    },
+    "third_party/artwork/BSD-2-Clause.txt": {
+      "url": "https://github.com/Mazino-Urek/flow-icon/blob/20c12526cdbb2da30c2b877a17e7ae8282d9a485/LICENSE",
+      "status": "Original author repository BSD notice; supplements qBittorrent AUTHORS. Per-file comparison limits remain explicit.",
+      "git_blob": "f94b61638a33b804950407821e5dab2d8be7c0ab"
+    },
+    "third_party/artwork/FontAwesome-LICENSE.txt": {
+      "url": "https://github.com/FortAwesome/Font-Awesome/blob/7d3d774145ac38663f6d1effc6def0334b68ab7e/LICENSE.txt",
+      "status": "Original declaration accompanying matching sync-alt source reference, 5.15.4; SVG icons licensed CC BY 4.0. Font and code sections retained as part of the complete original file, not as additional shipped dependencies.",
+      "git_blob": "f31bef92b64e9d493204176354b2d7f83d8d7eae"
+    },
+    "third_party/artwork/La-Capitaine-COPYING.txt": {
+      "url": "https://github.com/keeferrourke/la-capitaine-icon-theme/blob/1717f4d846cff745895ccdefbd65ba3726c20064/COPYING",
+      "member": "la-capitaine-icon-theme-1717f4d846cff745895ccdefbd65ba3726c20064/COPYING",
+      "status": "Original artwork clarification retained from pinned v0.6.1 commit; GPLv3 for artwork, MIT for scripts/non-artwork."
+    },
+    "third_party/artwork/La-Capitaine-LICENSE.txt": {
+      "url": "https://github.com/keeferrourke/la-capitaine-icon-theme/blob/1717f4d846cff745895ccdefbd65ba3726c20064/LICENSE",
+      "member": "la-capitaine-icon-theme-1717f4d846cff745895ccdefbd65ba3726c20064/LICENSE",
+      "status": "Original notice retained from pinned v0.6.1 commit."
+    },
+    "third_party/artwork/La-Capitaine-README.md.txt": {
+      "url": "https://github.com/keeferrourke/la-capitaine-icon-theme/blob/1717f4d846cff745895ccdefbd65ba3726c20064/README.md",
+      "member": "la-capitaine-icon-theme-1717f4d846cff745895ccdefbd65ba3726c20064/README.md",
+      "status": "Original project README retained for license and upstream-base context; not a per-file glyph proof."
+    },
+    "third_party/artwork/La-Capitaine-Credits.md.txt": {
+      "url": "https://github.com/keeferrourke/la-capitaine-icon-theme/blob/1717f4d846cff745895ccdefbd65ba3726c20064/Credits.md",
+      "member": "la-capitaine-icon-theme-1717f4d846cff745895ccdefbd65ba3726c20064/Credits.md",
+      "status": "Original upstream-base credits retained."
+    },
+    "third_party/artwork/Oxygen-COPYING.txt": {
+      "url": "https://invent.kde.org/frameworks/oxygen-icons/-/blob/44040e666e0677bcd4cb1f666cbb1d05cbbc477f/COPYING",
+      "git_blob": "045b62e8b775746c89311d6b100aaa0bcc31d947",
+      "status": "Original project COPYING at pinned v5.116.0 reference. Does not establish the historical source release or individual glyph artist."
+    },
+    "third_party/artwork/Oxygen-AUTHORS.txt": {
+      "url": "https://invent.kde.org/frameworks/oxygen-icons/-/blob/44040e666e0677bcd4cb1f666cbb1d05cbbc477f/AUTHORS",
+      "git_blob": "1eb68a7633d3cd097800ce006df4f9ae7f49bd15",
+      "status": "Original project AUTHORS at pinned v5.116.0 reference. Does not establish the historical source release or individual glyph artist."
+    }
+  }
+}

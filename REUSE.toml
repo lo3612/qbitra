@@ -1,0 +1,474 @@
+# SPDX-FileCopyrightText: 2026 lo3612
+# SPDX-License-Identifier: GPL-3.0-or-later
+version = 1
+
+[[annotations]]
+path = ["doc/images/gui.png", "doc/images/connections.png"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 lo3612 (capture and Qbitra modifications)", "qBittorrent contributors (interface)", "Artwork authors listed in third_party/artwork/ARTWORK_NOTICES.txt"]
+SPDX-License-Identifier = "GPL-3.0-or-later AND LicenseRef-Artwork-Notices"
+
+[[annotations]]
+path = ["third_party/qbittorrent/README.md"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 lo3612"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["src/icons/download.svg", "src/icons/downloading.svg", "src/icons/stalledDL.svg", "src/icons/stalledUP.svg", "src/icons/upload.svg", "third_party/artwork/BSD-2-Clause.txt", "third_party/artwork/flow-downloading.svg.txt", "third_party/artwork/flow-icon-README.txt", "third_party/artwork/flow-kt-set-max-download-speed.svg.txt", "third_party/artwork/flow-kt-set-max-upload-speed.svg.txt", "third_party/artwork/flow-preferences-web-browser-cookies.svg.txt", "third_party/artwork/flow-stalledDL.svg.txt", "third_party/artwork/flow-stalledUP.svg.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2021 Nowshed H. Imran"]
+SPDX-License-Identifier = "BSD-2-Clause"
+
+[[annotations]]
+path = ["third_party/artwork/CC-BY-4.0.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Creative Commons"]
+SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = ["third_party/artwork/FontAwesome-sync-alt.svg.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Font Awesome"]
+SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = ["src/icons/force-recheck.svg"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Font Awesome", "Nowshed H. Imran (now-im)"]
+SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = ["src/gui/properties/piecesbar.cpp"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2006 Christophe Dumez", "Copyright (C) 2016 Eugene Shalygin", "Copyright (C) 2024-2025 Vladimir Golovnev <glassez@yandex.ru>"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/properties/piecesbar.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2006 Christophe Dumez", "Copyright (C) 2024 Vladimir Golovnev <glassez@yandex.ru>", "Copyright (C) 2016 Eugene Shalygin"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/hidabletabwidget.cpp", "src/gui/hidabletabwidget.h", "src/gui/properties/peerlistcolumns.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2006 Christophe Dumez <chris@qbittorrent.org>"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/trackerlist/trackerlistcolumns.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2006 Christophe Dumez <chris@qbittorrent.org>", "Copyright (C) 2023-2024 Vladimir Golovnev <glassez@yandex.ru>"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/transferlistdelegate.cpp", "src/gui/transferlistdelegate.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2006 Christophe Dumez <chris@qbittorrent.org>", "Copyright (C) 2025 Vladimir Golovnev <glassez@yandex.ru>"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/statusbarview.cpp", "src/gui/statusbarview.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2006 Christophe Dumez."]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/properties/proptabbar.cpp", "src/gui/properties/proptabbar.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2010 Christophe Dumez <chris@qbittorrent.org>"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/rss/feedlistwidget.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2010 Christophe Dumez <chris@qbittorrent.org>", "Copyright (C) 2017-2026 Vladimir Golovnev <glassez@yandex.ru>"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/rss/htmlbrowser.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2013 Mladen Milinkovic <max@smoothware.net>"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/transferlistcolumns.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2015-2025 Vladimir Golovnev <glassez@yandex.ru>", "Copyright (C) 2010 Christophe Dumez <chris@qbittorrent.org>"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/base/indexrange.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2016 Eugene Shalygin"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/fspathedit.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2016 Eugene Shalygin", "Copyright (C) 2026 Vladimir Golovnev <glassez@yandex.ru>"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/base/global.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2016-2023 Mike Tzou (Chocobo1)"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/rss/articlelistwidget.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2017-2024 Vladimir Golovnev <glassez@yandex.ru>"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/base/version.h.in"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2021 Mike Tzou (Chocobo1)"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/color.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2022 Mike Tzou (Chocobo1)"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/torrentcontentitemdelegate.cpp", "src/gui/torrentcontentitemdelegate.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2022 Vladimir Golovnev <glassez@yandex.ru>", "Copyright (C) 2006 Christophe Dumez <chris@qbittorrent.org>"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/torrentcontentwidget.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2022-2026 Vladimir Golovnev <glassez@yandex.ru>", "Copyright (C) 2014 Ivan Sorokin <vanyacpp@gmail.com>"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/lineedit.cpp", "src/gui/lineedit.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2023 Vladimir Golovnev <glassez@yandex.ru>", "Copyright (c) 2007 Trolltech ASA <info@trolltech.com>"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/uithemecommon.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2023-2024 Vladimir Golovnev <glassez@yandex.ru>"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/filterpatternformat.h", "src/gui/filterpatternformatmenu.cpp", "src/gui/filterpatternformatmenu.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2024 Vladimir Golovnev <glassez@yandex.ru>"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/properties/downloadedpiecesbar.cpp", "src/gui/properties/downloadedpiecesbar.h", "src/gui/properties/pieceavailabilitybar.cpp", "src/gui/properties/pieceavailabilitybar.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2024 Vladimir Golovnev <glassez@yandex.ru>", "Copyright (C) 2006 Christophe Dumez <chris@qbittorrent.org>"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/transferlistfilterswidgetitem.cpp", "src/gui/transferlistfilterswidgetitem.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2025 Vladimir Golovnev <glassez@yandex.ru>"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/progressbarpainter.cpp", "src/gui/progressbarpainter.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2025 Vladimir Golovnev <glassez@yandex.ru>", "Copyright (C) 2020 Prince Gupta <jagannatharjun11@gmail.com>"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/properties/speedwidget.cpp", "src/gui/properties/speedwidget.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2026 lo3612", "Copyright (C) 2015 Anton Lashkov <lenton_91@mail.ru>"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/properties/speedplotview.cpp", "src/gui/properties/speedplotview.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2026 lo3612", "Copyright (C) 2015 Anton Lashkov <lenton_91@mail.ru>", "Copyright (C) 2021 Prince Gupta <guptaprince8832@gmail.com>"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/torrentcontentcolumns.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2026, 2006-2012 Vladimir Golovnev; Christophe Dumez."]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/icons/qbittorrent-tray.svg", "src/icons/qbittorrent.ico"]
+precedence = "override"
+SPDX-FileCopyrightText = ["HVS", "Atif Afzal"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/aboutdialog.ui"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Christophe Dumez", "2026 lo3612"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = [".gitattributes"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["qBittorrent contributors (see AUTHORS)"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["third_party/artwork/qbittorrent-redesign-README.txt", "third_party/artwork/qbt-mascot-intro-AUTHORS.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["qBittorrent contributors (see AUTHORS)"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/gui/executionlogwidget.ui", "src/gui/mainwindow.ui", "src/gui/optionsdialog.ui", "src/gui/properties/peersadditiondialog.ui", "src/gui/properties/propertieswidget.ui", "src/gui/rss/rssfeeddialog.ui", "src/gui/rss/rsswidget.ui", "src/gui/speedlimitdialog.ui", "src/gui/statsdialog.ui", "src/gui/thanks.html", "src/gui/torrentcreatordialog.ui", "src/gui/torrentsharelimitswidget.ui", "src/gui/torrenttagsdialog.ui", "src/gui/trackersadditiondialog.ui", "src/gui/translators.html"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["qBittorrent contributors (see AUTHORS)", "2026 lo3612 (Qbitra modifications)"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/remote/qbitra.ico", "src/remote/qbitra.svg"]
+precedence = "override"
+SPDX-FileCopyrightText = ["HVS", "Atif Afzal", "2026 lo3612"]
+SPDX-License-Identifier = "GPL-2.0-or-later AND GPL-3.0-or-later"
+
+[[annotations]]
+path = ["src/remote/translations/qtbase_zh_CN.ts", "third_party/qt-translations/README.md", "third_party/qt-translations/licenseRule.json", "third_party/qt-translations/source-manifest.json", "third_party/qt-translations/upstream-README.txt"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Qt contributors (see third_party/qt-translations/upstream-README.txt)"]
+SPDX-License-Identifier = "GPL-3.0-only"
+
+[[annotations]]
+path = ["third_party/qt/config_qtbase.opt.txt", "third_party/qt/config_qtbase.summary.txt"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["The Qt Company Ltd."]
+SPDX-License-Identifier = "GPL-3.0-only"
+
+[[annotations]]
+path = ["third_party/qt-translations/QT_TRANSLATIONS_NOTICES.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Qt contributors (see third_party/qt-translations/upstream-README.txt)", "2007 Free Software Foundation, Inc."]
+SPDX-License-Identifier = "GPL-3.0-only AND LicenseRef-GNU-License-Document"
+
+[[annotations]]
+path = ["third_party/artwork/La-Capitaine-COPYING.txt", "third_party/artwork/La-Capitaine-Credits.md.txt", "third_party/artwork/La-Capitaine-README.md.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2015-2017 Keefer Rourke and contributors"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["src/icons/application-rss.svg", "src/icons/application-url.svg", "src/icons/checked-completed.svg", "src/icons/configure.svg", "src/icons/connected.svg", "src/icons/directory.svg", "src/icons/disconnected.svg", "src/icons/edit-copy.svg", "src/icons/edit-rename.svg", "src/icons/folder-documents.svg", "src/icons/folder-new.svg", "src/icons/go-bottom.svg", "src/icons/go-down.svg", "src/icons/go-top.svg", "src/icons/go-up.svg", "src/icons/hash.svg", "src/icons/insert-link.svg", "src/icons/network-connect.svg", "src/icons/object-locked.svg", "src/icons/pause-session.svg", "src/icons/paused.svg", "src/icons/queued.svg", "src/icons/ratio.svg", "src/icons/reannounce.svg", "src/icons/system-log-out.svg", "src/icons/tags.svg", "src/icons/task-reject.svg", "src/icons/tracker-error.svg", "src/icons/tracker-warning.svg", "src/icons/trackerless.svg", "src/icons/trackers.svg", "src/icons/view-categories.svg"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2015-2017 Keefer Rourke and contributors", "Nowshed H. Imran (now-im)"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = [".gitignore", "README.md", "REUSE.toml", "doc/distribution.md", "doc/qt-source-build.md", "src/icons/icons.qrc", "src/remote/addtorrentdialog.ui", "src/remote/qbitra_branding.qrc", "src/remote/qbitra_legal.qrc", "src/remote/translations/qbitra_translations.qrc.in", "third_party/README.md", "third_party/qt/README.md", "third_party/qt/qt-runtime-manifest.json", "third_party/qt/qt-runtime-provenance.json", "third_party/qt/source-delivery.json", "third_party/windows/README.md", "third_party/windows/WINDOWS_RUNTIME_NOTICES.txt", "third_party/windows/runtime-manifest.json"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["2026 lo3612"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["src/icons/rss_read_article.svg", "src/icons/rss_unread_article.svg", "src/icons/stopped.svg", "src/icons/torrent-stop.svg", "third_party/artwork/README.md", "third_party/artwork/artwork-manifest.json", "third_party/artwork/family-source-map.json", "third_party/artwork/historical-artwork-evidence.json", "third_party/artwork/source-comparisons.json", "third_party/artwork/upstream-evidence.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 lo3612"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["src/gui/properties/piecesbarinfo.cpp", "src/gui/properties/piecesbarinfo.h"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2006 Christophe Dumez", "Copyright (C) 2024 Vladimir Golovnev <glassez@yandex.ru>", "Copyright (C) 2016 Eugene Shalygin"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["src/remote/mainwindow.cpp"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2006 Christophe Dumez <chris@qbittorrent.org>", "Copyright (C) 2022-2026 Vladimir Golovnev <glassez@yandex.ru>"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["src/remote/addtorrentdialog.cpp"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2012 Christophe Dumez <chris@qbittorrent.org>", "Copyright (C) 2006 Christophe Dumez <chris@qbittorrent.org>", "Copyright (C) 2022-2026 Vladimir Golovnev <glassez@yandex.ru>"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["src/remote/propertieswidget.cpp"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2022-2025 Vladimir Golovnev <glassez@yandex.ru>", "Copyright (C) 2006 Christophe Dumez <chris@qbittorrent.org>"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["src/remote/peerlistwidget.cpp"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2023-2025 Vladimir Golovnev <glassez@yandex.ru>", "Copyright (C) 2006 Christophe Dumez <chris@qbittorrent.org>"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["src/remote/addtorrentdialog.h", "src/remote/addtorrentresult.h", "src/remote/apiprofile.cpp", "src/remote/apiprofile.h", "src/remote/appearance.cpp", "src/remote/appearance.h", "src/remote/branding.cpp", "src/remote/branding.h", "src/remote/connection.cpp", "src/remote/connection.h", "src/remote/connectionbar.cpp", "src/remote/connectionbar.h", "src/remote/connectionmanagerdialog.cpp", "src/remote/connectionmanagerdialog.h", "src/remote/connectionpreferences.cpp", "src/remote/connectionpreferences.h", "src/remote/connectionresources.cpp", "src/remote/contentmodel.h", "src/remote/contentwidget.h", "src/remote/credentialstore.cpp", "src/remote/credentialstore.h", "src/remote/executionlogwidget.cpp", "src/remote/executionlogwidget.h", "src/remote/labeldialog.cpp", "src/remote/labeldialog.h", "src/remote/localization.cpp", "src/remote/localization.h", "src/remote/main.cpp", "src/remote/mainwindow.h", "src/remote/optionsdialog.cpp", "src/remote/optionsdialog.h", "src/remote/optionspathplaceholder.h", "src/remote/peerlistmodel.cpp", "src/remote/peerlistmodel.h", "src/remote/peerlistwidget.h", "src/remote/peersadditiondialog.cpp", "src/remote/peersadditiondialog.h", "src/remote/propertieswidget.h", "src/remote/qbitra.rc", "src/remote/queuepreferences.cpp", "src/remote/queuepreferences.h", "src/remote/remotepathdialog.cpp", "src/remote/remotepathdialog.h", "src/remote/requestbuilder.cpp", "src/remote/requestbuilder.h", "src/remote/resourceoperations.cpp", "src/remote/resourceoperations.h", "src/remote/rssdata.cpp", "src/remote/rssdata.h", "src/remote/rssformwidgets.h", "src/remote/rssrulesdialog.cpp", "src/remote/rssrulesdialog.h", "src/remote/rsswidget.cpp", "src/remote/rsswidget.h", "src/remote/searchwidget.cpp", "src/remote/searchwidget.h", "src/remote/serverpreferences.cpp", "src/remote/serverpreferences.h", "src/remote/serverpreferenceseditor.cpp", "src/remote/serverpreferenceseditor.h", "src/remote/serverprofiledelegate.cpp", "src/remote/serverprofiledelegate.h", "src/remote/serverprofiles.cpp", "src/remote/serverprofiles.h", "src/remote/sharingpreferences.cpp", "src/remote/sharingpreferences.h", "src/remote/sharingpreferenceswidget.cpp", "src/remote/sharingpreferenceswidget.h", "src/remote/speedhistory.cpp", "src/remote/speedhistory.h", "src/remote/speedlimitdialog.cpp", "src/remote/speedlimitdialog.h", "src/remote/statsdialog.cpp", "src/remote/statsdialog.h", "src/remote/statusbar.cpp", "src/remote/statusbar.h", "src/remote/syncstore.cpp", "src/remote/syncstore.h", "src/remote/torrentcreatordialog.cpp", "src/remote/torrentcreatordialog.h", "src/remote/torrentexportdialog.cpp", "src/remote/torrentexportdialog.h", "src/remote/torrentmetadata.cpp", "src/remote/torrentmetadata.h", "src/remote/torrentoptionlabels.cpp", "src/remote/torrentoptionlabels.h", "src/remote/torrentsharelimitsdialog.cpp", "src/remote/torrentsharelimitsdialog.h", "src/remote/trackersadditiondialog.cpp", "src/remote/trackersadditiondialog.h", "src/remote/transferlistmodel.cpp", "src/remote/transferlistmodel.h", "src/remote/transferlistproxy.cpp", "src/remote/transferlistproxy.h", "tools/bootstrap-qtsvg.ps1", "tools/build.ps1", "tools/check_artwork_notices.py", "tools/collect_qt_notices.py", "tools/deploy-remote.ps1", "tools/generate-app-icon.cjs", "tools/package_release.py", "tools/prepare_qt_sources.py", "tools/verify_qt_runtime_provenance.py", "tools/verify_runtime_licenses.py"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2026 lo3612"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["src/remote/contentwidget.cpp"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2026 lo3612", "Copyright (C) 2022-2026, 2014 Vladimir Golovnev; Ivan Sorokin (upstream)."]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["src/remote/contentmodel.cpp"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2026 lo3612", "Copyright (C) 2026, 2006-2012 Vladimir Golovnev; Christophe Dumez (upstream)."]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["CMakeLists.txt", "cmake/Modules/CommonConfig.cmake", "src/remote/CMakeLists.txt"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2026 lo3612 (Qbitra additions and modifications)"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["src/remote/translations/qbitra_zh_CN.ts"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["2026 lo3612"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["AUTHORS"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["2026 lo3612 (Qbitra compilation; upstream credits retained)"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["THIRD_PARTY_NOTICES.md"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["2026 lo3612 (notice compilation; component credits retained)"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["third_party/artwork/ARTWORK_NOTICES.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 lo3612", "Upstream artwork authors listed in this notice collection", "1989, 1991 Free Software Foundation, Inc.", "2007 Free Software Foundation, Inc."]
+SPDX-License-Identifier = "GPL-3.0-or-later AND LicenseRef-Artwork-Notices AND LicenseRef-GNU-License-Document"
+
+[[annotations]]
+path = ["third_party/artwork/La-Capitaine-LICENSE.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2015-2017 Keefer Rourke and contributors", "2007 Free Software Foundation, Inc."]
+SPDX-License-Identifier = "GPL-3.0-or-later AND LicenseRef-GNU-License-Document"
+
+[[annotations]]
+path = ["third_party/qt/NOTICES.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 lo3612", "The Qt Company Ltd.", "Third-party authors listed in this notice collection", "1989, 1991 Free Software Foundation, Inc.", "2007 Free Software Foundation, Inc."]
+SPDX-License-Identifier = "GPL-3.0-or-later AND LicenseRef-Qt-Notices AND LicenseRef-GNU-License-Document"
+
+[[annotations]]
+path = ["third_party/artwork/Oxygen-AUTHORS.txt", "third_party/artwork/Oxygen-unknown.svg.txt", "third_party/artwork/Oxygen-unknown.svgz"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2007 Oxygen Team (see third_party/artwork/Oxygen-AUTHORS.txt)"]
+SPDX-License-Identifier = "LGPL-3.0-or-later"
+
+[[annotations]]
+path = ["third_party/artwork/Oxygen-COPYING.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2007 Oxygen Team (see third_party/artwork/Oxygen-AUTHORS.txt)", "2007 Free Software Foundation, Inc."]
+SPDX-License-Identifier = "LGPL-3.0-or-later AND LicenseRef-GNU-License-Document"
+
+[[annotations]]
+path = ["third_party/qt-translations/GPL-3.0-only.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2007 Free Software Foundation, Inc."]
+SPDX-License-Identifier = "LicenseRef-GNU-License-Document"
+
+[[annotations]]
+path = ["third_party/artwork/qbt-mono-original-attribution.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Daniel Eguren", "Nowshed H. Imran (now-im)"]
+SPDX-License-Identifier = "LicenseRef-LGPL-version-unspecified"
+
+[[annotations]]
+path = ["third_party/artwork/FontAwesome-LICENSE.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Font Awesome"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["third_party/artwork/Ionicons-globe.svg.txt", "third_party/artwork/Ionicons-options.svg.txt", "third_party/artwork/Ionicons-server.svg.txt", "third_party/artwork/ionicons-MIT.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Ionic"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["src/icons/application-exit.svg", "src/icons/dialog-warning.svg", "src/icons/edit-find.svg", "src/icons/filter-all.svg", "src/icons/firewalled.svg", "src/icons/help-about.svg", "src/icons/loading.svg", "src/icons/network-server.svg", "src/icons/peers-add.svg", "src/icons/peers-remove.svg", "src/icons/plugins.svg", "src/icons/preferences-advanced.svg", "src/icons/preferences-bittorrent.svg", "src/icons/preferences-desktop.svg", "src/icons/preferences-webui.svg", "src/icons/set-location.svg", "src/icons/torrent-creator.svg", "src/icons/view-preview.svg", "src/icons/view-statistics.svg", "src/icons/wallet-open.svg"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Ionic", "Nowshed H. Imran (now-im)"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["src/icons/flags/ad.svg", "src/icons/flags/ae.svg", "src/icons/flags/af.svg", "src/icons/flags/ag.svg", "src/icons/flags/ai.svg", "src/icons/flags/al.svg", "src/icons/flags/am.svg", "src/icons/flags/ao.svg", "src/icons/flags/aq.svg", "src/icons/flags/ar.svg", "src/icons/flags/arab.svg", "src/icons/flags/as.svg", "src/icons/flags/at.svg", "src/icons/flags/au.svg", "src/icons/flags/aw.svg", "src/icons/flags/ax.svg", "src/icons/flags/az.svg", "src/icons/flags/ba.svg", "src/icons/flags/bb.svg", "src/icons/flags/bd.svg", "src/icons/flags/be.svg", "src/icons/flags/bf.svg", "src/icons/flags/bg.svg", "src/icons/flags/bh.svg", "src/icons/flags/bi.svg", "src/icons/flags/bj.svg", "src/icons/flags/bl.svg", "src/icons/flags/bm.svg", "src/icons/flags/bn.svg", "src/icons/flags/bo.svg", "src/icons/flags/bq.svg", "src/icons/flags/br.svg", "src/icons/flags/bs.svg", "src/icons/flags/bt.svg", "src/icons/flags/bv.svg", "src/icons/flags/bw.svg", "src/icons/flags/by.svg", "src/icons/flags/bz.svg", "src/icons/flags/ca.svg", "src/icons/flags/cc.svg", "src/icons/flags/cd.svg", "src/icons/flags/cefta.svg", "src/icons/flags/cf.svg", "src/icons/flags/cg.svg", "src/icons/flags/ch.svg", "src/icons/flags/ci.svg", "src/icons/flags/ck.svg", "src/icons/flags/cl.svg", "src/icons/flags/cm.svg", "src/icons/flags/cn.svg", "src/icons/flags/co.svg", "src/icons/flags/cp.svg", "src/icons/flags/cr.svg", "src/icons/flags/cu.svg", "src/icons/flags/cv.svg", "src/icons/flags/cw.svg", "src/icons/flags/cx.svg", "src/icons/flags/cy.svg", "src/icons/flags/cz.svg", "src/icons/flags/de.svg", "src/icons/flags/dg.svg", "src/icons/flags/dj.svg", "src/icons/flags/dk.svg", "src/icons/flags/dm.svg", "src/icons/flags/do.svg", "src/icons/flags/dz.svg", "src/icons/flags/eac.svg", "src/icons/flags/ec.svg", "src/icons/flags/ee.svg", "src/icons/flags/eg.svg", "src/icons/flags/eh.svg", "src/icons/flags/er.svg", "src/icons/flags/es-ct.svg", "src/icons/flags/es-ga.svg", "src/icons/flags/es-pv.svg", "src/icons/flags/es.svg", "src/icons/flags/et.svg", "src/icons/flags/eu.svg", "src/icons/flags/fi.svg", "src/icons/flags/fj.svg", "src/icons/flags/fk.svg", "src/icons/flags/fm.svg", "src/icons/flags/fo.svg", "src/icons/flags/fr.svg", "src/icons/flags/ga.svg", "src/icons/flags/gb-eng.svg", "src/icons/flags/gb-nir.svg", "src/icons/flags/gb-sct.svg", "src/icons/flags/gb-wls.svg", "src/icons/flags/gb.svg", "src/icons/flags/gd.svg", "src/icons/flags/ge.svg", "src/icons/flags/gf.svg", "src/icons/flags/gg.svg", "src/icons/flags/gh.svg", "src/icons/flags/gi.svg", "src/icons/flags/gl.svg", "src/icons/flags/gm.svg", "src/icons/flags/gn.svg", "src/icons/flags/gp.svg", "src/icons/flags/gq.svg", "src/icons/flags/gr.svg", "src/icons/flags/gs.svg", "src/icons/flags/gt.svg", "src/icons/flags/gu.svg", "src/icons/flags/gw.svg", "src/icons/flags/gy.svg", "src/icons/flags/hk.svg", "src/icons/flags/hm.svg", "src/icons/flags/hn.svg", "src/icons/flags/hr.svg", "src/icons/flags/ht.svg", "src/icons/flags/hu.svg", "src/icons/flags/ic.svg", "src/icons/flags/id.svg", "src/icons/flags/ie.svg", "src/icons/flags/il.svg", "src/icons/flags/im.svg", "src/icons/flags/in.svg", "src/icons/flags/io.svg", "src/icons/flags/iq.svg", "src/icons/flags/ir.svg", "src/icons/flags/is.svg", "src/icons/flags/it.svg", "src/icons/flags/je.svg", "src/icons/flags/jm.svg", "src/icons/flags/jo.svg", "src/icons/flags/jp.svg", "src/icons/flags/ke.svg", "src/icons/flags/kg.svg", "src/icons/flags/kh.svg", "src/icons/flags/ki.svg", "src/icons/flags/km.svg", "src/icons/flags/kn.svg", "src/icons/flags/kp.svg", "src/icons/flags/kr.svg", "src/icons/flags/kw.svg", "src/icons/flags/ky.svg", "src/icons/flags/kz.svg", "src/icons/flags/la.svg", "src/icons/flags/lb.svg", "src/icons/flags/lc.svg", "src/icons/flags/li.svg", "src/icons/flags/lk.svg", "src/icons/flags/lr.svg", "src/icons/flags/ls.svg", "src/icons/flags/lt.svg", "src/icons/flags/lu.svg", "src/icons/flags/lv.svg", "src/icons/flags/ly.svg", "src/icons/flags/ma.svg", "src/icons/flags/mc.svg", "src/icons/flags/md.svg", "src/icons/flags/me.svg", "src/icons/flags/mf.svg", "src/icons/flags/mg.svg", "src/icons/flags/mh.svg", "src/icons/flags/mk.svg", "src/icons/flags/ml.svg", "src/icons/flags/mm.svg", "src/icons/flags/mn.svg", "src/icons/flags/mo.svg", "src/icons/flags/mp.svg", "src/icons/flags/mq.svg", "src/icons/flags/mr.svg", "src/icons/flags/ms.svg", "src/icons/flags/mt.svg", "src/icons/flags/mu.svg", "src/icons/flags/mv.svg", "src/icons/flags/mw.svg", "src/icons/flags/mx.svg", "src/icons/flags/my.svg", "src/icons/flags/mz.svg", "src/icons/flags/na.svg", "src/icons/flags/nc.svg", "src/icons/flags/ne.svg", "src/icons/flags/nf.svg", "src/icons/flags/ng.svg", "src/icons/flags/ni.svg", "src/icons/flags/nl.svg", "src/icons/flags/no.svg", "src/icons/flags/np.svg", "src/icons/flags/nr.svg", "src/icons/flags/nu.svg", "src/icons/flags/nz.svg", "src/icons/flags/om.svg", "src/icons/flags/pa.svg", "src/icons/flags/pc.svg", "src/icons/flags/pe.svg", "src/icons/flags/pf.svg", "src/icons/flags/pg.svg", "src/icons/flags/ph.svg", "src/icons/flags/pk.svg", "src/icons/flags/pl.svg", "src/icons/flags/pm.svg", "src/icons/flags/pn.svg", "src/icons/flags/pr.svg", "src/icons/flags/ps.svg", "src/icons/flags/pt.svg", "src/icons/flags/pw.svg", "src/icons/flags/py.svg", "src/icons/flags/qa.svg", "src/icons/flags/re.svg", "src/icons/flags/ro.svg", "src/icons/flags/rs.svg", "src/icons/flags/ru.svg", "src/icons/flags/rw.svg", "src/icons/flags/sa.svg", "src/icons/flags/sb.svg", "src/icons/flags/sc.svg", "src/icons/flags/sd.svg", "src/icons/flags/se.svg", "src/icons/flags/sg.svg", "src/icons/flags/sh-ac.svg", "src/icons/flags/sh-hl.svg", "src/icons/flags/sh-ta.svg", "src/icons/flags/sh.svg", "src/icons/flags/si.svg", "src/icons/flags/sj.svg", "src/icons/flags/sk.svg", "src/icons/flags/sl.svg", "src/icons/flags/sm.svg", "src/icons/flags/sn.svg", "src/icons/flags/so.svg", "src/icons/flags/sr.svg", "src/icons/flags/ss.svg", "src/icons/flags/st.svg", "src/icons/flags/sv.svg", "src/icons/flags/sx.svg", "src/icons/flags/sy.svg", "src/icons/flags/sz.svg", "src/icons/flags/tc.svg", "src/icons/flags/td.svg", "src/icons/flags/tf.svg", "src/icons/flags/tg.svg", "src/icons/flags/th.svg", "src/icons/flags/tj.svg", "src/icons/flags/tk.svg", "src/icons/flags/tl.svg", "src/icons/flags/tm.svg", "src/icons/flags/tn.svg", "src/icons/flags/to.svg", "src/icons/flags/tr.svg", "src/icons/flags/tt.svg", "src/icons/flags/tv.svg", "src/icons/flags/tw.svg", "src/icons/flags/tz.svg", "src/icons/flags/ua.svg", "src/icons/flags/ug.svg", "src/icons/flags/um.svg", "src/icons/flags/un.svg", "src/icons/flags/us.svg", "src/icons/flags/uy.svg", "src/icons/flags/uz.svg", "src/icons/flags/va.svg", "src/icons/flags/vc.svg", "src/icons/flags/ve.svg", "src/icons/flags/vg.svg", "src/icons/flags/vi.svg", "src/icons/flags/vn.svg", "src/icons/flags/vu.svg", "src/icons/flags/wf.svg", "src/icons/flags/ws.svg", "src/icons/flags/xk.svg", "src/icons/flags/xx.svg", "src/icons/flags/ye.svg", "src/icons/flags/yt.svg", "src/icons/flags/za.svg", "src/icons/flags/zm.svg", "src/icons/flags/zw.svg", "third_party/artwork/flag-icons-MIT.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Panayiotis Lipiridis"]
+SPDX-License-Identifier = "MIT"
+
+# Qbitra modifications; original per-file grants and authors remain above.
+[[annotations]]
+path = ["src/gui/fspathedit.h", "src/gui/lineedit.cpp", "src/gui/optionsdialog.ui", "src/gui/progressbarpainter.cpp", "src/gui/properties/downloadedpiecesbar.cpp", "src/gui/properties/piecesbar.cpp", "src/gui/properties/piecesbar.h", "src/gui/properties/proptabbar.cpp", "src/gui/rss/articlelistwidget.h", "src/gui/rss/feedlistwidget.h", "src/gui/rss/htmlbrowser.h", "src/gui/torrentcontentitemdelegate.cpp", "src/gui/torrentcontentwidget.h", "src/gui/transferlistdelegate.cpp", "src/gui/transferlistdelegate.h", "src/remote/aboutdialog.h", "src/remote/addtorrentdialog.cpp", "src/remote/mainwindow.cpp", "src/remote/peerlistwidget.cpp", "src/remote/propertieswidget.cpp"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 lo3612"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+[[annotations]]
+path = ["src/icons/edit-clear.svg", "src/icons/error.svg", "src/icons/filter-active.svg", "src/icons/filter-inactive.svg", "src/icons/filter-stalled.svg", "src/icons/list-add.svg", "src/icons/slow.svg", "src/icons/slow_off.svg", "src/icons/speedometer.svg", "src/icons/task-complete.svg", "src/icons/torrent-magnet.svg"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 lo3612"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+[[annotations]]
+path = ["src/icons/chart-line.svg", "src/icons/fileicon.svg", "src/icons/help-contents.svg", "src/icons/list-remove.svg", "src/icons/mail-inbox.svg", "src/icons/name.svg", "src/icons/peers.svg", "src/icons/qbittorrent_file.ico", "src/icons/security-high.svg", "src/icons/security-low.svg", "src/icons/view-refresh.svg"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Ionic", "2026 lo3612 (sizing, colors and recorded adaptations)"]
+SPDX-License-Identifier = "MIT AND GPL-3.0-or-later"
+[[annotations]]
+path = ["src/icons/browser-cookies.svg"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Nowshed H. Imran (now-im)", "2026 lo3612 (recoloring)"]
+SPDX-License-Identifier = "BSD-2-Clause"
+[[annotations]]
+path = ["src/icons/folder-remote.svg", "src/icons/ip-blocked.svg", "src/icons/torrent-start-forced.svg", "src/icons/torrent-start.svg"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2015-2017 Keefer Rourke and contributors", "Ionic", "Nowshed H. Imran (now-im)"]
+SPDX-License-Identifier = "GPL-3.0-or-later AND MIT"
+[[annotations]]
+path = ["third_party/artwork/reference-flow-icon-configure.svg.txt", "third_party/artwork/reference-flow-icon-connected.svg.txt", "third_party/artwork/reference-flow-icon-folder-documents.svg.txt", "third_party/artwork/reference-flow-icon-folder-new.svg.txt", "third_party/artwork/reference-flow-icon-go-bottom.svg.txt", "third_party/artwork/reference-flow-icon-go-down.svg.txt", "third_party/artwork/reference-flow-icon-go-top.svg.txt", "third_party/artwork/reference-flow-icon-inode-directory.svg.txt", "third_party/artwork/reference-flow-icon-insert-link.svg.txt", "third_party/artwork/reference-flow-icon-media-playback-pause.svg.txt", "third_party/artwork/reference-flow-icon-system-log-out.svg.txt", "third_party/artwork/reference-flow-icon-trackers.svg.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Nowshed H. Imran (now-im)", "2015-2017 Keefer Rourke and contributors"]
+SPDX-License-Identifier = "BSD-2-Clause AND GPL-3.0-or-later"
+[[annotations]]
+path = ["third_party/artwork/reference-flow-icon-download.svg.txt", "third_party/artwork/reference-flow-icon-kt-set-max-download-speed.svg.txt", "third_party/artwork/reference-flow-icon-kt-set-max-upload-speed.svg.txt", "third_party/artwork/reference-flow-icon-stalledDL.svg.txt", "third_party/artwork/reference-flow-icon-stalledUP.svg.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Nowshed H. Imran (now-im)"]
+SPDX-License-Identifier = "BSD-2-Clause"
+[[annotations]]
+path = ["third_party/artwork/reference-flow-icon-edit-find.svg.txt", "third_party/artwork/reference-flow-icon-firewalled.svg.txt", "third_party/artwork/reference-flow-icon-preferences-other.svg.txt", "third_party/artwork/reference-flow-icon-view-preview.svg.txt", "third_party/artwork/reference-flow-icon-wallet-open.svg.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Nowshed H. Imran (now-im)", "Ionic"]
+SPDX-License-Identifier = "BSD-2-Clause AND MIT"
+[[annotations]]
+path = ["third_party/artwork/reference-ionicons-book.svg.txt", "third_party/artwork/reference-ionicons-close.svg.txt", "third_party/artwork/reference-ionicons-color-palette.svg.txt", "third_party/artwork/reference-ionicons-document.svg.txt", "third_party/artwork/reference-ionicons-extension-puzzle.svg.txt", "third_party/artwork/reference-ionicons-globe.svg.txt", "third_party/artwork/reference-ionicons-infinite.svg.txt", "third_party/artwork/reference-ionicons-information-circle.svg.txt", "third_party/artwork/reference-ionicons-locate-outline.svg.txt", "third_party/artwork/reference-ionicons-mail-unread.svg.txt", "third_party/artwork/reference-ionicons-options.svg.txt", "third_party/artwork/reference-ionicons-people.svg.txt", "third_party/artwork/reference-ionicons-person-add-outline.svg.txt", "third_party/artwork/reference-ionicons-person-remove-outline.svg.txt", "third_party/artwork/reference-ionicons-pie-chart.svg.txt", "third_party/artwork/reference-ionicons-planet.svg.txt", "third_party/artwork/reference-ionicons-play-forward-outline.svg.txt", "third_party/artwork/reference-ionicons-play-outline.svg.txt", "third_party/artwork/reference-ionicons-reload.svg.txt", "third_party/artwork/reference-ionicons-server.svg.txt", "third_party/artwork/reference-ionicons-shield-checkmark.svg.txt", "third_party/artwork/reference-ionicons-shield.svg.txt", "third_party/artwork/reference-ionicons-shuffle-outline.svg.txt", "third_party/artwork/reference-ionicons-stats-chart.svg.txt", "third_party/artwork/reference-ionicons-text.svg.txt", "third_party/artwork/reference-ionicons-trash-bin.svg.txt", "third_party/artwork/reference-ionicons-warning.svg.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Ionic"]
+SPDX-License-Identifier = "MIT"
+[[annotations]]
+path = ["third_party/artwork/reference-lacapitaine-action-rss_tag.svg.txt", "third_party/artwork/reference-lacapitaine-application-rss+xml-symbolic.svg.txt", "third_party/artwork/reference-lacapitaine-completed.svg.txt", "third_party/artwork/reference-lacapitaine-dialog-cancel.svg.txt", "third_party/artwork/reference-lacapitaine-document-edit.svg.txt", "third_party/artwork/reference-lacapitaine-document-encrypted.svg.txt", "third_party/artwork/reference-lacapitaine-document-open-recent.svg.txt", "third_party/artwork/reference-lacapitaine-edit-copy-symbolic.svg.txt", "third_party/artwork/reference-lacapitaine-folder-remote-symbolic.svg.txt", "third_party/artwork/reference-lacapitaine-go-up.svg.txt", "third_party/artwork/reference-lacapitaine-irc-operator.svg.txt", "third_party/artwork/reference-lacapitaine-irc-voice.svg.txt", "third_party/artwork/reference-lacapitaine-kt-queue-manager.svg.txt", "third_party/artwork/reference-lacapitaine-network-connect.svg.txt", "third_party/artwork/reference-lacapitaine-process-stop-symbolic.svg.txt", "third_party/artwork/reference-lacapitaine-ratio.svg.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2015-2017 Keefer Rourke and contributors"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+[[annotations]]
+path = ["third_party/artwork/geometry-audit.json"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 lo3612"]
+SPDX-License-Identifier = "GPL-3.0-or-later"

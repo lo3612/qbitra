@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "recorded_date": "2026-11-17",
+  "component": "Qt Translations qtbase_zh_CN",
+  "version": "6.12.0",
+  "repository": "https://github.com/qt/qttranslations.git",
+  "tag": "v6.12.0",
+  "tag_object": "a35a766dd1a30d98b7647819d747700f91a1b429",
+  "commit": "2811457ceff8f0c24a1c4d14f947a283a17239d0",
+  "selected_license": "GPL-3.0-only",
+  "license_basis": {
+    "file": "third_party/qt-translations/licenseRule.json",
+    "rule": "The final rule for all other file endings, default module/plugin location, includes .ts files.",
+    "upstream_options": [
+      "LicenseRef-Qt-Commercial",
+      "LGPL-3.0-only",
+      "GPL-2.0-only",
+      "GPL-3.0-only"
+    ],
+    "source_header": "The selected TS has no separate SPDX or copyright header; its bytes are retained without adding one.",
+    "bsd_scope": "The BSD-3-Clause rule covers build-system files; Qbitra does not select it for this TS."
+  },
+  "authorship": {
+    "source": "third_party/qt-translations/upstream-README.txt",
+    "statement": "All translations are contributed by the Qt community."
+  },
+  "files": [
+    {
+      "upstream_path": "translations/qtbase_zh_CN.ts",
+      "project_path": "src/remote/translations/qtbase_zh_CN.ts",
+      "git_blob": "30339ca84f48b8a9d95114f89aeb8c4880f10e4a",
+      "sha256": "e63a70eedd900438ec1c63877c525bcda5c8292803bf0e228995de09fb9ddeb7",
+      "size": 269504,
+      "modified": false
+    },
+    {
+      "upstream_path": "translations/README",
+      "project_path": "third_party/qt-translations/upstream-README.txt",
+      "git_blob": "340ef9f85f844f75b8e282b6b62dded2b292cba8",
+      "sha256": "88c5f8175c2e137aeb39d5bc3fd28d7290f43c3ce591c4b5ec925675d7070407",
+      "size": 260,
+      "modified": false
+    },
+    {
+      "upstream_path": "licenseRule.json",
+      "project_path": "third_party/qt-translations/licenseRule.json",
+      "git_blob": "103d429b814908015e7e44f9c9d9636ff0f29eea",
+      "sha256": "0087aedb53430fb236602d1965834ff1c902e905b672b759a22ce9665f8a836c",
+      "size": 2401,
+      "modified": false
+    },
+    {
+      "upstream_path": "LICENSES/GPL-3.0-only.txt",
+      "project_path": "third_party/qt-translations/GPL-3.0-only.txt",
+      "git_blob": "94a9ed024d3859793618152ea559a168bbcbb5e2",
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+      "size": 35147,
+      "modified": false
+    }
+  ],
+  "compiled_catalog": {
+    "source": "src/remote/translations/qtbase_zh_CN.ts",
+    "resource": ":/qbitra/translations/qtbase_zh_CN.qm",
+    "generated_by": "Qt Linguist lrelease through the qbitra_translations CMake target",
+    "binary_hash": null,
+    "status": "This source manifest does not certify a build output; record binary validation separately."
+  },
+  "scope": "This record covers this translation source and retained license materials only. It does not establish the original Qt runtime installer/archive provenance or corresponding runtime source delivery."
+}

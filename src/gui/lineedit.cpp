@@ -1,3 +1,9 @@
+// SPDX-FileCopyrightText: Copyright (C) 2023 Vladimir Golovnev <glassez@yandex.ru>
+// SPDX-FileCopyrightText: Copyright (c) 2007 Trolltech ASA <info@trolltech.com>
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Qbitra remote-client adaptations; modification notice recorded 2026-11-25.
+// Changes copyright (C) 2026 lo3612. Original notices are retained below.
+
 /*
  * Bittorrent Client using Qt and libtorrent.
  * Copyright (C) 2023  Vladimir Golovnev <glassez@yandex.ru>
@@ -37,7 +43,7 @@
 #include <QTimer>
 
 #include "base/global.h"
-#include "uithememanager.h"
+#include "remote/uitememanager.h"
 
 using namespace std::chrono_literals;
 
@@ -50,7 +56,8 @@ LineEdit::LineEdit(QWidget *parent)
     : QLineEdit(parent)
     , m_delayedTextChangedTimer {new QTimer(this)}
 {
-    auto *action = new QAction(UIThemeManager::instance()->getIcon(u"edit-find"_s), QString(), this);
+    auto *action = new QAction(QString(), this);
+    Remote::setThemedIcon(action, u"edit-find"_s);
     addAction(action, QLineEdit::LeadingPosition);
 
     setClearButtonEnabled(true);

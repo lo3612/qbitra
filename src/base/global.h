@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (C) 2016-2023 Mike Tzou (Chocobo1)
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*
  * Bittorrent Client using Qt and libtorrent.
  * Copyright (C) 2016-2023  Mike Tzou (Chocobo1)
@@ -28,8 +30,6 @@
 
 #pragma once
 
-#include <type_traits>
-
 #include <QtProcessorDetection>
 
 #include <QString>
@@ -37,17 +37,6 @@
 #if (QT_POINTER_SIZE == 8)
 #define QBT_APP_64BIT
 #endif
-
-template <typename T>
-constexpr typename std::add_const_t<T> &asConst(T &t) noexcept { return t; }
-
-// Forward rvalue as const
-template <typename T>
-constexpr typename std::add_const_t<T> asConst(T &&t) noexcept { return std::forward<T>(t); }
-
-// Prevent const rvalue arguments
-template <typename T>
-void asConst(const T &&) = delete;
 
 using namespace Qt::Literals::StringLiterals;
 

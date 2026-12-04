@@ -311,7 +311,6 @@
         <file>list-remove.svg</file>
         <file>loading.svg</file>
         <file>mail-inbox.svg</file>
-        <file>mascot.png</file>
         <file>name.svg</file>
         <file>network-connect.svg</file>
         <file>network-server.svg</file>
@@ -340,7 +339,6 @@
         <file>slow.svg</file>
         <file>slow_off.svg</file>
         <file>speedometer.svg</file>
-        <file>splash.png</file>
         <file>stalledDL.svg</file>
         <file>stalledUP.svg</file>
         <file>stopped.svg</file>
@@ -364,7 +362,5 @@
         <file>view-statistics.svg</file>
         <file>wallet-open.svg</file>
         <file alias="qbittorrent.svg">qbittorrent-tray.svg</file>
-        <file alias="qbittorrent-tray-mono.svg">qbittorrent-tray-light.svg</file>
-        <file alias="dark/qbittorrent-tray-mono.svg">qbittorrent-tray-dark.svg</file>
     </qresource>
 </RCC>

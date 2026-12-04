@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/qbitra/branding">
+        <file>qbitra.svg</file>
+    </qresource>
+</RCC>

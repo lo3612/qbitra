@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/qbitra/translations">
+        <file alias="qbitra_zh_CN.qm">@QBITRA_TRANSLATIONS_DIR@/qbitra_zh_CN.qm</file>
+        <file alias="qtbase_zh_CN.qm">@QBITRA_TRANSLATIONS_DIR@/qtbase_zh_CN.qm</file>
+    </qresource>
+</RCC>

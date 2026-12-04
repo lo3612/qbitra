@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: Copyright (C) 2026 lo3612
+// SPDX-FileCopyrightText: Copyright (C) 2015 Anton Lashkov <lenton_91@mail.ru>
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*
  * Bittorrent Client using Qt and libtorrent.
+ * Copyright (C) 2026 lo3612
  * Copyright (C) 2015 Anton Lashkov <lenton_91@mail.ru>
  *
  * This program is free software; you can redistribute it and/or
@@ -28,16 +32,15 @@
 
 #include "speedwidget.h"
 
-#include <QDateTime>
+#include <algorithm>
+
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMenu>
+#include <QSettings>
 #include <QVBoxLayout>
 
-#include "base/bittorrent/session.h"
-#include "base/bittorrent/sessionstatus.h"
-#include "base/preferences.h"
-#include "propertieswidget.h"
+#include "base/global.h"
 #include "speedplotview.h"
 
 ComboBoxMenuButton::ComboBoxMenuButton(QWidget *parent, QMenu *menu)
@@ -54,19 +57,20 @@ void ComboBoxMenuButton::showPopup()
     QComboBox::hidePopup();
 }
 
-SpeedWidget::SpeedWidget(PropertiesWidget *parent)
+SpeedWidget::SpeedWidget(QWidget *parent)
     : QWidget(parent)
 {
-    m_layout = new QVBoxLayout(this);
-    m_layout->setContentsMargins(0, 0, 0, 0);
-    m_layout->setSpacing(3);
+    auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(3);
 
-    m_hlayout = new QHBoxLayout();
-    m_hlayout->setContentsMargins(0, 0, 0, 0);
+    auto *horizontalLayout = new QHBoxLayout();
+    horizontalLayout->setContentsMargins(0, 0, 0, 0);
 
-    m_periodLabel = new QLabel(u"<b>" + tr("Period:") + u"</b>");
+    auto *periodLabel = new QLabel(u"<b>" + tr("Period:") + u"</b>");
 
     m_periodCombobox = new QComboBox();
+    m_periodCombobox->setObjectName(u"speedPeriod"_s);
     m_periodCombobox->addItem(tr("1 Minute"));
     m_periodCombobox->addItem(tr("5 Minutes"));
     m_periodCombobox->addItem(tr("30 Minutes"));
@@ -78,19 +82,20 @@ SpeedWidget::SpeedWidget(PropertiesWidget *parent)
     connect(m_periodCombobox, qOverload<int>(&QComboBox::currentIndexChanged)
         , this, &SpeedWidget::onPeriodChange);
 
-    m_graphsMenu = new QMenu(this);
-    m_graphsMenu->addAction(tr("Total Upload"));
-    m_graphsMenu->addAction(tr("Total Download"));
-    m_graphsMenu->addAction(tr("Payload Upload"));
-    m_graphsMenu->addAction(tr("Payload Download"));
-    m_graphsMenu->addAction(tr("Overhead Upload"));
-    m_graphsMenu->addAction(tr("Overhead Download"));
-    m_graphsMenu->addAction(tr("DHT Upload"));
-    m_graphsMenu->addAction(tr("DHT Download"));
-    m_graphsMenu->addAction(tr("Tracker Upload"));
-    m_graphsMenu->addAction(tr("Tracker Download"));
+    auto *graphsMenu = new QMenu(this);
+    graphsMenu->setObjectName(u"speedGraphs"_s);
+    graphsMenu->addAction(tr("Total Upload"));
+    graphsMenu->addAction(tr("Total Download"));
+    graphsMenu->addAction(tr("Payload Upload"));
+    graphsMenu->addAction(tr("Payload Download"));
+    graphsMenu->addAction(tr("Overhead Upload"));
+    graphsMenu->addAction(tr("Overhead Download"));
+    graphsMenu->addAction(tr("DHT Upload"));
+    graphsMenu->addAction(tr("DHT Download"));
+    graphsMenu->addAction(tr("Tracker Upload"));
+    graphsMenu->addAction(tr("Tracker Download"));
 
-    m_graphsMenuActions = m_graphsMenu->actions();
+    m_graphsMenuActions = graphsMenu->actions();
 
     for (int id = SpeedPlotView::UP; id < SpeedPlotView::NB_GRAPHS; ++id)
     {
@@ -100,49 +105,34 @@ SpeedWidget::SpeedWidget(PropertiesWidget *parent)
         connect(action, &QAction::changed, this, [this, id]() { onGraphChange(id); });
     }
 
-    m_graphsButton = new ComboBoxMenuButton(this, m_graphsMenu);
-    m_graphsButton->addItem(tr("Select Graphs"));
+    auto *graphsButton = new ComboBoxMenuButton(this, graphsMenu);
+    graphsButton->addItem(tr("Select Graphs"));
 
-    m_hlayout->addWidget(m_periodLabel);
-    m_hlayout->addWidget(m_periodCombobox);
-    m_hlayout->addStretch();
-    m_hlayout->addWidget(m_graphsButton);
+    horizontalLayout->addWidget(periodLabel);
+    horizontalLayout->addWidget(m_periodCombobox);
+    horizontalLayout->addStretch();
+    horizontalLayout->addWidget(graphsButton);
 
     m_plot = new SpeedPlotView(this);
-    connect(BitTorrent::Session::instance(), &BitTorrent::Session::statsUpdated, this, &SpeedWidget::update);
 
-    m_layout->addLayout(m_hlayout);
-    m_layout->addWidget(m_plot);
+    layout->addLayout(horizontalLayout);
+    layout->addWidget(m_plot);
 
-    loadSettings();
+    for (int id = SpeedPlotView::UP; id < SpeedPlotView::NB_GRAPHS; ++id)
+    {
+        const bool available = (id == SpeedPlotView::PAYLOAD_UP) || (id == SpeedPlotView::PAYLOAD_DOWN);
+        QAction *action = m_graphsMenuActions.at(id);
+        action->setEnabled(available);
+        action->setChecked(available);
+        if (!available)
+            action->setToolTip(tr("The server does not provide this speed metric."));
+        onGraphChange(id);
+    }
+    graphsMenu->setToolTipsVisible(true);
+    m_plot->setObjectName(u"remoteSpeedPlot"_s);
+    m_periodCombobox->setCurrentIndex(SpeedPlotView::MIN5);
 
     m_plot->show();
-}
-
-SpeedWidget::~SpeedWidget()
-{
-    qDebug("SpeedWidget::~SpeedWidget() ENTER");
-    saveSettings();
-    qDebug("SpeedWidget::~SpeedWidget() EXIT");
-}
-
-void SpeedWidget::update()
-{
-    const BitTorrent::SessionStatus &btStatus = BitTorrent::Session::instance()->status();
-
-    SpeedPlotView::SampleData sampleData;
-    sampleData[SpeedPlotView::UP] = btStatus.uploadRate;
-    sampleData[SpeedPlotView::DOWN] = btStatus.downloadRate;
-    sampleData[SpeedPlotView::PAYLOAD_UP] = btStatus.payloadUploadRate;
-    sampleData[SpeedPlotView::PAYLOAD_DOWN] = btStatus.payloadDownloadRate;
-    sampleData[SpeedPlotView::OVERHEAD_UP] = btStatus.ipOverheadUploadRate;
-    sampleData[SpeedPlotView::OVERHEAD_DOWN] = btStatus.ipOverheadDownloadRate;
-    sampleData[SpeedPlotView::DHT_UP] = btStatus.dhtUploadRate;
-    sampleData[SpeedPlotView::DHT_DOWN] = btStatus.dhtDownloadRate;
-    sampleData[SpeedPlotView::TRACKER_UP] = btStatus.trackerUploadRate;
-    sampleData[SpeedPlotView::TRACKER_DOWN] = btStatus.trackerDownloadRate;
-
-    m_plot->pushPoint(sampleData);
 }
 
 void SpeedWidget::onPeriodChange(int period)
@@ -153,36 +143,30 @@ void SpeedWidget::onPeriodChange(int period)
 void SpeedWidget::onGraphChange(int id)
 {
     QAction *action = m_graphsMenuActions.at(id);
-    m_plot->setGraphEnable(static_cast<SpeedPlotView::GraphID>(id), action->isChecked());
+    m_plot->setGraphEnable(static_cast<SpeedPlotView::GraphID>(id), action->isEnabled() && action->isChecked());
 }
 
-void SpeedWidget::loadSettings()
+SpeedPlotView *SpeedWidget::plot() const
 {
-    Preferences *preferences = Preferences::instance();
+    return m_plot;
+}
 
-    const int periodIndex = preferences->getSpeedWidgetPeriod();
-    m_periodCombobox->setCurrentIndex(periodIndex);
-    onPeriodChange(periodIndex);
-
-    for (int id = SpeedPlotView::UP; id < SpeedPlotView::NB_GRAPHS; ++id)
+void SpeedWidget::restoreSettings(const QSettings &settings)
+{
+    const int period = std::clamp(settings.value(u"GUI/SpeedPeriod"_s, SpeedPlotView::MIN5).toInt(),
+        static_cast<int>(SpeedPlotView::MIN1), static_cast<int>(SpeedPlotView::HOUR24));
+    m_periodCombobox->setCurrentIndex(period);
+    onPeriodChange(period);
+    for (const int id : {SpeedPlotView::PAYLOAD_UP, SpeedPlotView::PAYLOAD_DOWN})
     {
-        QAction *action = m_graphsMenuActions.at(id);
-        const bool enable = preferences->getSpeedWidgetGraphEnable(id);
-
-        action->setChecked(enable);
-        m_plot->setGraphEnable(static_cast<SpeedPlotView::GraphID>(id), enable);
+        m_graphsMenuActions.at(id)->setChecked(settings.value(u"GUI/SpeedGraph%1"_s.arg(id), true).toBool());
+        onGraphChange(id);
     }
 }
 
-void SpeedWidget::saveSettings() const
+void SpeedWidget::saveSettings(QSettings &settings) const
 {
-    Preferences *preferences = Preferences::instance();
-
-    preferences->setSpeedWidgetPeriod(m_periodCombobox->currentIndex());
-
-    for (int id = SpeedPlotView::UP; id < SpeedPlotView::NB_GRAPHS; ++id)
-    {
-        QAction *action = m_graphsMenuActions.at(id);
-        preferences->setSpeedWidgetGraphEnable(id, action->isChecked());
-    }
+    settings.setValue(u"GUI/SpeedPeriod"_s, m_periodCombobox->currentIndex());
+    for (const int id : {SpeedPlotView::PAYLOAD_UP, SpeedPlotView::PAYLOAD_DOWN})
+        settings.setValue(u"GUI/SpeedGraph%1"_s.arg(id), m_graphsMenuActions.at(id)->isChecked());
 }

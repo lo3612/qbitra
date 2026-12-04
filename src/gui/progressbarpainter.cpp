@@ -1,3 +1,9 @@
+// SPDX-FileCopyrightText: Copyright (C) 2025 Vladimir Golovnev <glassez@yandex.ru>
+// SPDX-FileCopyrightText: Copyright (C) 2020 Prince Gupta <jagannatharjun11@gmail.com>
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Qbitra remote-client adaptations; modification notice recorded 2026-11-25.
+// Changes copyright (C) 2026 lo3612. Original notices are retained below.
+
 /*
  * Bittorrent Client using Qt and libtorrent.
  * Copyright (C) 2025  Vladimir Golovnev <glassez@yandex.ru>
@@ -39,7 +45,7 @@
 #endif
 
 #include "base/global.h"
-#include "gui/uithememanager.h"
+#include "remote/uitememanager.h"
 
 ProgressBarPainter::ProgressBarPainter(QObject *parent)
     : QObject(parent)
@@ -51,13 +57,15 @@ ProgressBarPainter::ProgressBarPainter(QObject *parent)
 #endif
 
     applyUITheme();
-    connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, &ProgressBarPainter::applyUITheme);
+    connect(Remote::UIThemeManager::instance(), &Remote::UIThemeManager::themeChanged, this, &ProgressBarPainter::applyUITheme);
 }
 
 void ProgressBarPainter::paint(QPainter *painter, const QStyleOptionViewItem &option, const QString &text, const int progress, const QColor &color) const
 {
     QStyleOptionProgressBar styleOption;
     styleOption.initFrom(&m_dummyProgressBar);
+    // The rendering proxy must follow the actual view, including live palette changes.
+    styleOption.palette = option.palette;
     // QStyleOptionProgressBar fields
     styleOption.maximum = 100;
     styleOption.minimum = 0;
@@ -65,7 +73,9 @@ void ProgressBarPainter::paint(QPainter *painter, const QStyleOptionViewItem &op
     styleOption.text = text;
     styleOption.textVisible = true;
     // QStyleOption fields
-    styleOption.rect = option.rect.adjusted(0, 1, 0, -1);
+    // Fusion's groove extends one pixel to the left of its rectangle. Keep
+    // that stroke inside the cell, including when rendering to a cached image.
+    styleOption.rect = option.rect.adjusted(1, 1, 0, -1);
     // Qt 6 requires QStyle::State_Horizontal to be set for correctly drawing horizontal progress bar
     styleOption.state = option.state | QStyle::State_Horizontal;
 
@@ -90,5 +100,5 @@ void ProgressBarPainter::paint(QPainter *painter, const QStyleOptionViewItem &op
 
 void ProgressBarPainter::applyUITheme()
 {
-    m_chunkColor = UIThemeManager::instance()->getColor(u"ProgressBar"_s);
+    m_chunkColor = Remote::themedColor(u"ProgressBar"_s);
 }

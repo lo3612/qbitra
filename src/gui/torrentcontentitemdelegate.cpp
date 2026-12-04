@@ -1,3 +1,9 @@
+// SPDX-FileCopyrightText: Copyright (C) 2022 Vladimir Golovnev <glassez@yandex.ru>
+// SPDX-FileCopyrightText: Copyright (C) 2006 Christophe Dumez <chris@qbittorrent.org>
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Qbitra remote-client adaptations; modification notice recorded 2026-11-25.
+// Changes copyright (C) 2026 lo3612. Original notices are retained below.
+
 /*
  * Bittorrent Client using Qt and libtorrent.
  * Copyright (C) 2022  Vladimir Golovnev <glassez@yandex.ru>
@@ -34,9 +40,9 @@
 #include <QPainter>
 #include <QProgressBar>
 
-#include "base/bittorrent/downloadpriority.h"
-#include "base/bittorrent/torrent.h"
-#include "gui/torrentcontentmodel.h"
+#include "remote/contentmodel.h"
+using ContentModel = Remote::ContentModel;
+using ContentPriority = Remote::ContentPriority;
 
 TorrentContentItemDelegate::TorrentContentItemDelegate(QWidget *parent)
     : QStyledItemDelegate(parent)
@@ -47,19 +53,19 @@ void TorrentContentItemDelegate::setEditorData(QWidget *editor, const QModelInde
 {
     auto *combobox = static_cast<QComboBox *>(editor);
     // Set combobox index
-    const int priority = index.data(TorrentContentModel::UnderlyingDataRole).toInt();
-    switch (static_cast<BitTorrent::DownloadPriority>(priority))
+    const int priority = index.data(ContentModel::UnderlyingDataRole).toInt();
+    switch (static_cast<ContentPriority>(priority))
     {
-    case BitTorrent::DownloadPriority::Ignored:
+    case ContentPriority::Ignored:
         combobox->setCurrentIndex(0);
         break;
-    case BitTorrent::DownloadPriority::High:
+    case ContentPriority::High:
         combobox->setCurrentIndex(2);
         break;
-    case BitTorrent::DownloadPriority::Maximum:
+    case ContentPriority::Maximum:
         combobox->setCurrentIndex(3);
         break;
-    case BitTorrent::DownloadPriority::Mixed:
+    case ContentPriority::Mixed:
         combobox->setCurrentIndex(4);
         break;
     default:
@@ -70,7 +76,7 @@ void TorrentContentItemDelegate::setEditorData(QWidget *editor, const QModelInde
 
 QWidget *TorrentContentItemDelegate::createEditor(QWidget *parent, const QStyleOptionViewItem &, const QModelIndex &index) const
 {
-    if (index.column() != TorrentContentModelItem::COL_PRIO)
+    if (index.column() != TorrentContentColumns::COL_PRIO)
         return nullptr;
 
     auto *editor = new QComboBox(parent);
@@ -82,8 +88,8 @@ QWidget *TorrentContentItemDelegate::createEditor(QWidget *parent, const QStyleO
     editor->addItem(tr("Maximum", "Maximum (priority)"));
 
     // add Mixed priority item to the new combobox only for those items with Mixed priority
-    const auto priority = static_cast<BitTorrent::DownloadPriority>(index.data(TorrentContentModel::UnderlyingDataRole).toInt());
-    if (priority == BitTorrent::DownloadPriority::Mixed)
+    const auto priority = static_cast<ContentPriority>(index.data(ContentModel::UnderlyingDataRole).toInt());
+    if (priority == ContentPriority::Mixed)
     {
         editor->addItem(tr("Mixed", "Mixed (priorities)"));
     }
@@ -100,25 +106,25 @@ void TorrentContentItemDelegate::setModelData(QWidget *editor, QAbstractItemMode
 {
     const auto *combobox = static_cast<QComboBox *>(editor);
 
-    BitTorrent::DownloadPriority prio = BitTorrent::DownloadPriority::Normal; // NORMAL
+    ContentPriority prio = ContentPriority::Normal; // NORMAL
     switch (combobox->currentIndex())
     {
     case 0:
-        prio = BitTorrent::DownloadPriority::Ignored; // IGNORED
+        prio = ContentPriority::Ignored; // IGNORED
         break;
     case 2:
-        prio = BitTorrent::DownloadPriority::High; // HIGH
+        prio = ContentPriority::High; // HIGH
         break;
     case 3:
-        prio = BitTorrent::DownloadPriority::Maximum; // MAX
+        prio = ContentPriority::Maximum; // MAX
         break;
     case 4:
-        prio = BitTorrent::DownloadPriority::Mixed; // MIXED
+        prio = ContentPriority::Mixed; // MIXED
         break;
     }
 
     const int newPriority = static_cast<int>(prio);
-    const int previousPriority = index.data(TorrentContentModel::UnderlyingDataRole).toInt();
+    const int previousPriority = index.data(ContentModel::UnderlyingDataRole).toInt();
 
     if (newPriority != previousPriority)
     {
@@ -135,11 +141,16 @@ void TorrentContentItemDelegate::paint(QPainter *painter, const QStyleOptionView
 {
     switch (index.column())
     {
-    case TorrentContentModelItem::COL_PROGRESS:
+    case TorrentContentColumns::COL_PROGRESS:
         {
-            const int progress = static_cast<int>(index.data(TorrentContentModel::UnderlyingDataRole).toReal());
-            const int priority = index.sibling(index.row(), TorrentContentModelItem::COL_PRIO).data(TorrentContentModel::UnderlyingDataRole).toInt();
-            const bool isEnabled = static_cast<BitTorrent::DownloadPriority>(priority) != BitTorrent::DownloadPriority::Ignored;
+            if (!index.data(ContentModel::UnderlyingDataRole).isValid())
+            {
+                QStyledItemDelegate::paint(painter, option, index);
+                break;
+            }
+            const int progress = static_cast<int>(index.data(ContentModel::UnderlyingDataRole).toReal());
+            const int priority = index.sibling(index.row(), TorrentContentColumns::COL_PRIO).data(ContentModel::UnderlyingDataRole).toInt();
+            const bool isEnabled = static_cast<ContentPriority>(priority) != ContentPriority::Ignored;
 
             QStyleOptionViewItem customOption {option};
             customOption.state.setFlag(QStyle::State_Enabled, isEnabled);

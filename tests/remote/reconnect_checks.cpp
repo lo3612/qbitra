@@ -1,0 +1,754 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include <QApplication>
+#include <QFile>
+#include <QInputDialog>
+#include <QLabel>
+#include <QListView>
+#include <QPushButton>
+#include <QProgressDialog>
+#include <QProgressBar>
+#include <QMessageBox>
+#include <QSettings>
+#include <QSignalSpy>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QTimer>
+#include <QTranslator>
+#include "remote/connection.h"
+#include "remote/connectionmanagerdialog.h"
+
+using namespace Qt::Literals::StringLiterals;
+using Remote::Connection;
+
+class FakeServer : public QTcpServer
+{
+public:
+    bool failVersion = false;
+    bool failSync = false;
+    bool rejectAuthentication = false;
+    bool requireLogin = false;
+    bool rejectCredentials = false;
+    bool expireSession = false;
+    bool timeoutVersion = false;
+    bool versionForbiddenUntilLogin = false;
+    bool loggedIn = false;
+    int requestCount = 0;
+    int syncRequestCount = 0;
+    int syncDelayMs = 0;
+    bool holdSync = false;
+    FakeServer()
+    {
+        if (!listen(QHostAddress::LocalHost)) qFatal("Cannot listen on loopback");
+        connect(this, &QTcpServer::newConnection, this, [this]
+        {
+            while (hasPendingConnections())
+            {
+                auto *socket = nextPendingConnection();
+                connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+                connect(socket, &QTcpSocket::readyRead, this, [this, socket]
+                {
+                    const auto input = socket->property("input").toByteArray() + socket->readAll();
+                    socket->setProperty("input", input);
+                    if (!input.contains("\r\n\r\n") || socket->property("handled").toBool()) return;
+                    socket->setProperty("handled", true);
+                    const auto path = input.split(' ').value(1).split('?').first();
+                    ++requestCount;
+                    const bool version = path == "/api/v2/app/version";
+                    const bool sync = path == "/api/v2/sync/maindata";
+                    if (sync)
+                    {
+                        ++syncRequestCount;
+                        if (holdSync) return;
+                    }
+                    const bool login = path == "/api/v2/auth/login";
+                    if ((version && failVersion) || (sync && failSync))
+                    {
+                        socket->abort();
+                        return;
+                    }
+                    if (version && timeoutVersion)
+                        return;
+                    if (login && versionForbiddenUntilLogin)
+                        loggedIn = true;
+                    QByteArray body;
+                    QByteArray status = "200 OK";
+                    if (login && rejectCredentials)
+                        body = "Fails.";
+                    else if (sync && expireSession)
+                    {
+                        status = "401 Unauthorized";
+                        body = "Unauthorized";
+                    }
+                    else if (versionForbiddenUntilLogin && version && !loggedIn)
+                    {
+                        status = "403 Forbidden";
+                        body = "Forbidden";
+                    }
+                    else if (requireLogin && (version || sync) && !input.contains("Authorization: Bearer"))
+                    {
+                        status = "401 Unauthorized";
+                        body = "Unauthorized";
+                    }
+                    else if (version) body = "v5.3.0";
+                    else if (path == "/api/v2/app/webapiVersion") body = "2.16.2";
+                    else if (sync) body = R"({"rid":1,"full_update":true,"torrents":{},"server_state":{}})";
+                    else body = "Ok.";
+                    if (rejectAuthentication)
+                        status = "403 Forbidden";
+                    const auto respond = [socket, status, body]
+                    {
+                        socket->write("HTTP/1.1 " + status + "\r\nContent-Length: "
+                            + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body);
+                        socket->disconnectFromHost();
+                    };
+                    if (sync && syncDelayMs > 0)
+                        QTimer::singleShot(syncDelayMs, socket, respond);
+                    else
+                        respond();
+                });
+            }
+        });
+    }
+    Remote::ConnectionOptions options() const
+    {
+        return {.baseUrl = QUrl(u"http://127.0.0.1:%1"_s.arg(serverPort())),
+            .apiKey = u"test-key"_s, .requestTimeoutMs = 300,
+            .retryDelayMs = 5, .pollIntervalMs = 60000};
+    }
+};
+
+static int countState(const QSignalSpy &spy, Connection::State state)
+{
+    int count = 0;
+    for (const auto &args : spy)
+        if (qvariant_cast<Connection::State>(args.at(0)) == state) ++count;
+    return count;
+}
+
+class ReconnectChecks : public QObject
+{
+    Q_OBJECT
+private slots:
+    void defaultLimitAndManualRetry()
+    {
+        FakeServer server;
+        server.failVersion = true;
+        Connection connection;
+        QSignalSpy states(&connection, &Connection::stateChanged);
+        QSignalSpy errors(&connection, &Connection::errorOccurred);
+        const auto options = server.options();
+        QCOMPARE(options.maxReconnectAttempts, 3);
+        for (int attempt = 0; attempt != 2; ++attempt)
+        {
+            states.clear();
+            errors.clear();
+            connection.connectToServer(options);
+            QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::Failed, 5000);
+            QCOMPARE(countState(states, Connection::State::Connecting), 4);
+            QCOMPARE(countState(states, Connection::State::Reconnecting), 3);
+            QCOMPARE(errors.size(), 4);
+            QVERIFY(errors.last().at(1).toString().contains(u"retry limit: 3"));
+            QTest::qWait(150);
+            QCOMPARE(errors.size(), 4);
+        }
+    }
+    void synchronizationFailureKeepsBudget()
+    {
+        FakeServer server;
+        server.failSync = true;
+        Connection connection;
+        QSignalSpy states(&connection, &Connection::stateChanged);
+        QSignalSpy errors(&connection, &Connection::errorOccurred);
+        connection.connectToServer(server.options());
+        QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::Failed, 5000);
+        QCOMPARE(countState(states, Connection::State::Reconnecting), 3);
+        QCOMPARE(errors.size(), 4);
+        QVERIFY(errors.last().at(1).toString().contains(u"server closed the connection unexpectedly"));
+    }
+    void successfulSynchronizationRestoresBudget()
+    {
+        FakeServer server;
+        server.failVersion = true;
+        Connection connection;
+        QSignalSpy states(&connection, &Connection::stateChanged);
+        connect(&connection, &Connection::stateChanged, &server, [&server](Connection::State state)
+        {
+            if (state == Connection::State::Reconnecting) server.failVersion = false;
+        });
+        connection.connectToServer(server.options());
+        QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::Connected, 5000);
+        QCOMPARE(countState(states, Connection::State::Reconnecting), 1);
+        states.clear();
+        server.failSync = true;
+        connection.refresh();
+        QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::Failed, 5000);
+        QCOMPARE(countState(states, Connection::State::Reconnecting), 3);
+    }
+    void disabledRetries_data()
+    {
+        QTest::addColumn<int>("limit");
+        QTest::addColumn<bool>("enabled");
+        QTest::newRow("disabled flag") << 3 << false;
+        QTest::newRow("zero limit") << 0 << true;
+        QTest::newRow("negative limit") << -1 << true;
+    }
+    void disabledRetries()
+    {
+        QFETCH(int, limit);
+        QFETCH(bool, enabled);
+        FakeServer server;
+        server.failVersion = true;
+        Connection connection;
+        QSignalSpy states(&connection, &Connection::stateChanged);
+        auto options = server.options();
+        options.maxReconnectAttempts = limit;
+        options.autoReconnect = enabled;
+        connection.connectToServer(options);
+        QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::Failed, 5000);
+        QCOMPARE(countState(states, Connection::State::Reconnecting), 0);
+        QCOMPARE(countState(states, Connection::State::Connecting), 1);
+    }
+    void accessDeniedDoesNotRetry()
+    {
+        FakeServer server;
+        server.rejectAuthentication = true;
+        Connection connection;
+        QSignalSpy states(&connection, &Connection::stateChanged);
+        QSignalSpy errors(&connection, &Connection::errorOccurred);
+        connection.connectToServer(server.options());
+        QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::Failed, 5000);
+        QCOMPARE(countState(states, Connection::State::Reconnecting), 0);
+        QCOMPARE(qvariant_cast<Connection::Failure>(errors.last().at(0)), Connection::Failure::AccessDenied);
+        QVERIFY(errors.last().at(1).toString().contains(u"HTTP 403"));
+    }
+    void forbiddenVersionEndpointFallsBackToLogin()
+    {
+        FakeServer server;
+        server.versionForbiddenUntilLogin = true;
+        auto options = server.options();
+        options.apiKey.clear();
+        options.username = u"test-user"_s;
+        options.password = u"test-password"_s;
+        Connection connection;
+        QSignalSpy errors(&connection, &Connection::errorOccurred);
+        connection.connectToServer(options);
+        QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::Connected, 5000);
+        QCOMPARE(errors.size(), 0);
+        QVERIFY(server.loggedIn);
+    }
+    void rejectedLoginIsClassifiedAsInvalidCredentials()
+    {
+        FakeServer server;
+        server.requireLogin = true;
+        server.rejectCredentials = true;
+        auto options = server.options();
+        options.username = u"test-user"_s;
+        options.password = u"wrong-password"_s;
+        options.apiKey.clear();
+        Connection connection;
+        QSignalSpy errors(&connection, &Connection::errorOccurred);
+        connection.connectToServer(options);
+        QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::AuthenticationRequired, 5000);
+        QCOMPARE(errors.size(), 1);
+        QCOMPARE(qvariant_cast<Connection::Failure>(errors.last().at(0)), Connection::Failure::InvalidCredentials);
+        QVERIFY(errors.last().at(1).toString().contains(u"rejected the credentials"));
+    }
+    void expiredSessionIsClassifiedSeparately()
+    {
+        FakeServer server;
+        Connection connection;
+        QSignalSpy errors(&connection, &Connection::errorOccurred);
+        connection.connectToServer(server.options());
+        QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::Connected, 5000);
+        server.expireSession = true;
+        connection.refresh();
+        QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::AuthenticationRequired, 5000);
+        QCOMPARE(errors.size(), 1);
+        QCOMPARE(qvariant_cast<Connection::Failure>(errors.last().at(0)), Connection::Failure::SessionExpired);
+        QVERIFY(errors.last().at(1).toString().contains(u"session has expired"));
+    }
+    void requestTimeoutIsExplicit()
+    {
+        FakeServer server;
+        server.timeoutVersion = true;
+        auto options = server.options();
+        options.maxReconnectAttempts = 0;
+        Connection connection;
+        QSignalSpy errors(&connection, &Connection::errorOccurred);
+        connection.connectToServer(options);
+        QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::Failed, 3000);
+        QCOMPARE(errors.size(), 1);
+        QVERIFY(errors.last().at(1).toString().contains(u"request timed out"));
+    }
+    void storedProfilePort_data()
+    {
+        QTest::addColumn<QString>("storedPort");
+        QTest::addColumn<bool>("valid");
+        QTest::newRow("above-maximum") << u"70000"_s << false;
+        QTest::newRow("zero") << u"0"_s << false;
+        QTest::newRow("negative") << u"-1"_s << false;
+        QTest::newRow("not-a-number") << u"not-a-port"_s << false;
+        QTest::newRow("minimum") << u"1"_s << true;
+        QTest::newRow("maximum") << u"65535"_s << true;
+    }
+    void storedProfilePort()
+    {
+        QFETCH(QString, storedPort);
+        QFETCH(bool, valid);
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Stored port"_s, .host = u"127.0.0.1"_s,
+            .authentication = Remote::Authentication::ApiKey, .rememberCredentials = false,
+            .autoConnectOnStartup = true, .isDefault = true};
+        QString error;
+        QVERIFY2(repository.saveProfile(profile, {}, &error), qPrintable(error));
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Port"_s, storedPort);
+        settings.sync();
+        QCOMPARE(settings.status(), QSettings::NoError);
+        QFile file(settings.fileName());
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QByteArray original = file.readAll();
+        file.close();
+
+        QCOMPARE(repository.reload(&error), valid);
+        const auto loaded = repository.profile(profile.id);
+        QVERIFY(loaded);
+        if (valid)
+        {
+            QVERIFY(error.isEmpty());
+            QVERIFY(repository.loadError().isEmpty());
+            QCOMPARE(loaded->port, storedPort.toUShort());
+        }
+        else
+        {
+            QVERIFY(!error.isEmpty());
+            QCOMPARE(repository.loadError(), error);
+            QCOMPARE(loaded->port, profile.port);
+            Connection connection;
+            QSignalSpy states(&connection, &Connection::stateChanged);
+            QTimer closeErrors;
+            connect(&closeErrors, &QTimer::timeout, &connection, []
+            {
+                if (auto *message = qobject_cast<QMessageBox *>(QApplication::activeModalWidget()))
+                    message->accept();
+            });
+            closeErrors.start(10);
+            Remote::ConnectionManagerDialog manager(&connection, &settings);
+            manager.show();
+            QTest::qWait(30);
+            auto *servers = manager.findChild<QListView *>(u"serverProfilesList"_s);
+            QVERIFY(servers);
+            QCOMPARE(servers->model()->rowCount(), 0);
+            QCOMPARE(connection.state(), Connection::State::Disconnected);
+            QVERIFY(states.isEmpty());
+        }
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), original);
+    }
+    void startupSelectionUsesRecentUnlessDefaultAutoConnects()
+    {
+        FakeServer defaultServer;
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile defaultProfile {.name = u"Default"_s, .host = u"127.0.0.1"_s,
+            .port = defaultServer.serverPort(),
+            .authentication = Remote::Authentication::ApiKey, .rememberCredentials = false,
+            .autoConnectOnStartup = true};
+        Remote::ServerProfile recentProfile {.name = u"Recent"_s, .host = u"127.0.0.2"_s,
+            .port = 1,
+            .authentication = Remote::Authentication::ApiKey, .rememberCredentials = false};
+        QString error;
+        QVERIFY2(repository.saveProfile(defaultProfile, {}, &error), qPrintable(error));
+        QVERIFY2(repository.saveProfile(recentProfile, {}, &error), qPrintable(error));
+        QVERIFY2(repository.setDefaultProfile(defaultProfile.id, &error), qPrintable(error));
+        QVERIFY2(repository.setRecentProfileId(recentProfile.id, &error), qPrintable(error));
+        Connection connection;
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        auto *servers = manager.findChild<QListView *>(u"serverProfilesList"_s);
+        QVERIFY(servers);
+        QCOMPARE(servers->currentIndex().data(Remote::ServerProfileModel::IdRole).toString(), defaultProfile.id);
+        QTimer promptAnswer;
+        connect(&promptAnswer, &QTimer::timeout, &manager, []
+        {
+            if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+            {
+                prompt->setTextValue(u"test-key"_s);
+                prompt->accept();
+            }
+        });
+        promptAnswer.start(10);
+        manager.show();
+        QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::Connected, 5000);
+        QVERIFY(defaultServer.requestCount > 0);
+        QVERIFY2(repository.reload(&error), qPrintable(error));
+        QCOMPARE(repository.recentProfileId(), defaultProfile.id);
+    }
+    void recentProfileRemainsSelectedWhenAutoConnectIsDisabled()
+    {
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile defaultProfile {.name = u"Default"_s, .host = u"127.0.0.1"_s,
+            .authentication = Remote::Authentication::ApiKey, .rememberCredentials = false};
+        Remote::ServerProfile recentProfile {.name = u"Recent"_s, .host = u"127.0.0.2"_s,
+            .authentication = Remote::Authentication::ApiKey, .rememberCredentials = false};
+        QString error;
+        QVERIFY2(repository.saveProfile(defaultProfile, {}, &error), qPrintable(error));
+        QVERIFY2(repository.saveProfile(recentProfile, {}, &error), qPrintable(error));
+        QVERIFY2(repository.setDefaultProfile(defaultProfile.id, &error), qPrintable(error));
+        QVERIFY2(repository.setRecentProfileId(recentProfile.id, &error), qPrintable(error));
+        Connection connection;
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        auto *servers = manager.findChild<QListView *>(u"serverProfilesList"_s);
+        QVERIFY(servers);
+        QCOMPARE(servers->currentIndex().data(Remote::ServerProfileModel::IdRole).toString(), recentProfile.id);
+        QCOMPARE(connection.state(), Connection::State::Disconnected);
+    }
+    void disconnectCancelsPendingRetry()
+    {
+        FakeServer server;
+        server.failVersion = true;
+        Connection connection;
+        QSignalSpy states(&connection, &Connection::stateChanged);
+        auto options = server.options();
+        options.retryDelayMs = 200;
+        connection.connectToServer(options);
+        QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::Reconnecting, 5000);
+        connection.disconnectFromServer();
+        QTest::qWait(300);
+        QCOMPARE(connection.state(), Connection::State::Disconnected);
+        QCOMPARE(countState(states, Connection::State::Connecting), 1);
+    }
+    void managerRestoresControls_data()
+    {
+        QTest::addColumn<bool>("selectedAutomatically");
+        QTest::newRow("click connect") << false;
+        QTest::newRow("select default profile and connect") << true;
+    }
+    void managerRestoresControls()
+    {
+        QFETCH(bool, selectedAutomatically);
+        QTranslator translator;
+        QVERIFY(translator.load(u":/qbitra/translations/qbitra_zh_CN.qm"_s));
+        qApp->installTranslator(&translator);
+        FakeServer server;
+        server.failVersion = true;
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Test default"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .isDefault = true};
+        QString error;
+        QVERIFY2(repository.saveProfile(profile, {}, &error), qPrintable(error));
+        Connection connection;
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        auto *button = manager.findChild<QPushButton *>(u"connectServerProfileButton"_s);
+        auto *status = manager.findChild<QLabel *>(u"connectionManagerStatus"_s);
+        auto *bar = manager.findChild<QProgressBar *>(u"connectionManagerProgress"_s);
+        QVERIFY(bar);
+        QVERIFY(bar->isHidden());
+        QVERIFY(button);
+        QVERIFY(status);
+        QStringList observedRetryCounts;
+        connect(&connection, &Connection::stateChanged, &manager, [&]
+        {
+            if (connection.state() == Connection::State::Reconnecting) QVERIFY(bar->isVisible());
+            const QString text = status->text();
+            for (const QString &count : {u"重试(1/3)…"_s, u"重试(2/3)…"_s, u"重试(3/3)…"_s})
+                if (text.contains(count) && !observedRetryCounts.contains(count)) observedRetryCounts.append(count);
+        });
+        QTimer promptAnswer;
+        connect(&promptAnswer, &QTimer::timeout, &manager, []
+        {
+            if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+            {
+                prompt->setTextValue(u"test-key"_s);
+                prompt->accept();
+            }
+        });
+        promptAnswer.start(10);
+        manager.show();
+        if (selectedAutomatically) manager.selectProfile(repository.defaultProfileId());
+        else button->click();
+        QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::Failed, 15000);
+        QVERIFY(bar->isHidden());
+        QVERIFY(button->isEnabled());
+        QVERIFY(manager.findChild<QPushButton *>(u"addServerProfileButton"_s)->isEnabled());
+        QVERIFY(status->text().contains(u"重试上限：3 次"));
+        QVERIFY(status->text().contains(u"请再次连接以重试"));
+        QVERIFY(observedRetryCounts.contains(u"重试(1/3)…"_s));
+        QVERIFY(observedRetryCounts.contains(u"重试(2/3)…"_s));
+        QVERIFY(observedRetryCounts.contains(u"重试(3/3)…"_s));
+        qApp->removeTranslator(&translator);
+    }
+    void fullManagerShowsProgress_data()
+    {
+        QTest::addColumn<bool>("password");
+        QTest::addColumn<bool>("startup");
+        QTest::newRow("manual-api-key") << false << false;
+        QTest::newRow("manual-password") << true << false;
+        QTest::newRow("startup-auto-connect") << false << true;
+    }
+    void fullManagerShowsProgress()
+    {
+        QFETCH(bool, password);
+        QFETCH(bool, startup);
+        QTranslator translator;
+        QVERIFY(translator.load(u":/qbitra/translations/qbitra_zh_CN.qm"_s));
+        qApp->installTranslator(&translator);
+        FakeServer server;
+        server.syncDelayMs = 350;
+        server.versionForbiddenUntilLogin = password;
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Test server"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = password ? Remote::Authentication::UsernamePassword : Remote::Authentication::ApiKey,
+            .rememberCredentials = false,
+            .autoConnectOnStartup = startup, .isDefault = true};
+        profile.username = password ? u"test-user"_s : QString();
+        QString error;
+        QVERIFY2(repository.saveProfile(profile, {}, &error), qPrintable(error));
+        Connection connection;
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        auto *bar = manager.findChild<QProgressBar *>(u"connectionManagerProgress"_s);
+        QVERIFY(bar);
+        QVERIFY(bar->isHidden());
+        bool authenticationProgress = false;
+        connect(&connection, &Connection::stateChanged, &manager, [&](Connection::State state)
+        {
+            if (state == Connection::State::Authenticating)
+                authenticationProgress = bar->isVisible();
+        });
+        QTimer promptAnswer;
+        connect(&promptAnswer, &QTimer::timeout, &manager, []
+        {
+            if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+            {
+                prompt->setTextValue(u"test-secret"_s);
+                prompt->accept();
+            }
+        });
+        promptAnswer.start(10);
+        manager.show();
+        if (!startup)
+            manager.findChild<QPushButton *>(u"connectServerProfileButton"_s)->click();
+        QTRY_VERIFY_WITH_TIMEOUT(server.syncRequestCount > 0, 3000);
+        QVERIFY(bar->isVisible());
+        QCOMPARE(bar->minimum(), 0);
+        QCOMPARE(bar->maximum(), 0);
+        QVERIFY(!bar->isTextVisible());
+        QVERIFY(manager.isVisible());
+        QVERIFY(manager.findChild<QPushButton *>(u"connectServerProfileButton"_s)->isEnabled());
+        if (!qEnvironmentVariableIsEmpty("QBITRA_FULL_CONNECTOR_CAPTURE"))
+            manager.grab().save(qEnvironmentVariable("QBITRA_FULL_CONNECTOR_CAPTURE"));
+        QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::Connected, 3000);
+        QVERIFY(bar->isHidden());
+        QVERIFY(!manager.isVisible());
+        if (password) QVERIFY(authenticationProgress);
+        qApp->removeTranslator(&translator);
+    }
+    void compactSwitch_data()
+    {
+        QTest::addColumn<QString>("scenario");
+        for (const auto *scenario : {"success", "cancel", "escape", "close", "failure", "credential-cancel"})
+            QTest::newRow(scenario) << QString::fromLatin1(scenario);
+    }
+    void compactSwitch()
+    {
+        QFETCH(QString, scenario);
+        QTranslator translator;
+        QVERIFY(translator.load(u":/qbitra/translations/qbitra_zh_CN.qm"_s));
+        qApp->installTranslator(&translator);
+        FakeServer server;
+        server.syncDelayMs = 350;
+        server.holdSync = scenario == u"cancel" || scenario == u"escape" || scenario == u"close";
+        server.failVersion = scenario == u"failure";
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"<Home> 测试服务端"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        QString error;
+        QVERIFY2(repository.saveProfile(profile, {}, &error), qPrintable(error));
+        Connection connection;
+        QSignalSpy synchronized(&connection, &Connection::synchronized);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        QWidget parent;
+        parent.resize(780, 460);
+        parent.show();
+        bool sawProgress = false;
+        bool sawSyncWaiting = false;
+        bool sawFullManager = false;
+        bool canceled = false;
+        bool timedOut = false;
+        bool layoutFits = true;
+        QString failureMessage;
+        QTimer poll;
+        connect(&poll, &QTimer::timeout, &manager, [&]
+        {
+            sawFullManager |= manager.isVisible();
+            if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+            {
+                if (scenario == u"credential-cancel") prompt->reject();
+                else { prompt->setTextValue(u"test-key"_s); prompt->accept(); }
+            }
+            if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget()))
+            {
+                failureMessage = box->text();
+                box->accept();
+            }
+            auto *progress = parent.findChild<QProgressDialog *>(u"connectionSwitchProgress"_s);
+            if (!progress || !progress->isVisible()) return;
+            auto *bar = progress->findChild<QProgressBar *>();
+            sawProgress |= bar && bar->isVisible() && bar->minimum() == 0 && bar->maximum() == 0;
+            const auto *label = progress->findChild<QLabel *>();
+            layoutFits &= label && label->textFormat() == Qt::PlainText
+                && label->text().contains(profile.name)
+                && label->height() >= 2 * label->fontMetrics().lineSpacing();
+            if (server.syncRequestCount > 0 && synchronized.isEmpty())
+            {
+                sawSyncWaiting = true;
+                if (!qEnvironmentVariableIsEmpty("QBITRA_SWITCH_CAPTURE") && scenario == u"success")
+                    progress->grab().save(qEnvironmentVariable("QBITRA_SWITCH_CAPTURE"));
+                if (server.holdSync && !canceled)
+                {
+                    canceled = true;
+                    if (scenario == u"escape") QTest::keyClick(progress, Qt::Key_Escape);
+                    else if (scenario == u"close") progress->close();
+                    else progress->findChild<QPushButton *>()->click();
+                }
+            }
+        });
+        poll.start(10);
+        QTimer watchdog;
+        watchdog.setSingleShot(true);
+        connect(&watchdog, &QTimer::timeout, &manager, [&]
+        {
+            timedOut = true;
+            if (auto *modal = qobject_cast<QDialog *>(QApplication::activeModalWidget())) modal->reject();
+        });
+        watchdog.start(6000);
+        const int result = manager.execProfile(profile.id, &parent);
+        watchdog.stop();
+        QVERIFY(!timedOut);
+        QVERIFY(!sawFullManager);
+        QVERIFY(parent.isVisible());
+        if (scenario == u"success")
+        {
+            QCOMPARE(result, int(QDialog::Accepted));
+            QCOMPARE(connection.state(), Connection::State::Connected);
+            QCOMPARE(synchronized.size(), 1);
+            QVERIFY(sawSyncWaiting);
+            QVERIFY(layoutFits);
+            QCOMPARE(manager.execProfile(profile.id, &parent), int(QDialog::Accepted));
+            QCOMPARE(synchronized.size(), 1);
+            manager.show();
+            QVERIFY(manager.findChild<QListView *>(u"serverProfilesList"_s)->isVisible());
+            manager.reject();
+            QCOMPARE(connection.state(), Connection::State::Connected);
+        }
+        else
+        {
+            QCOMPARE(result, int(QDialog::Rejected));
+            QCOMPARE(synchronized.size(), 0);
+            if (scenario == u"failure")
+            {
+                QCOMPARE(connection.state(), Connection::State::Failed);
+                QVERIFY(!failureMessage.isEmpty());
+            }
+            else
+            {
+                QCOMPARE(connection.state(), Connection::State::Disconnected);
+                if (scenario == u"credential-cancel") QCOMPARE(server.requestCount, 0);
+                else { QVERIFY(canceled); QVERIFY(sawSyncWaiting); }
+                const int requests = server.requestCount;
+                QTest::qWait(200);
+                QCOMPARE(server.requestCount, requests);
+            }
+        }
+        QVERIFY(sawProgress);
+        qApp->removeTranslator(&translator);
+    }
+    void managerCanCancelConnectionAttempt()
+    {
+        QTranslator translator;
+        QVERIFY(translator.load(u":/qbitra/translations/qbitra_zh_CN.qm"_s));
+        qApp->installTranslator(&translator);
+        FakeServer server;
+        server.timeoutVersion = true;
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Test connection"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false};
+        QString error;
+        QVERIFY2(repository.saveProfile(profile, {}, &error), qPrintable(error));
+        Connection connection;
+        QSignalSpy states(&connection, &Connection::stateChanged);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        auto *button = manager.findChild<QPushButton *>(u"connectServerProfileButton"_s);
+        auto *status = manager.findChild<QLabel *>(u"connectionManagerStatus"_s);
+        auto *bar = manager.findChild<QProgressBar *>(u"connectionManagerProgress"_s);
+        QVERIFY(bar);
+        QVERIFY(bar->isHidden());
+        QVERIFY(button);
+        QVERIFY(status);
+        QTimer promptAnswer;
+        connect(&promptAnswer, &QTimer::timeout, &manager, []
+        {
+            if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+            {
+                prompt->setTextValue(u"test-key"_s);
+                prompt->accept();
+            }
+        });
+        promptAnswer.start(10);
+        bool cancelled = false;
+        connect(&connection, &Connection::stateChanged, &manager, [&]
+        {
+            if ((connection.state() != Connection::State::Connecting) || cancelled)
+                return;
+            QVERIFY(button->isEnabled());
+            QCOMPARE(button->text(), QString(u"取消连接"));
+            cancelled = true;
+
+        });
+        manager.show();
+        button->click();
+        QTRY_COMPARE_WITH_TIMEOUT(server.requestCount, 1, 2000);
+        QVERIFY(bar->isVisible());
+        button->click();
+        QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::Disconnected, 5000);
+        QVERIFY(bar->isHidden());
+        QVERIFY(cancelled);
+        QCOMPARE(button->text(), QString(u"连接"));
+        QVERIFY(status->text().contains(u"已取消连接"));
+        QTest::qWait(450);
+        QCOMPARE(countState(states, Connection::State::Connecting), 1);
+        QCOMPARE(server.requestCount, 1);
+        qApp->removeTranslator(&translator);
+    }
+};
+int main(int argc, char **argv)
+{
+    QApplication app(argc, argv);
+    Q_INIT_RESOURCE(qbitra_translations);
+    ReconnectChecks checks;
+    return QTest::qExec(&checks, argc, argv);
+}
+#include "reconnect_checks.moc"

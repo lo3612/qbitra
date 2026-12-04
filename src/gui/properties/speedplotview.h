@@ -1,5 +1,10 @@
+// SPDX-FileCopyrightText: Copyright (C) 2026 lo3612
+// SPDX-FileCopyrightText: Copyright (C) 2015 Anton Lashkov <lenton_91@mail.ru>
+// SPDX-FileCopyrightText: Copyright (C) 2021 Prince Gupta <guptaprince8832@gmail.com>
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*
  * Bittorrent Client using Qt and libtorrent.
+ * Copyright (C) 2026 lo3612
  * Copyright (C) 2021 Prince Gupta <guptaprince8832@gmail.com>
  * Copyright (C) 2015 Anton Lashkov <lenton_91@mail.ru>
  *
@@ -31,13 +36,11 @@
 
 #include <array>
 #include <chrono>
+#include <deque>
 
-#ifndef Q_MOC_RUN
-#include <boost/circular_buffer.hpp>
-#endif
 
-#include <QElapsedTimer>
 #include <QGraphicsView>
+#include <QList>
 #include <QMap>
 
 class QPen;
@@ -80,43 +83,28 @@ public:
 
     using SampleData = std::array<quint64, NB_GRAPHS>;
 
+    struct TimestampedSample
+    {
+        qint64 timestamp = 0;
+        SampleData data {};
+        std::array<bool, NB_GRAPHS> valid {};
+        bool breakBefore = false;
+    };
+
     explicit SpeedPlotView(QWidget *parent = nullptr);
 
     void setGraphEnable(GraphID id, bool enable);
     void setPeriod(TimePeriod period);
 
-    void pushPoint(const SampleData &point);
+    // Samples and nowMs use the same monotonic millisecond clock. Samples are ordered oldest first.
+    void setSamples(const QList<TimestampedSample> &samples, qint64 nowMs);
+    void appendSample(const TimestampedSample &sample, qint64 oldestTimestamp, qint64 nowMs);
+    void setCurrentTime(qint64 nowMs);
 
 protected:
     void paintEvent(QPaintEvent *event) override;
 
 private:
-    struct Sample
-    {
-        milliseconds duration;
-        SampleData data;
-    };
-
-    using DataCircularBuffer = boost::circular_buffer<Sample>;
-
-    class Averager
-    {
-    public:
-        Averager(milliseconds duration, milliseconds resolution);
-
-        bool push(const SampleData &sampleData); // returns true if there is new data to display
-
-        const DataCircularBuffer &data() const;
-
-    private:
-        const milliseconds m_resolution;
-        const milliseconds m_maxDuration;
-        milliseconds m_currentDuration {0};
-        int m_counter = 0;
-        SampleData m_accumulator {};
-        DataCircularBuffer m_sink {};
-        QElapsedTimer m_lastSampleTime;
-    };
 
     struct GraphProperties
     {
@@ -129,15 +117,11 @@ private:
     };
 
     quint64 maxYValue() const;
-    const DataCircularBuffer &currentData() const;
+    std::deque<TimestampedSample>::const_iterator firstVisibleSample() const;
 
-    Averager m_averager5Min {5min, 1s};
-    Averager m_averager30Min {30min, 6s};
-    Averager m_averager6Hour {6h, 36s};
-    Averager m_averager12Hour {12h, 72s};
-    Averager m_averager24Hour {24h, 144s};
-    Averager *m_currentAverager {&m_averager5Min};
+    std::deque<TimestampedSample> m_samples;
+    qint64 m_nowMs = 0;
 
     QMap<GraphID, GraphProperties> m_properties;
-    milliseconds m_currentMaxDuration {0};
+    milliseconds m_currentMaxDuration {5min};
 };

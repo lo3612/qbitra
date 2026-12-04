@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "recorded_date": "2026-11-27",
+  "sources": [
+    {
+      "module": "qtbase",
+      "commit": "025bdad181de241e81bf853c8a2d7bf3d19261a9",
+      "archive": "qtbase-025bdad181de241e81bf853c8a2d7bf3d19261a9.tar.gz",
+      "repository": "git://code.qt.io/qt/qtbase.git",
+      "sha256": "745e21ae58710f060e36781221552985660a83c03bb92013af7f98aaaf380a20",
+      "selected_module_license": "LGPL-3.0-only"
+    },
+    {
+      "module": "qtsvg",
+      "commit": "883a58532078d003cefef0a549bfe9f885ce41f5",
+      "archive": "qtsvg-883a58532078d003cefef0a549bfe9f885ce41f5.tar.gz",
+      "repository": "git://code.qt.io/qt/qtsvg.git",
+      "sha256": "8ce86e37ae4ab807d836cf32657c0f1ced1e84f8a5472aecb5b62d90758af62c",
+      "selected_module_license": "LGPL-3.0-only"
+    }
+  ],
+  "build_materials": [
+    {
+      "file": "config_qtbase.opt.txt",
+      "sha256": "9e4af7506a3e75f2e60ca5f860b3c56191b3678a2780c5f729152a9c2f7244b8"
+    },
+    {
+      "file": "config_qtbase.summary.txt",
+      "sha256": "beed97e1fb4c4d75e276136b943a0c9a6b69b6773d83f6c33e88f306b0d0ddb3"
+    },
+    {
+      "file": "qt-source-build.md",
+      "sha256": "e5c17e425614d6b079cad12f0446bd56020746131104451f9c446367d4dfd0de"
+    }
+  ],
+  "runtime_manifest_sha256": "c1c2ecde889932e502e72c4c12297983abf0b0ef2479e0d9f8224cb13b08487b",
+  "basis": "Git source archives from clean trees at the installed SBOM source commits. Upstream export rules omit Git housekeeping files and expand .tag metadata. Qt DLL/source relationships are recorded by the SBOM and checked separately by the runtime provenance verifier.",
+  "limits": "This preparation does not claim byte-for-byte QtBase build reproduction or recover the original installer. Third-party licenses inside each module remain applicable."
+}

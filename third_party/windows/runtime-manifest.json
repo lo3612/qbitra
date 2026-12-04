@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "recorded_date": "2026-11-25",
+  "component": "Windows external runtime prerequisites",
+  "runtime": [],
+  "excluded": [
+    "Microsoft VC++ CRT",
+    "dxcompiler.dll",
+    "dxil.dll",
+    "d3dcompiler_47.dll"
+  ],
+  "prerequisite": "Microsoft Visual C++ v14 x64 Redistributable, installed separately",
+  "download_url": "https://aka.ms/vs/17/release/vc_redist.x64.exe",
+  "scope": "No non-Qt DLLs are bundled. Microsoft supplies the external installer under its applicable terms."
+}

@@ -1,0 +1,7 @@
+Retained upstream grant (version not specified):
+
+Monochrome tray icons by Daniel Eguren, modified by now-im.
+License: LGPL
+
+This records the original LGPL designation without assigning a version.
+See AUTHORS and third_party/artwork/qbt-mono-original-attribution.txt.

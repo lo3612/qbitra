@@ -1,3 +1,21 @@
+Qbitra-authored code is licensed under the GNU General Public License, version 3
+or (at your option) any later version (GPLv3+). This elects the later-version
+option provided by upstream qBittorrent for Qbitra's modifications.
+
+The current application distribution uses GPL version 3: it includes the
+Qt standard-control translation catalog licensed under GPL-3.0-only. The
+later-version permission for Qbitra-authored code does not extend to that
+catalog or other third-party materials. You may redistribute and modify the
+application under the applicable terms. It comes without warranty.
+
+Existing upstream copyright and license notices are preserved, including their
+GPLv2-or-later grants. The OpenSSL linking exception quoted below is retained and
+extended to Qbitra modifications and new Qbitra code. Third-party material keeps
+its respective licenses and notices; it is not relicensed by this statement.
+See COPYING.GPLv3, AUTHORS and THIRD_PARTY_NOTICES.md.
+
+The following is the retained upstream licensing notice:
+
 The qBittorrent source code is licensed under the GNU General Public License, version 2 or (at your option) any later version (GPLv2+).
 However, the binary distribution is licensed under GNU General Public License, version 3 or (at your option) any later version (GPLv3+),
 because it contains GPLv3+ assets (eg images). In both cases, the following special exception is added:

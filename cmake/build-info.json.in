@@ -1,0 +1,8 @@
+{
+  "project": "Qbitra",
+  "version": "@QBITRA_VERSION@",
+  "upstreamBaseline": "9213075dd5f7b352208361c6a84c1c115efc898e",
+  "sourceRevision": "@QBITRA_SOURCE_REVISION@",
+  "sourceDirty": "@QBITRA_SOURCE_DIRTY@",
+  "configuredAtUtc": "@QBITRA_CONFIGURED_AT@"
+}

@@ -1,1 +1,6 @@
-<svg height="32" viewBox="0 0 32 32" width="32" xmlns="http://www.w3.org/2000/svg"><path d="m16 1.9999999a14 14 0 0 0 -14.0000001 14.0000001 14 14 0 0 0 14.0000001 14 14 14 0 0 0 14-14 14 14 0 0 0 -14-14.0000001zm-7.5000001 12.0000001h15.0000001v4h-15.0000001z" fill="#f00" stroke-width="1.27272"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<!-- SPDX-FileCopyrightText: 2026 lo3612
+     SPDX-License-Identifier: GPL-3.0-or-later
+     Independently constructed for Qbitra on 2026-11-27 from basic SVG primitives. -->
+<path fill="#f00" fill-rule="evenodd" d="M16 2a14 14 0 1 1 0 28 14 14 0 1 1 0-28M8 14v4h16v-4Z"/>
+</svg>

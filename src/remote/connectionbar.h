@@ -1,0 +1,75 @@
+// SPDX-FileCopyrightText: Copyright (C) 2026 lo3612
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 lo3612
+// The retained qBittorrent OpenSSL linking exception applies; see COPYING.
+
+#pragma once
+
+#include <QDateTime>
+#include <QStringList>
+#include <QVariantMap>
+#include <QWidget>
+
+class QLabel;
+class QToolButton;
+class QHBoxLayout;
+class QSettings;
+class QMenu;
+class QResizeEvent;
+
+namespace Remote
+{
+    class Connection;
+
+    QStringList connectionBarFieldOrder(const QSettings *settings);
+
+    class ConnectionBar final : public QWidget
+    {
+        Q_OBJECT
+        Q_DISABLE_COPY_MOVE(ConnectionBar)
+
+    public:
+        ConnectionBar(Connection *connection, QSettings *settings, QWidget *parent = nullptr);
+        void updatePresentation();
+        bool shouldShow() const;
+        bool detailedTitle() const;
+        QString displayName() const;
+        QSize sizeHint() const override;
+        QSize minimumSizeHint() const override;
+        void setShown(bool shown);
+
+    signals:
+        void settingsChanged();
+        void manageRequested();
+        void profileRequested(const QString &id);
+
+    protected:
+        bool eventFilter(QObject *watched, QEvent *event) override;
+        void resizeEvent(QResizeEvent *event) override;
+        void changeEvent(QEvent *event) override;
+
+    private:
+        void showConnections();
+        void showDetails();
+        QString statusText() const;
+        QString serverStatusText() const;
+        void updateAdaptiveFields();
+        void updateNameText();
+        void saveSettings(const QVariantMap &values);
+        Connection *m_connection;
+        QSettings *m_settings;
+        QDateTime m_lastSync;
+        QString m_lastName;
+        QString m_lastAddress;
+        QToolButton *m_server;
+        QLabel *m_address;
+        QLabel *m_status;
+        QLabel *m_version;
+        QLabel *m_updated;
+        QHBoxLayout *m_layout;
+        QStringList m_fieldOrder;
+        int m_namePreferredWidth = 0;
+        int m_nameIconWidth = 0;
+        int m_nameTextPadding = 0;
+    };
+}

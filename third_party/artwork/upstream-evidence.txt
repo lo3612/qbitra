@@ -1,0 +1,337 @@
+Qbitra artwork research evidence. Read-only excerpts from official qBittorrent Git history.
+Repository: https://github.com/qbittorrent/qBittorrent.git
+Baseline: 9213075dd5f7b352208361c6a84c1c115efc898e
+
+commit 199d770e152275d01da6134b802f2e16fa4e96af
+Author:     Nowshed H. Imran <nowshed.imran@gmail.com>
+AuthorDate: Sun Nov 21 21:59:38 2021 +0600
+Commit:     Nowshed H. Imran <nowshed.imran@gmail.com>
+CommitDate: Thu Jun 9 18:18:14 2022 +0600
+
+    Implement new icon/color theme
+    
+    Co-authored-by: xavier2k6 <42386382+xavier2k6@users.noreply.github.com>
+
+commit 537b1c1ea9d7761d01d7800eb3a20f1f93035d73
+Author:     sledgehammer999 <hammered999@gmail.com>
+AuthorDate: Mon Sep 12 02:08:18 2022 +0300
+Commit:     sledgehammer999 <hammered999@gmail.com>
+CommitDate: Mon Sep 12 02:26:34 2022 +0300
+
+    Update AUTHORS file
+
+commit 748226be299376876f4139b88d1cff6bf8d87696
+Author:     Nowshed H. Imran <nowshed.imran@gmail.com>
+AuthorDate: Sun Jul 31 11:31:38 2022 +0600
+Commit:     GitHub <noreply@github.com>
+CommitDate: Sun Jul 31 13:31:38 2022 +0800
+
+    Rename Icons according to the actions
+    
+    Fixes #17357.
+    PR #17366.
+M	src/gui/categoryfilterwidget.cpp
+M	src/gui/cookiesdialog.cpp
+M	src/gui/mainwindow.cpp
+M	src/gui/optionsdialog.cpp
+M	src/gui/properties/peerlistwidget.cpp
+M	src/gui/properties/propertieswidget.cpp
+M	src/gui/properties/proptabbar.cpp
+M	src/gui/rss/automatedrssdownloader.cpp
+M	src/gui/rss/feedlistwidget.cpp
+M	src/gui/rss/rsswidget.cpp
+M	src/gui/search/searchjobwidget.cpp
+M	src/gui/statusbar.cpp
+M	src/gui/tagfilterwidget.cpp
+M	src/gui/transferlistfilterswidget.cpp
+M	src/gui/transferlistmodel.cpp
+M	src/gui/transferlistwidget.cpp
+R100	src/icons/application-rss+xml.svg	src/icons/application-rss.svg
+R100	src/icons/application-x-mswinurl.svg	src/icons/application-url.svg
+R100	src/icons/preferences-web-browser-cookies.svg	src/icons/browser-cookies.svg
+R100	src/icons/office-chart-line.svg	src/icons/chart-line.svg
+R100	src/icons/inode-directory.svg	src/icons/directory.svg
+R100	src/icons/kt-set-max-download-speed.svg	src/icons/download.svg
+M	src/icons/icons.qrc
+R100	src/icons/mail-folder-inbox.svg	src/icons/mail-inbox.svg
+R100	src/icons/user-group-new.svg	src/icons/peers-add.svg
+R100	src/icons/user-group-delete.svg	src/icons/peers-remove.svg
+R100	src/icons/edit-find-user.svg	src/icons/peers.svg
+R100	src/icons/preferences-other.svg	src/icons/preferences-advanced.svg
+R100	src/icons/preferences-system-network.svg	src/icons/preferences-bittorrent.svg
+R100	src/icons/webui.svg	src/icons/preferences-webui.svg
+R100	src/icons/kt-magnet.svg	src/icons/torrent-magnet.svg
+R100	src/icons/media-seek-forward.svg	src/icons/torrent-start-forced.svg
+R100	src/icons/media-playback-start.svg	src/icons/torrent-start.svg
+R100	src/icons/media-playback-pause.svg	src/icons/torrent-stop.svg
+R100	src/icons/kt-set-max-upload-speed.svg	src/icons/upload.svg
+M	src/webui/www/private/index.html
+M	src/webui/www/private/scripts/dynamicTable.js
+M	src/webui/www/private/views/filters.html
+M	src/webui/www/private/views/rss.html
+M	src/webui/www/private/views/search.html
+
+commit e6cd9b90d2d3d50b1ce39ec2686ac19744863777
+Author:     xavier2k6 <42386382+xavier2k6@users.noreply.github.com>
+AuthorDate: Sun Aug 25 07:46:15 2024 +0100
+Commit:     GitHub <noreply@github.com>
+CommitDate: Sun Aug 25 14:46:15 2024 +0800
+
+    Sync flag icons with upstream
+    
+    * Release: 7.2.3
+    * Contains bug fixes & additional flags
+    
+    PR #21220.
+
+commit 5d1c2496063b41874e85af0145b153e006fc92d3
+Author:     thalieht <thalieht@users.noreply.github.com>
+AuthorDate: Mon Mar 25 18:11:04 2024 +0200
+Commit:     GitHub <noreply@github.com>
+CommitDate: Mon Mar 25 19:11:04 2024 +0300
+
+    Use Start/Stop instead of Resume/Pause
+    
+    PR #20532.
+    
+    ---------
+    
+    Co-authored-by: Vladimir Golovnev (Glassez) <glassez@yandex.ru>
+diff --git a/src/icons/pause-session.svg b/src/icons/pause-session.svg
+new file mode 100644
+index 00000000..6a6f574f
+--- /dev/null
++++ b/src/icons/pause-session.svg
+@@ -0,0 +1 @@
++<svg height="32" viewBox="0 0 32 32" width="32" xmlns="http://www.w3.org/2000/svg"><g fill="#ff8c00" stroke="#ff8c00" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.458" transform="matrix(1.3141898 0 0 1.0646346 -4.824252 -1.566469)"><path d="m8.1321547 5.07899h2.4210093c.67062 0 1.210505.6702329 1.210505 1.5027643v19.8364877c0 .832531-.539885 1.502764-1.210505 1.502764h-2.4210093c-.6706196 0-1.2105048-.670233-1.2105048-1.502764v-19.8364877c0-.8325314.5398852-1.5027643 1.2105048-1.5027643z"/><path d="m21.138228 5.07899h2.421009c.67062 0 1.210505.6702329 1.210505 1.5027643v19.8364877c0 .832531-.539885 1.502764-1.210505 1.502764h-2.421009c-.67062 0-1.210505-.670233-1.210505-1.502764v-19.8364877c0-.8325314.539885-1.5027643 1.210505-1.5027643z"/></g></svg>
+diff --git a/src/icons/paused.svg b/src/icons/paused.svg
+new file mode 100644
+index 00000000..06140f88
+--- /dev/null
++++ b/src/icons/paused.svg
+@@ -0,0 +1 @@
++<svg height="32" viewBox="0 0 32 32" width="32" xmlns="http://www.w3.org/2000/svg"><g fill="#808080" stroke="#808080" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.458" transform="matrix(1.3141898 0 0 1.0646346 -4.824252 -1.566469)"><path d="m8.1321547 5.07899h2.4210093c.67062 0 1.210505.6702329 1.210505 1.5027643v19.8364877c0 .832531-.539885 1.502764-1.210505 1.502764h-2.4210093c-.6706196 0-1.2105048-.670233-1.2105048-1.502764v-19.8364877c0-.8325314.5398852-1.5027643 1.2105048-1.5027643z"/><path d="m21.138228 5.07899h2.421009c.67062 0 1.210505.6702329 1.210505 1.5027643v19.8364877c0 .832531-.539885 1.502764-1.210505 1.502764h-2.421009c-.67062 0-1.210505-.670233-1.210505-1.502764v-19.8364877c0-.8325314.539885-1.5027643 1.210505-1.5027643z"/></g></svg>
+diff --git a/src/icons/stopped.svg b/src/icons/stopped.svg
+index 06140f88..c113984d 100644
+--- a/src/icons/stopped.svg
++++ b/src/icons/stopped.svg
+@@ -1 +1 @@
+-<svg height="32" viewBox="0 0 32 32" width="32" xmlns="http://www.w3.org/2000/svg"><g fill="#808080" stroke="#808080" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.458" transform="matrix(1.3141898 0 0 1.0646346 -4.824252 -1.566469)"><path d="m8.1321547 5.07899h2.4210093c.67062 0 1.210505.6702329 1.210505 1.5027643v19.8364877c0 .832531-.539885 1.502764-1.210505 1.502764h-2.4210093c-.6706196 0-1.2105048-.670233-1.2105048-1.502764v-19.8364877c0-.8325314.5398852-1.5027643 1.2105048-1.5027643z"/><path d="m21.138228 5.07899h2.421009c.67062 0 1.210505.6702329 1.210505 1.5027643v19.8364877c0 .832531-.539885 1.502764-1.210505 1.502764h-2.421009c-.67062 0-1.210505-.670233-1.210505-1.502764v-19.8364877c0-.8325314.539885-1.5027643 1.210505-1.5027643z"/></g></svg>
++<svg fill="#808080" height="32" viewBox="0 0 32 32" width="32" xmlns="http://www.w3.org/2000/svg"><path d="m2 25.824272c0 2.62569 1.5123781 4.175729 4.0487613 4.175729h19.9024767c2.536384 0 4.048762-1.550039 4.048762-4.175729v-19.6485431c0-2.6256897-1.512378-4.1757289-4.048762-4.1757289h-19.9024767c-2.5363832 0-4.0487613 1.5500392-4.0487613 4.1757289zm0 0" stroke-width="1.47623"/></svg>
+\ No newline at end of file
+diff --git a/src/icons/torrent-stop.svg b/src/icons/torrent-stop.svg
+index 6a6f574f..a5ebe582 100644
+--- a/src/icons/torrent-stop.svg
++++ b/src/icons/torrent-stop.svg
+@@ -1 +1 @@
+-<svg height="32" viewBox="0 0 32 32" width="32" xmlns="http://www.w3.org/2000/svg"><g fill="#ff8c00" stroke="#ff8c00" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.458" transform="matrix(1.3141898 0 0 1.0646346 -4.824252 -1.566469)"><path d="m8.1321547 5.07899h2.4210093c.67062 0 1.210505.6702329 1.210505 1.5027643v19.8364877c0 .832531-.539885 1.502764-1.210505 1.502764h-2.4210093c-.6706196 0-1.2105048-.670233-1.2105048-1.502764v-19.8364877c0-.8325314.5398852-1.5027643 1.2105048-1.5027643z"/><path d="m21.138228 5.07899h2.421009c.67062 0 1.210505.6702329 1.210505 1.5027643v19.8364877c0 .832531-.539885 1.502764-1.210505 1.502764h-2.421009c-.67062 0-1.210505-.670233-1.210505-1.502764v-19.8364877c0-.8325314.539885-1.5027643 1.210505-1.5027643z"/></g></svg>
++<svg fill="#ff8c00" height="32" viewBox="0 0 32 32" width="32" xmlns="http://www.w3.org/2000/svg"><path d="m2 25.824272c0 2.62569 1.5123781 4.175729 4.0487613 4.175729h19.9024767c2.536384 0 4.048762-1.550039 4.048762-4.175729v-19.6485431c0-2.6256897-1.512378-4.1757289-4.048762-4.1757289h-19.9024767c-2.5363832 0-4.0487613 1.5500392-4.0487613 4.1757289zm0 0" stroke-width="1.47623"/></svg>
+\ No newline at end of file
+
+commit b2d6323034b78fbe4b30e87ce8ffe0340f647cd1
+Author:     tehcneko <chsqwyx@gmail.com>
+AuthorDate: Fri Aug 15 18:15:33 2025 +0800
+Commit:     GitHub <noreply@github.com>
+CommitDate: Fri Aug 15 18:15:33 2025 +0800
+
+    Replace RSS articles icons with SVG
+    
+    Closes #22335.
+    PR #23082.
+diff --git a/src/icons/rss_read_article.svg b/src/icons/rss_read_article.svg
+new file mode 100644
+index 00000000..a6d03a21
+--- /dev/null
++++ b/src/icons/rss_read_article.svg
+@@ -0,0 +1 @@
++<svg width="32" height="32" xmlns="http://www.w3.org/2000/svg"><circle cx="16" cy="16" r="8" fill="#9aa0a6" /></svg>
+\ No newline at end of file
+diff --git a/src/icons/rss_unread_article.svg b/src/icons/rss_unread_article.svg
+new file mode 100644
+index 00000000..bdaea551
+--- /dev/null
++++ b/src/icons/rss_unread_article.svg
+@@ -0,0 +1 @@
++<svg width="32" height="32" xmlns="http://www.w3.org/2000/svg"><circle cx="16" cy="16" r="8" fill="#1e90ff" /></svg>
+\ No newline at end of file
+
+commit 48d7bdee0e0572d6021d301f1841d94c5954f960
+Author:     sledgehammer999 <hammered999@gmail.com>
+AuthorDate: Tue Mar 7 17:29:30 2017 +0200
+Commit:     sledgehammer999 <hammered999@gmail.com>
+CommitDate: Mon Oct 30 02:41:22 2017 +0200
+
+    Change qbittorrent logo. Issue #6467.
+
+commit a89c1a8d9a7305612ec414567fb8cb205e6d8add
+Author:     sledgehammer999 <hammered999@gmail.com>
+AuthorDate: Fri Oct 13 00:11:37 2017 +0300
+Commit:     sledgehammer999 <hammered999@gmail.com>
+CommitDate: Mon Oct 30 02:41:26 2017 +0200
+
+    Use new logo in the file icon.
+
+commit b3f98fc975dd759dfadccae0cbb4e24817092458
+Author:     adem <adem4ik@gmail.com>
+AuthorDate: Sat May 12 11:34:53 2018 +0400
+Commit:     adem <adem4ik@gmail.com>
+CommitDate: Sat May 12 11:34:53 2018 +0400
+
+    Update Windows icons
+
+commit e66dba6a2d9c9a883e8f4fc2415396b3bc6094b8
+Author:     Eugene Shalygin <eugene.shalygin@gmail.com>
+AuthorDate: Wed Jul 5 13:16:57 2017 +0200
+Commit:     Eugene Shalygin <eugene.shalygin@gmail.com>
+CommitDate: Wed Jul 5 22:00:02 2017 +0200
+
+    Use SVG files for monochrome tray icons. Closes #6085.
+
+Full baseline AUTHORS (before Qbitra additions):
+Current maintainer:
+* Sledgehammer999 <sledgehammer999@qbittorrent.org>
+
+Original author:
+* Christophe Dumez <chris@qbittorrent.org>
+
+Contributors:
+* Vladimir Golovnev <glassez@yandex.ru>
+* Stefanos Antaris <santaris@csd.auth.gr>
+* Mohammad Dib <mdib@qbittorrent.org>
+* Mirco Chinelli <infinity89@fastwebmail.it>
+* Ishan Arora <ishan@qbittorrent.org>
+* Arnaud Demaizière <arnaud@qbittorrent.org>
+* Grigis Gaëtan <cipher16@gmail.com>
+* Christian Kandeler <zambesi@users.sourceforge.net>
+* Silvan Scherrer <silvan.scherrer@aroa.ch>
+* Nick Tiskov <daymansmail@gmail.com>
+
+Code from other projects:
+* files src/app/qtlocalpeer/*
+  copyright: Nokia Corporation
+  license: mixed
+
+* files src/gui/lineedit.*
+  copyright: Trolltech ASA <info@trolltech.com>
+  license: custom
+
+* files src/search_engine/socks.py
+  copyright: Dan Haim <negativeiq@users.sourceforge.net>
+  license: BSD
+
+* files src/webui/www/private/css/lib/vanillaSelectBox.css src/webui/www/private/scripts/lib/vanillaSelectBox.js
+  copyright: Philippe Meyer <pmg.meyer@gmail.com>
+  license: MIT
+
+* files src/base/3rdparty/lua/*
+  copyright: Lua.org, PUC-Rio
+  license: MIT
+  url: https://www.lua.org
+
+* files src/base/3rdparty/luabridge/*
+  copyright: kunitoki <kunitoki@gmail.com> and other contributors
+  license: MIT
+  url: https://kunitoki.github.io/LuaBridge3
+
+Images Authors:
+* files: src/icons/qbittorrent-tray.svg
+  copyright: Provided by HVS <hvs linuxmail org> (raster first proposal) and Atif Afzal(@atfzl github) <atif5801@gmail.com> (vectorized and modified)
+  license: GPLv2+
+
+* files: src/qbittorrent_file.ico src/icons/fileicon.svg
+  copyright: 'unknown.svg' (LGPLv3+) from Oxygen Icon Theme was used as base which was slightly modified and 'qbittorrent-tray.svg' (GPLv2+) was overlaid above it.
+  license: GPLv3+
+
+* files: src/icons/flags/*.svg
+  copyright: lipis/flag-icons
+  license: MIT
+  url: https://github.com/lipis/flag-icons/
+
+* file: src/webui/www/private/images/tabs.gif
+  copyright: Greg Houston <gregory.houston@gmail.com>
+  license: MIT
+
+* file: src/icons/qbittorrent-tray-dark.svg src/icons/qbittorrent-tray-light.svg
+  copyright: Daniel Eguren <deguren@gmail.com>
+  modified by: now-im <now-im.d8gcu@simplelogin.com> (@now-im)
+  license: LGPL
+
+* folder: src/icons/
+  files: application-rss+xml.svg, application-x-mswinurl.svg, connected.svg, disconnected.svg, checked-completed.svg, configure.svg,
+         edit-copy.svg, edit-rename.svg, folder-documents.svg, folder-new.svg, folder-remote.svg, go-bottom.svg, go-down.svg, go-top.svg,
+         go-up.svg, hash.svg, inode-directory.svg, insert-link.svg, kt-magnet.svg, media-playback-pause.svg, media-playback-start.svg,
+         media-seek-forward.svg, network-connect.svg, object-locked.svg, queued.svg, ratio.svg, reannounce.svg, slow_off.svg, slow.svg,
+         speedometer.svg, system-log-out.svg, tags.svg, task-complete.svg, task-reject.svg, tracker-error.svg, tracker-warning.svg,
+         trackerless.svg, trackers.svg, view-categories.svg
+  copyright: now-im <now-im.d8gcu@simplelogin.com> (@now-im) modified from La-Capitaine icon theme (https://github.com/keeferrourke/la-capitaine-icon-theme)
+  license: GPLv3+
+
+* folder: src/icons/
+  files: application-exit.svg, collapse.svg, dialog-warning.svg, edit-find-user.svg, edit-find.svg, filter-all.svg, firewalled.svg,
+         help-about.svg, help-contents.svg, ip-blocked.svg, list-remove.svg, loading.svg, mail-folder-inbox.svg, name.svg, network-server.svg,
+         office-chart-line.svg, plugins.svg, preferences-desktop.svg, preferences-other.svg, preferences-system-network.svg, security-high.svg,
+         security-low.svg, set-location.svg, torrent-creator.svg, user-group-delete.svg, user-group-new.svg, view-preview.svg, view-refresh.svg,
+         view-statistics.svg, wallet-open.svg, webuiapplication-exit.svg, collapse.svg, dialog-warning.svg, edit-find-user.svg, edit-find.svg,
+         filter-all.svg, firewalled.svg, help-about.svg, help-contents.svg, ip-blocked.svg, list-remove.svg, loading.svg, mail-folder-inbox.svg,
+         name.svg, network-server.svg, office-chart-line.svg, plugins.svg, preferences-desktop.svg, preferences-other.svg,
+         preferences-system-network.svg, security-high.svg, security-low.svg, set-location.svg, torrent-creator.svg, user-group-delete.svg,
+         user-group-new.svg, view-preview.svg, view-refresh.svg, view-statistics.svg, wallet-open.svg, webui.svg
+  copyright: now-im <now-im.d8gcu@simplelogin.com> (@now-im) modified from Ionicons icon theme (https://github.com/ionic-team/ionicons)
+  license: MIT
+
+* folder: src/icons/
+  files: force-recheck.svg
+  copyright: now-im <now-im.d8gcu@simplelogin.com> (@now-im) modified from Font-Awesome icon theme (https://github.com/FortAwesome/Font-Awesome)
+  license: CC BY 4.0 License
+
+* folder: src/icons/
+  files: downloading.svg, edit-clear.svg, error.svg, filter-active.svg, filter-inactive.svg, filter-stalled.svg, kt-set-max-download-speed.svg,
+         kt-set-max-upload-speed.svg, list-add.svg, preferences-web-browser-cookies.svg, stalledDL.svg, stalledUP.svg
+  copyright: now-im <now-im.d8gcu@simplelogin.com> (@now-im)
+  license: BSD 2-Clause License
+
+Translations authors:
+* files: src/lang/*.ts
+* file: src/icons/qBittorrent.desktop
+  copyright:
+  - Arabic: SDERAWI (abz8868@msn.com), sn51234 (nesseyan@gmail.com) and Ibrahim Saed ibraheem_alex(Transifex)
+  - Armenian: Hrant Ohanyan (hrantohanyan@mail.am)
+  - Basque: Xabier Aramendi (azpidatziak@gmail.com)
+  - Belarusian: Mihas Varantsou (meequz@gmail.com)
+  - Bulgarian: Tsvetan & Boyko Bankoff (emerge_life@users.sourceforge.net)
+  - Catalan: Francisco Luque Contreras (frannoe@ya.com)
+  - Chinese (Simplified): Guo Yue (yue.guo0418@gmail.com)
+  - Chinese (Traditional): Yi-Shun Wang (dnextstep@gmail.com) and 冥王歐西里斯 s8321414(Transifex)
+  - Croatian: Oliver Mucafir (oliver.untwist@gmail.com)
+  - Czech: Jirka Vilim (web@tets.cz) and Petr Cernobila abr(Transifex)
+  - Danish: Mathias Nielsen (comoneo@gmail.com), scootergrisen, Nicolaj (fuskern@gmail.com) and Joe Hansen (joedalton2@yahoo.dk)
+  - Dutch: Pieter Heyvaert (pieter_heyvaert@hotmail.com)
+  - English(Australia): Robert Readman readmanr(Transifex)
+  - English(United Kingdom): Robert Readman readmanr(Transifex)
+  - English: Christophe Dumez (chris@qbittorrent.org)
+  - Finnish: Niklas Laxström (nikerabbit@users.sourceforge.net), Pekka Niemi (pekka.niemi@iki.fi) and Jiri Grönroos artnay(Transifex)
+  - French: Christophe Dumez (chris@qbittorrent.org)
+  - Galician: Marcos Lans (marcoslansgarza@gmail.com) and antiparvos(Transifex)
+  - Georgian: Beqa Arabuli (arabulibeqa@yahoo.com)
+  - German: Niels Hoffmann (zentralmaschine@users.sourceforge.net), schnurlos (schnurlos@gmail.com)
+  - Greek: Tsvetan Bankov (emerge_life@users.sourceforge.net), Stephanos Antaris (santaris@csd.auth.gr), sledgehammer999(hammered999@gmail.com), Γιάννης Ανθυμίδης Evropi(Transifex) and Panagiotis Tabakis(tabakisp@gmail.com)
+  - Hebrew: David Deutsch (d.deffo@gmail.com)
+  - Hungarian: Majoros Péter
+  - Italian: bovirus (bovirus@live.it) and Matteo Sechi (bu17714@gmail.com)
+  - Japanese: Masato Hashimoto (cabezon.hashimoto@gmail.com)
+  - Korean: Jin Woo Sin (jin828sin@users.sourceforge.net)
+  - Lithuanian: Naglis Jonaitis (njonaitis@gmail.com)
+  - Norwegian: Tomaso, Imre Kristoffer Eilertsen (imreeil42@gmail.com) and Kingu (Transifex)
+  - Polish: Mariusz Fik (fisiu@opensuse.org)
+  - Portuguese(Brazil): Nick Marinho (nickmarinho@gmail.com)
+  - Portuguese: Sérgio Marques smarquespt(Transifex), L.Sousa(Transifex), Hugo Carvalho (hugok Transifex)
+  - Romanian: Obada Denis (obadadenis@users.sourceforge.net), Adrian Gabor Adriannho(Transifex) and Mihai Coman z0id(Transifex)
+  - Russian: Nick Khazov (m2k3d0n at users.sourceforge.net), Alexey Morsov (samurai@ricom.ru), Nick Tiskov Dayman(daymansmail (at) gmail (dot) com), Dmitry DmitryKX(Transifex) and kraleksandr kraleksandr(Transifex)
+  - Serbian: Anaximandar Milet (anaximandar@operamail.com)
+  - Slovak: helix84
+  - Spanish: Francisco Luque Contreras (frannoe@ya.com), Alfredo Monclus alfrix(Transifex) and José Antonio Moray moray33(Transifex)
+  - Swedish: Daniel Nylander (po@danielnylander.se) and Emil Hammarberg Ooglogput(Transifex)
+  - Turkish: Hasan Yilmaz (iletisim@hedefturkce.com)
+  - Ukrainian: Oleh Prypin (blaxpirit@gmail.com) and zubr139(Transifex)
+  - Vietnamese: Anh Phan ppanhh(Transifex)
+  license: GPLv2

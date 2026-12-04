@@ -1,0 +1,1590 @@
+{
+  "review_date": "2026-11-27",
+  "method": "svgelements 1.9.6: positive axis-aligned affine fit of all rendered Shape segments, including Bezier control points and three interior samples per arc. Styling, strokes, filters, clipping and pixel equality are excluded. This is source-reference evidence, not proof of an artist historical download version or an independent license grant.",
+  "archives": {
+    "ionicons-5.5.2.tar.gz": {
+      "family": "ionicons",
+      "commit": "24caaad7d988b0aec02f6a265fd92bee499b0422",
+      "url": "https://codeload.github.com/ionic-team/ionicons/tar.gz/refs/tags/v5.5.2",
+      "sha256": "71ef84512e39495af97e96ac08439c2d5b8973bce7952d02e4bdc46eee9a547f"
+    },
+    "laca-pinned.tar.gz": {
+      "family": "lacapitaine",
+      "commit": "1717f4d846cff745895ccdefbd65ba3726c20064",
+      "url": "https://codeload.github.com/keeferrourke/la-capitaine-icon-theme/tar.gz/1717f4d846cff745895ccdefbd65ba3726c20064",
+      "sha256": "327efee9532f292284838990f1452891d2a81a808666e288cf30688797161df6"
+    },
+    "flow-source.tar.gz": {
+      "family": "flow-icon",
+      "commit": "20c12526cdbb2da30c2b877a17e7ae8282d9a485",
+      "url": "https://codeload.github.com/Mazino-Urek/flow-icon/tar.gz/20c12526cdbb2da30c2b877a17e7ae8282d9a485",
+      "sha256": "bdad341d4b3da74882f6e614d502628349aedf86d824393faf13a4a6db19f9ef"
+    }
+  },
+  "files": [
+    {
+      "target": "src/icons/application-exit.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-ionicons-close.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/close.svg",
+      "source_sha256": "6c06e4cef57a544b7d0359c43fa61a7215e7eccf5cc441a5508c6f6ca634fc45",
+      "delta": 0.000550264977219328,
+      "affine_xy": [
+        [
+          0.08463163020513347,
+          -5.665708185002776
+        ],
+        [
+          0.08463086020513157,
+          -5.665488922528302
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/application-rss.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-lacapitaine-application-rss+xml-symbolic.svg.txt",
+      "archive": "laca-pinned.tar.gz",
+      "member": "la-capitaine-icon-theme-1717f4d846cff745895ccdefbd65ba3726c20064/mimetypes/symbolic/application-rss+xml-symbolic.svg",
+      "source_sha256": "4df766c6ea7c15122851f14cb2c99d8e6589b73494fda297ca90b730c7b438b3",
+      "delta": 2.0038555302193117e-05,
+      "affine_xy": [
+        [
+          2.333333318315154,
+          -2.666658876501903
+        ],
+        [
+          2.3333499987976976,
+          -2.6668891100024696
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/application-url.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-lacapitaine-folder-remote-symbolic.svg.txt",
+      "archive": "laca-pinned.tar.gz",
+      "member": "la-capitaine-icon-theme-1717f4d846cff745895ccdefbd65ba3726c20064/places/symbolic/folder-remote-symbolic.svg",
+      "source_sha256": "0f525f895d1ba293786ded84419fca5818b37f95eec16b14d3de55b4a791f540",
+      "delta": 0.00010239954750446145,
+      "affine_xy": [
+        [
+          1.5459401854982457,
+          -2.551282535166989
+        ],
+        [
+          1.5555571407440432,
+          -2.6666854000392326
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/browser-cookies.svg",
+      "mode": "recolor-only",
+      "source_file": "third_party/artwork/flow-preferences-web-browser-cookies.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/preferences-web-browser-cookies.svg",
+      "source_sha256": "db99ad72b95c70e74ebd84042e859ff0a9390722f2d60c47a38ee03ec578cdd1",
+      "recolors": {
+        "#4285f4": "#1e90ff"
+      }
+    },
+    {
+      "target": "src/icons/chart-line.svg",
+      "mode": "pinned-source-adaptation",
+      "source_file": "third_party/artwork/reference-ionicons-stats-chart.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/stats-chart.svg",
+      "source_sha256": "02fc59f9293c1edd1481dcb0f3f24f2ce8e3e93512e3d599e7030fb0a00d40ad",
+      "adaptations": "Rebased on the retained Ionicons v5.5.2 stats-chart.svg; sizing/colors adapted by lo3612 on 2026-11-27."
+    },
+    {
+      "target": "src/icons/checked-completed.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-lacapitaine-completed.svg.txt",
+      "archive": "laca-pinned.tar.gz",
+      "member": "la-capitaine-icon-theme-1717f4d846cff745895ccdefbd65ba3726c20064/actions/22x22-dark/completed.svg",
+      "source_sha256": "3cd78691bb4e9c1fd87eecd32bc34fb04b1525ed15503a45e84881633a6d8540",
+      "delta": 1.3873457618274188e-06,
+      "affine_xy": [
+        [
+          1.875000018906096,
+          -4.6250001092182895
+        ],
+        [
+          1.916666666666667,
+          -5.08333333333333
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/configure.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-configure.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/configure.svg",
+      "source_sha256": "105f348ceaca8a4bb6b396b5d936e43d2b53af1897bab0c1f603f507d45145a1",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/connected.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-connected.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/connected.svg",
+      "source_sha256": "7c7c89855ef0a809c3e6b6b27f80c989ca7975bb10419fbd509ffcc8ed6a244c",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/dialog-warning.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-ionicons-warning.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/warning.svg",
+      "source_sha256": "4e6b393b9c06f394d738dbe29de8725bcaa5351b3beff8a6cda1fc0b93f2a624",
+      "delta": 0.0005001847466097331,
+      "affine_xy": [
+        [
+          0.06916165932348413,
+          -1.3229203134317817
+        ],
+        [
+          0.07358738442412786,
+          -2.838370299267062
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/directory.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-inode-directory.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/inode-directory.svg",
+      "source_sha256": "4f5eec3fb15328f3245a1b5f2ddbdcf735546c5b03bd0d520dfed8c0b5bafe05",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/disconnected.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-connected.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/connected.svg",
+      "source_sha256": "7c7c89855ef0a809c3e6b6b27f80c989ca7975bb10419fbd509ffcc8ed6a244c",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/download.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-kt-set-max-download-speed.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/kt-set-max-download-speed.svg",
+      "source_sha256": "fe49053145129627fea4c04586119a68eeb92ccc2fc37e8f6e14e2f08d09b013",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/downloading.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-download.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/download.svg",
+      "source_sha256": "0ba16f64032b1895a98a2e591932de1728e963da4f6b3b7c8903eb681a75859b",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/edit-clear.svg",
+      "mode": "original-primitives",
+      "date": "2026-11-27"
+    },
+    {
+      "target": "src/icons/edit-copy.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-lacapitaine-edit-copy-symbolic.svg.txt",
+      "archive": "laca-pinned.tar.gz",
+      "member": "la-capitaine-icon-theme-1717f4d846cff745895ccdefbd65ba3726c20064/actions/symbolic/edit-copy-symbolic.svg",
+      "source_sha256": "65351ee1765c06dad6798140043e55b3f254517632a5e1794054f8774bca3989",
+      "delta": 2.397983383417568e-06,
+      "affine_xy": [
+        [
+          2.333333308333333,
+          -2.666666316666664
+        ],
+        [
+          2.333333333333333,
+          -2.6666666666666616
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/edit-find.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-edit-find.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/edit-find.svg",
+      "source_sha256": "40cc3127b0b0db9cc98e4e24d7566a9dceaf23fa363aeb19e31ee938ba7805cd",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/edit-rename.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-lacapitaine-document-edit.svg.txt",
+      "archive": "laca-pinned.tar.gz",
+      "member": "la-capitaine-icon-theme-1717f4d846cff745895ccdefbd65ba3726c20064/actions/22x22-dark/document-edit.svg",
+      "source_sha256": "e5d6e8267b34e4ba0118a58c83abce6f544c1680da9690d8db17b62d828b3cb6",
+      "delta": 8.225825738961134e-05,
+      "affine_xy": [
+        [
+          1.7503248326375822,
+          -3.253429621831422
+        ],
+        [
+          1.75,
+          -3.25
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/error.svg",
+      "mode": "original-primitives",
+      "date": "2026-11-27"
+    },
+    {
+      "target": "src/icons/fileicon.svg",
+      "mode": "pinned-source-adaptation",
+      "source_file": "third_party/artwork/reference-ionicons-document.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/document.svg",
+      "source_sha256": "15ffb907547410b3ad4a56cdf4c8ca9f21e2b047e745be7c22e58b1d18f8eb74",
+      "adaptations": "Rebased on the retained Ionicons v5.5.2 document.svg; sizing/colors adapted by lo3612 on 2026-11-27."
+    },
+    {
+      "target": "src/icons/filter-active.svg",
+      "mode": "original-primitives",
+      "date": "2026-11-27"
+    },
+    {
+      "target": "src/icons/filter-all.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-ionicons-shuffle-outline.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/shuffle-outline.svg",
+      "source_sha256": "7b5b96cb642e988a3724f9c3345079dc15bf64ea1583809d9b88717fd48a8b0b",
+      "delta": 7.105427357601002e-15,
+      "affine_xy": [
+        [
+          0.06922604,
+          -1.721831
+        ],
+        [
+          0.06817697000000002,
+          -1.453304000000002
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/filter-inactive.svg",
+      "mode": "original-primitives",
+      "date": "2026-11-27"
+    },
+    {
+      "target": "src/icons/filter-stalled.svg",
+      "mode": "original-primitives",
+      "date": "2026-11-27"
+    },
+    {
+      "target": "src/icons/firewalled.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-firewalled.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/firewalled.svg",
+      "source_sha256": "7bcfde189f69020e2547db1065deafdf38c5f5af0ffd51ee56fb67a15e5fce15",
+      "delta": 0.0005665682201971833,
+      "affine_xy": [
+        [
+          1.154072015388015,
+          -2.465152123097437
+        ],
+        [
+          1.0023663727618286,
+          -0.037864361483716635
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/folder-documents.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-folder-documents.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/folder-documents.svg",
+      "source_sha256": "8ecf702d8158d0f1b7d3452bc5f8ef1ee961d062a0d148adac580eefa9e33bda",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/folder-new.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-folder-new.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/folder-new.svg",
+      "source_sha256": "6a824558eb6ca0d9059d66b64a2b83a444bcdc3fbad5e355ba9659d6fee76815",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/folder-remote.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-ionicons-shuffle-outline.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/shuffle-outline.svg",
+      "source_sha256": "7b5b96cb642e988a3724f9c3345079dc15bf64ea1583809d9b88717fd48a8b0b",
+      "delta": 7.105427357601002e-15,
+      "affine_xy": [
+        [
+          0.06922604,
+          -1.721831
+        ],
+        [
+          0.06817697000000002,
+          -1.453304000000002
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/force-recheck.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/FontAwesome-sync-alt.svg.txt",
+      "source_sha256": "93e19ed575e2f65798e5b723a63fda4d91c74e645777204d6da060cff07f366d",
+      "archive": "Font-Awesome-5.15.4",
+      "member": "svgs/solid/sync-alt.svg",
+      "commit": "7d3d774145ac38663f6d1effc6def0334b68ab7e",
+      "affine_xy": [
+        [
+          0.056451612903225805,
+          1.5483870967741935
+        ],
+        [
+          0.056451612903225805,
+          1.5483870967741935
+        ]
+      ],
+      "delta": 4.8806451612648516e-05,
+      "tolerance": 0.0001
+    },
+    {
+      "target": "src/icons/go-bottom.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-go-bottom.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/go-bottom.svg",
+      "source_sha256": "d7b20389881f2b4164dbf531c34b8a12e7507ee1f50da0ac9d90a999e51bde37",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/go-down.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-go-down.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/go-down.svg",
+      "source_sha256": "f5b9017ed540fc7617a9b2288f4016cc729eb966f86c42d000cc078780ffe5c2",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/go-top.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-go-top.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/go-top.svg",
+      "source_sha256": "fb12d0e210784017de76d53c17a9c14dd4f1e9d6886628245887497f7bafe996",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/go-up.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-lacapitaine-go-up.svg.txt",
+      "archive": "laca-pinned.tar.gz",
+      "member": "la-capitaine-icon-theme-1717f4d846cff745895ccdefbd65ba3726c20064/actions/22x22-dark/go-up.svg",
+      "source_sha256": "0266b3b6c9bb7f9da5f35843a28ced8a2f7c9fd899c5c25df013bc2cab074102",
+      "delta": 2.0062028101008877e-06,
+      "affine_xy": [
+        [
+          1.749999969036873,
+          -3.249999911698419
+        ],
+        [
+          2.000000669584578,
+          -6.000006817462269
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/hash.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-lacapitaine-irc-operator.svg.txt",
+      "archive": "laca-pinned.tar.gz",
+      "member": "la-capitaine-icon-theme-1717f4d846cff745895ccdefbd65ba3726c20064/actions/22x22-dark/irc-operator.svg",
+      "source_sha256": "4227f91883f054cdc7e1bd2b9f6bba7e7d35b1a033dbdc1897900f91affe5bfb",
+      "delta": 3.499999987610636e-07,
+      "affine_xy": [
+        [
+          1.7500000000000002,
+          -3.2499999999999996
+        ],
+        [
+          1.7500000000000002,
+          -3.2499999999999996
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/help-about.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-ionicons-information-circle.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/information-circle.svg",
+      "source_sha256": "7b9998828f1e89a16ede1ca90cffc22523c553f269410b607ee6d4fc0d9b569e",
+      "delta": 1.8815555336004763e-08,
+      "affine_xy": [
+        [
+          0.07,
+          -1.9200000000000004
+        ],
+        [
+          0.07,
+          -1.9200000000000004
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/help-contents.svg",
+      "mode": "pinned-source-adaptation",
+      "source_file": "third_party/artwork/reference-ionicons-book.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/book.svg",
+      "source_sha256": "666600d6297c7cafc0583e4f024fa77d94f734868da566753b079526fd0cb1fe",
+      "adaptations": "Rebased on the retained Ionicons v5.5.2 book.svg; sizing/colors adapted by lo3612 on 2026-11-27."
+    },
+    {
+      "target": "src/icons/insert-link.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-insert-link.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/insert-link.svg",
+      "source_sha256": "497facb0355bc9f22105379fa4492816626e5e5c585ab4751f8e529ba8177f29",
+      "delta": 1.5000000175291461e-07,
+      "affine_xy": [
+        [
+          1.0714285714285714,
+          -1.1428571428571428
+        ],
+        [
+          1.15,
+          -2.4000000000000012
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/ip-blocked.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-lacapitaine-dialog-cancel.svg.txt",
+      "archive": "laca-pinned.tar.gz",
+      "member": "la-capitaine-icon-theme-1717f4d846cff745895ccdefbd65ba3726c20064/actions/22x22-dark/dialog-cancel.svg",
+      "source_sha256": "c65db49bd9c530403f8b1aef1071fab30def1bc35c0d94996a66a7e8993a1b7e",
+      "delta": 5.00000002290335e-07,
+      "affine_xy": [
+        [
+          1.7500142188655283,
+          -3.250156407520813
+        ],
+        [
+          1.75,
+          -3.25
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/list-add.svg",
+      "mode": "original-primitives",
+      "date": "2026-11-27"
+    },
+    {
+      "target": "src/icons/list-remove.svg",
+      "mode": "pinned-source-adaptation",
+      "source_file": "third_party/artwork/reference-ionicons-trash-bin.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/trash-bin.svg",
+      "source_sha256": "dc194616c266ac8bfe3e53e0825cc23107728e1fe9dcee96316aaf666d143c3e",
+      "adaptations": "Rebased on the retained Ionicons v5.5.2 trash-bin.svg; sizing/colors adapted by lo3612 on 2026-11-27."
+    },
+    {
+      "target": "src/icons/loading.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-ionicons-infinite.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/infinite.svg",
+      "source_sha256": "8fc638d0ce4c3145d0462b304a30716587690f154989ff7380481d26df5bd27e",
+      "delta": 5.5380208330291225e-06,
+      "affine_xy": [
+        [
+          0.05872971495535715,
+          0.9651928214285712
+        ],
+        [
+          0.10057764739583334,
+          -9.747877883333338
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/mail-inbox.svg",
+      "mode": "pinned-source-adaptation",
+      "source_file": "third_party/artwork/reference-ionicons-mail-unread.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/mail-unread.svg",
+      "source_sha256": "8969dc521cbb98bd5786bc089b7a7a0b0e31a11a38421c37f46913cd6aed7aca",
+      "adaptations": "Rebased on the retained Ionicons v5.5.2 mail-unread.svg; sizing/colors adapted by lo3612 on 2026-11-27."
+    },
+    {
+      "target": "src/icons/name.svg",
+      "mode": "pinned-source-adaptation",
+      "source_file": "third_party/artwork/reference-ionicons-text.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/text.svg",
+      "source_sha256": "efbbc2a214831ac63f195c043234bb44f9348d2402ac8d85fe80c2b25d701351",
+      "adaptations": "Rebased on the retained Ionicons v5.5.2 text.svg; sizing/colors adapted by lo3612 on 2026-11-27."
+    },
+    {
+      "target": "src/icons/network-connect.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-lacapitaine-network-connect.svg.txt",
+      "archive": "laca-pinned.tar.gz",
+      "member": "la-capitaine-icon-theme-1717f4d846cff745895ccdefbd65ba3726c20064/actions/22x22-dark/network-connect.svg",
+      "source_sha256": "2c83fc5e94b0f92bc386e88613f396d4ec5fd326635500f73472b11047111d12",
+      "delta": 6.250000001983835e-06,
+      "affine_xy": [
+        [
+          1.6070308004163967,
+          -1.6773385831742047
+        ],
+        [
+          1.4374999999999998,
+          0.1875
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/network-server.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-ionicons-server.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/server.svg",
+      "source_sha256": "63432710d069af9305ae0bc107cc7d367cdd4685194f0686c8622107266f399f",
+      "delta": 3.552713678800501e-15,
+      "affine_xy": [
+        [
+          0.06730765,
+          -1.2307510000000006
+        ],
+        [
+          0.0625,
+          -2.220446049250313e-16
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/object-locked.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-lacapitaine-document-encrypted.svg.txt",
+      "archive": "laca-pinned.tar.gz",
+      "member": "la-capitaine-icon-theme-1717f4d846cff745895ccdefbd65ba3726c20064/actions/22x22-dark/document-encrypted.svg",
+      "source_sha256": "1637217fd78e728d5b42edd1bbc2a6bb094891851830f5847ea2154a105e6cda",
+      "delta": 4.903751516849297e-06,
+      "affine_xy": [
+        [
+          2.0909091107438016,
+          -7.000000327272728
+        ],
+        [
+          1.87500001,
+          -4.625000189999997
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/pause-session.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-media-playback-pause.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/media-playback-pause.svg",
+      "source_sha256": "14ae5e79099e55db284a9cec3c1c45ee9a4ae796b23f40254b7319c695f8ebfc",
+      "delta": 3.552713678800501e-15,
+      "affine_xy": [
+        [
+          0.9999999687500011,
+          0.0
+        ],
+        [
+          0.9999999687500012,
+          -4.440892098500626e-16
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/paused.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-media-playback-pause.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/media-playback-pause.svg",
+      "source_sha256": "14ae5e79099e55db284a9cec3c1c45ee9a4ae796b23f40254b7319c695f8ebfc",
+      "delta": 3.552713678800501e-15,
+      "affine_xy": [
+        [
+          0.9999999687500011,
+          0.0
+        ],
+        [
+          0.9999999687500012,
+          -4.440892098500626e-16
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/peers-add.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-ionicons-person-add-outline.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/person-add-outline.svg",
+      "source_sha256": "4c6c9c285d4f0ee3da9d0291c9c6c5628e2ab70b6aa9e2467daa025cadc3e456",
+      "delta": 6.804593333242792e-07,
+      "affine_xy": [
+        [
+          0.05710634935409587,
+          1.6411749964558255
+        ],
+        [
+          0.06265214015996826,
+          -0.03894768046727615
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/peers-remove.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-ionicons-person-remove-outline.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/person-remove-outline.svg",
+      "source_sha256": "41cbd09288cab2c0d5328fea00644d800b32db6a9c9148ff34611a457e88bbeb",
+      "delta": 6.804603884802418e-07,
+      "affine_xy": [
+        [
+          0.05710643743300072,
+          1.6411526071735534
+        ],
+        [
+          0.06265194015772518,
+          -0.038896679893688724
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/peers.svg",
+      "mode": "pinned-source-adaptation",
+      "source_file": "third_party/artwork/reference-ionicons-people.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/people.svg",
+      "source_sha256": "710476dc653adacd76232b256768fff30bcaea4f5c5eecf8697e8ae54e8e58fb",
+      "adaptations": "Rebased on the retained Ionicons v5.5.2 people.svg; sizing/colors adapted by lo3612 on 2026-11-27."
+    },
+    {
+      "target": "src/icons/plugins.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-ionicons-extension-puzzle.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/extension-puzzle.svg",
+      "source_sha256": "ae4e74894bc239f62efbcfdd14099280d5b5e4c8c1f55f0b6b67443ac1220223",
+      "delta": 8.737432928285216e-07,
+      "affine_xy": [
+        [
+          0.0625,
+          -1.3322676295501878e-15
+        ],
+        [
+          0.06249859174107145,
+          0.0006759642857037118
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/preferences-advanced.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-preferences-other.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/preferences-other.svg",
+      "source_sha256": "df596eb5907c133639ed75d35118a2615414675341ca9ba99021c02e7cd5f3ec",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/preferences-bittorrent.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-ionicons-globe.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/globe.svg",
+      "source_sha256": "6ff289770a1b3749a2402d877532e98020cc1f6a2cc57a125f050ac45eb6c3b1",
+      "delta": 1.5987211554602254e-14,
+      "affine_xy": [
+        [
+          0.06228321,
+          0.05549800000000071
+        ],
+        [
+          0.06228321,
+          0.05549800000000071
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/preferences-desktop.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-ionicons-options.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/options.svg",
+      "source_sha256": "a975fd4dabd33c5e2090c8d2088b252f9479cead1818f34154c02c7f7f5cf973",
+      "delta": 1.0658141036401503e-14,
+      "affine_xy": [
+        [
+          0.06730769,
+          -1.230769
+        ],
+        [
+          0.07955162999999998,
+          -4.3652169999999995
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/preferences-webui.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-ionicons-planet.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/planet.svg",
+      "source_sha256": "3cc02ad0f7b9f346bfe0b95d923923ba62a70f5d73b60e812b91c1cc81ac7b81",
+      "delta": 6.750155989720952e-14,
+      "affine_xy": [
+        [
+          0.058595840000000024,
+          1.000052999999998
+        ],
+        [
+          0.06534089999999998,
+          -0.727269999999991
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/qbittorrent_file.ico",
+      "mode": "generated-ico",
+      "source_file": "src/icons/fileicon.svg",
+      "generator": "tools/generate-app-icon.cjs --file-icon"
+    },
+    {
+      "target": "src/icons/queued.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-lacapitaine-document-open-recent.svg.txt",
+      "archive": "laca-pinned.tar.gz",
+      "member": "la-capitaine-icon-theme-1717f4d846cff745895ccdefbd65ba3726c20064/actions/22x22-dark/document-open-recent.svg",
+      "source_sha256": "6f4845dc818767a51b414afabe057a27261d76cb8a4f8688fbd00c7a9fc939d9",
+      "delta": 2.2267048365165465e-06,
+      "affine_xy": [
+        [
+          1.75,
+          -3.250000000000001
+        ],
+        [
+          1.74999999375,
+          -3.249999881249999
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/ratio.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-lacapitaine-ratio.svg.txt",
+      "archive": "laca-pinned.tar.gz",
+      "member": "la-capitaine-icon-theme-1717f4d846cff745895ccdefbd65ba3726c20064/actions/22x22-dark/ratio.svg",
+      "source_sha256": "bca577362229182febfc4b905728c1b1be1fb6d4cf9e91afc2dafd14a2f228a0",
+      "delta": 6.014892584005338e-07,
+      "affine_xy": [
+        [
+          1.7499999874999999,
+          -3.249999762499999
+        ],
+        [
+          1.7499999875,
+          -3.2499997625000003
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/reannounce.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-lacapitaine-irc-voice.svg.txt",
+      "archive": "laca-pinned.tar.gz",
+      "member": "la-capitaine-icon-theme-1717f4d846cff745895ccdefbd65ba3726c20064/actions/22x22-dark/irc-voice.svg",
+      "source_sha256": "5869f48e98871dfeb4b2877495c744675509d61de5a0b75b3946b5becb66b782",
+      "delta": 8.3260062133661e-07,
+      "affine_xy": [
+        [
+          1.5,
+          -0.49999999999999867
+        ],
+        [
+          1.6681838122764379,
+          -2.350022115828386
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/rss_read_article.svg",
+      "mode": "original-primitives",
+      "date": "2026-11-25"
+    },
+    {
+      "target": "src/icons/rss_unread_article.svg",
+      "mode": "original-primitives",
+      "date": "2026-11-25"
+    },
+    {
+      "target": "src/icons/security-high.svg",
+      "mode": "pinned-source-adaptation",
+      "source_file": "third_party/artwork/reference-ionicons-shield-checkmark.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/shield-checkmark.svg",
+      "source_sha256": "10ebb5d6c22906b4cfea758ba9ecfaf77bd8b46aa2d149f79c3f9570d4c6d59a",
+      "adaptations": "Rebased on the retained Ionicons v5.5.2 shield-checkmark.svg; sizing/colors adapted by lo3612 on 2026-11-27."
+    },
+    {
+      "target": "src/icons/security-low.svg",
+      "mode": "pinned-source-adaptation",
+      "source_file": "third_party/artwork/reference-ionicons-shield.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/shield.svg",
+      "source_sha256": "dc803453da877be8a2509ddcfabec365e40b4538993ca273dcba8606c9a15689",
+      "adaptations": "Rebased on the retained Ionicons v5.5.2 shield.svg; sizing/colors adapted by lo3612 on 2026-11-27. An original primitive exclamation cutout is added to the shield.",
+      "extra_path_suffix": " M240 144h32v160h-32Z M256 344a24 24 0 1 1 0 48 24 24 0 1 1 0-48"
+    },
+    {
+      "target": "src/icons/set-location.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-ionicons-locate-outline.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/locate-outline.svg",
+      "source_sha256": "d3d9a353f01aa1d1a75fc3e4c5f348b46f1942fd9ff9591ac3d9a1637d5b0a7b",
+      "delta": 8.199999967928306e-07,
+      "affine_xy": [
+        [
+          0.0603448295,
+          0.5517237479999988
+        ],
+        [
+          0.0603448345,
+          0.5517224680000004
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/slow.svg",
+      "mode": "original-primitives",
+      "date": "2026-11-27"
+    },
+    {
+      "target": "src/icons/slow_off.svg",
+      "mode": "original-primitives",
+      "date": "2026-11-27"
+    },
+    {
+      "target": "src/icons/speedometer.svg",
+      "mode": "original-primitives",
+      "date": "2026-11-27"
+    },
+    {
+      "target": "src/icons/stalledDL.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-stalledDL.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/stalledDL.svg",
+      "source_sha256": "260c81e6812735cc4d6a0f6f31971c9b60ece95c6f77474379e75ae8374f20b8",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/stalledUP.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-stalledUP.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/stalledUP.svg",
+      "source_sha256": "57d71475e3a180afd16c013ff55c1690913c6ad23cde1050f5c71bb664619a96",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/stopped.svg",
+      "mode": "original-primitives",
+      "date": "2026-11-25"
+    },
+    {
+      "target": "src/icons/system-log-out.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-system-log-out.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/system-log-out.svg",
+      "source_sha256": "f5eb74f93433061d385a0e8f964a88bcf158b274cb2a92dfb26274fd57160374",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/tags.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-lacapitaine-action-rss_tag.svg.txt",
+      "archive": "laca-pinned.tar.gz",
+      "member": "la-capitaine-icon-theme-1717f4d846cff745895ccdefbd65ba3726c20064/actions/22x22-dark/action-rss_tag.svg",
+      "source_sha256": "97e94a217333107b91af28f0e0fdd7dc5d04eece1f507424c62cfe819cc1e8ea",
+      "delta": 9.84303883733162e-07,
+      "affine_xy": [
+        [
+          1.7499050906725009,
+          -3.248196722777516
+        ],
+        [
+          1.7499026383815715,
+          -3.249707815144718
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/task-complete.svg",
+      "mode": "original-primitives",
+      "date": "2026-11-27"
+    },
+    {
+      "target": "src/icons/task-reject.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-lacapitaine-process-stop-symbolic.svg.txt",
+      "archive": "laca-pinned.tar.gz",
+      "member": "la-capitaine-icon-theme-1717f4d846cff745895ccdefbd65ba3726c20064/actions/symbolic/process-stop-symbolic.svg",
+      "source_sha256": "a68ba7a602e61945bc06fcd0fba24317429e91216e3b4642c17b8aad672e77f4",
+      "delta": 9.666666668906032e-06,
+      "affine_xy": [
+        [
+          2.3333333333333335,
+          -2.666666666666667
+        ],
+        [
+          2.3333333333333335,
+          -2.666666666666665
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/torrent-creator.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-ionicons-color-palette.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/color-palette.svg",
+      "source_sha256": "a58a34ea37b8b2efb303425f96557ef5b722e36ca9b1aa289a3f2ba051d9c1ab",
+      "delta": 5.830769230286137e-05,
+      "affine_xy": [
+        [
+          0.06731092841001972,
+          -1.2309245636809605
+        ],
+        [
+          0.06730769230769228,
+          -1.230769230769222
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/torrent-magnet.svg",
+      "mode": "original-primitives",
+      "date": "2026-11-27"
+    },
+    {
+      "target": "src/icons/torrent-start-forced.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-ionicons-play-forward-outline.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/play-forward-outline.svg",
+      "source_sha256": "a6c8db9c004cc445dfabb8d48c61c69b518c7b86da31916661ec147a805acab2",
+      "delta": 1.2652064743434721e-05,
+      "affine_xy": [
+        [
+          0.057104003908418646,
+          1.3813748749306023
+        ],
+        [
+          0.09993888821660868,
+          -9.588536961216153
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/torrent-start.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-ionicons-play-outline.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/play-outline.svg",
+      "source_sha256": "fbfb1b1ff7723531a9a2948c9778feda21d16b9ef2f2d8a638b3c94e644a2be6",
+      "delta": 8.198831696226705e-06,
+      "affine_xy": [
+        [
+          0.0714809999312762,
+          -2.323495592302936
+        ],
+        [
+          0.07640065237436607,
+          -3.558567207837713
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/torrent-stop.svg",
+      "mode": "original-primitives",
+      "date": "2026-11-25"
+    },
+    {
+      "target": "src/icons/tracker-error.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-trackers.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/trackers.svg",
+      "source_sha256": "21d81f35d7e82acb3e8f0bfad3a26e3f0cf904fa9d83130b7d5f27bf4794c849",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/tracker-warning.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-trackers.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/trackers.svg",
+      "source_sha256": "21d81f35d7e82acb3e8f0bfad3a26e3f0cf904fa9d83130b7d5f27bf4794c849",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/trackerless.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-trackers.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/trackers.svg",
+      "source_sha256": "21d81f35d7e82acb3e8f0bfad3a26e3f0cf904fa9d83130b7d5f27bf4794c849",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/trackers.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-trackers.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/trackers.svg",
+      "source_sha256": "21d81f35d7e82acb3e8f0bfad3a26e3f0cf904fa9d83130b7d5f27bf4794c849",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/upload.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-kt-set-max-upload-speed.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/kt-set-max-upload-speed.svg",
+      "source_sha256": "abf8c98cf1a10c4240f377c06050478ef716ecfc844624e0ac1ce4976e0852e8",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/view-categories.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-lacapitaine-kt-queue-manager.svg.txt",
+      "archive": "laca-pinned.tar.gz",
+      "member": "la-capitaine-icon-theme-1717f4d846cff745895ccdefbd65ba3726c20064/actions/22x22-dark/kt-queue-manager.svg",
+      "source_sha256": "1ee770636a9f6f2417aef53faf30eed976c8dfea0dbf85f37575cef42c555281",
+      "delta": 1.574999999576221e-05,
+      "affine_xy": [
+        [
+          1.7521389175727535,
+          -3.2735279861291042
+        ],
+        [
+          1.75,
+          -3.2499995000000013
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/view-preview.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-view-preview.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/view-preview.svg",
+      "source_sha256": "80dc18f6c7ec6495a93ff65d532bf448afc5458510053dab46c16972296e9172",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/view-refresh.svg",
+      "mode": "pinned-source-adaptation",
+      "source_file": "third_party/artwork/reference-ionicons-reload.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/reload.svg",
+      "source_sha256": "17c21c7a8ac94c66e36b3739396f1233f550a42ef0e3524459fb13b33b834b35",
+      "adaptations": "Rebased on the retained Ionicons v5.5.2 reload.svg; sizing/colors adapted by lo3612 on 2026-11-27."
+    },
+    {
+      "target": "src/icons/view-statistics.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-ionicons-pie-chart.svg.txt",
+      "archive": "ionicons-5.5.2.tar.gz",
+      "member": "ionicons-5.5.2/src/svg/pie-chart.svg",
+      "source_sha256": "0f02869d4e651ff41a803049aa9e5c7d6e6e3a82a57dc6627da3433baaa12467",
+      "delta": 7.651383953088953e-07,
+      "affine_xy": [
+        [
+          0.06249047930079478,
+          0.004569935618499166
+        ],
+        [
+          0.062499870982142866,
+          4.928571426976447e-06
+        ]
+      ],
+      "tolerance": 0.001
+    },
+    {
+      "target": "src/icons/wallet-open.svg",
+      "mode": "affine-segments",
+      "source_file": "third_party/artwork/reference-flow-icon-wallet-open.svg.txt",
+      "archive": "flow-source.tar.gz",
+      "member": "flow-icon-20c12526cdbb2da30c2b877a17e7ae8282d9a485/icons/wallet-open.svg",
+      "source_sha256": "286756b033d5e0c008e3c0dc22b769842b5f5a50941c10e443a34234052fa2de",
+      "delta": 0.0,
+      "affine_xy": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tolerance": 0.001
+    }
+  ],
+  "replacements": [
+    {
+      "target": "src/icons/edit-clear.svg",
+      "previous_family": "bsd",
+      "previous_sha256": "93ff704455ed8e74ee77a1d7b92e0ea4059efd0a57e64a727f916d6e12855394",
+      "resolution": "Replaced with independent SVG primitives under GPL-3.0-or-later."
+    },
+    {
+      "target": "src/icons/list-add.svg",
+      "previous_family": "bsd",
+      "previous_sha256": "b8adca0c66c472bb0b019975d871fe81de53774787f826da9711208351d40db1",
+      "resolution": "Replaced with independent SVG primitives under GPL-3.0-or-later."
+    },
+    {
+      "target": "src/icons/error.svg",
+      "previous_family": "bsd",
+      "previous_sha256": "0f5493bb6f8e50b49b8da54fbb217ad9ee885cb32d56a145d4da447ff477c336",
+      "resolution": "Replaced with independent SVG primitives under GPL-3.0-or-later."
+    },
+    {
+      "target": "src/icons/task-complete.svg",
+      "previous_family": "lacapitaine",
+      "previous_sha256": "5bab793b5172e1e40e05f7e4c8d5b26f13829834a2330303b9e5ea0cf70a564b",
+      "resolution": "Replaced with independent SVG primitives under GPL-3.0-or-later."
+    },
+    {
+      "target": "src/icons/torrent-magnet.svg",
+      "previous_family": "lacapitaine",
+      "previous_sha256": "029d9f8a7d8b13b6f6de37c5234f6d5ad5c6c165938b3d31e4aa0c5eb93e1422",
+      "resolution": "Replaced with independent SVG primitives under GPL-3.0-or-later."
+    },
+    {
+      "target": "src/icons/filter-active.svg",
+      "previous_family": "bsd",
+      "previous_sha256": "774e2e356e9294e6232b460b8cb8352e32a5d13a5c15523f6d2f127476b0846a",
+      "resolution": "Replaced with independent SVG primitives under GPL-3.0-or-later."
+    },
+    {
+      "target": "src/icons/filter-inactive.svg",
+      "previous_family": "bsd",
+      "previous_sha256": "d63b76893f74803bd907c8f7ac34bd3cbcb4e2f5b8ac5411da4bbda02ff20f51",
+      "resolution": "Replaced with independent SVG primitives under GPL-3.0-or-later."
+    },
+    {
+      "target": "src/icons/filter-stalled.svg",
+      "previous_family": "bsd",
+      "previous_sha256": "575df39bb16c20eb1f4be2b33ed6dd73b32157045ed770a6f16a5268772661ee",
+      "resolution": "Replaced with independent SVG primitives under GPL-3.0-or-later."
+    },
+    {
+      "target": "src/icons/slow.svg",
+      "previous_family": "lacapitaine",
+      "previous_sha256": "7cb291ddfa828ef5168900c5ca1d1b5a1a7509cf4988c8947d7bcfc546da784f",
+      "resolution": "Replaced with independent SVG primitives under GPL-3.0-or-later."
+    },
+    {
+      "target": "src/icons/slow_off.svg",
+      "previous_family": "lacapitaine",
+      "previous_sha256": "25fec9eabb925d014a32f14f08f2d8e05e1fdb3a69ea357e108e92e2e9967e0c",
+      "resolution": "Replaced with independent SVG primitives under GPL-3.0-or-later."
+    },
+    {
+      "target": "src/icons/speedometer.svg",
+      "previous_family": "lacapitaine",
+      "previous_sha256": "172ac873ad96b43fb89b66632dfd30fde7048ebfb0d70c1d7bdcbbfde9c82354",
+      "resolution": "Replaced with independent SVG primitives under GPL-3.0-or-later."
+    },
+    {
+      "target": "src/icons/chart-line.svg",
+      "previous_family": "ionicons",
+      "previous_sha256": "95ee86ba992703ec208b888256a2918b78779cc7b8bd168bb91fa1c8fb79e4d3",
+      "resolution": "Rebased on the retained Ionicons v5.5.2 stats-chart.svg; sizing/colors adapted by lo3612 on 2026-11-27."
+    },
+    {
+      "target": "src/icons/help-contents.svg",
+      "previous_family": "ionicons",
+      "previous_sha256": "b09fa413460d74ee0b1614c71349bce323d62c94c2d8abdeb7ccab81c996eda8",
+      "resolution": "Rebased on the retained Ionicons v5.5.2 book.svg; sizing/colors adapted by lo3612 on 2026-11-27."
+    },
+    {
+      "target": "src/icons/list-remove.svg",
+      "previous_family": "ionicons",
+      "previous_sha256": "b9a50b88c0df5b0d01ba7fac715dc76471e2270ff0463c8a4443f122c47bcd3b",
+      "resolution": "Rebased on the retained Ionicons v5.5.2 trash-bin.svg; sizing/colors adapted by lo3612 on 2026-11-27."
+    },
+    {
+      "target": "src/icons/mail-inbox.svg",
+      "previous_family": "ionicons",
+      "previous_sha256": "08f52130778e31a79304ea189c95a9d7305a155870605abc522da2a133da7f70",
+      "resolution": "Rebased on the retained Ionicons v5.5.2 mail-unread.svg; sizing/colors adapted by lo3612 on 2026-11-27."
+    },
+    {
+      "target": "src/icons/name.svg",
+      "previous_family": "ionicons",
+      "previous_sha256": "b496c83815ac83afc083e61be65c3e7b2faff6e709f56444893c0e2162b3de0b",
+      "resolution": "Rebased on the retained Ionicons v5.5.2 text.svg; sizing/colors adapted by lo3612 on 2026-11-27."
+    },
+    {
+      "target": "src/icons/peers.svg",
+      "previous_family": "ionicons",
+      "previous_sha256": "6a08a70c3e7d202f3fb41c33de6cc5b3c0e3eaa14185e6d153011fee2f9fc945",
+      "resolution": "Rebased on the retained Ionicons v5.5.2 people.svg; sizing/colors adapted by lo3612 on 2026-11-27."
+    },
+    {
+      "target": "src/icons/security-high.svg",
+      "previous_family": "ionicons",
+      "previous_sha256": "3d6f4a9c54688fe84f8d55222ff25b2dbeb216623473986f70dedd95a41c23dc",
+      "resolution": "Rebased on the retained Ionicons v5.5.2 shield-checkmark.svg; sizing/colors adapted by lo3612 on 2026-11-27."
+    },
+    {
+      "target": "src/icons/security-low.svg",
+      "previous_family": "ionicons",
+      "previous_sha256": "7db097312021b3647e84296ac8ec0e84877eb145d63f83693b14a618eff0d13a",
+      "resolution": "Rebased on the retained Ionicons v5.5.2 shield.svg; sizing/colors adapted by lo3612 on 2026-11-27. An original primitive exclamation cutout is added to the shield."
+    },
+    {
+      "target": "src/icons/view-refresh.svg",
+      "previous_family": "ionicons",
+      "previous_sha256": "07ec31ca56c091757beebee8ec0ba503b38935842b9b80f560adf3a9a97938d9",
+      "resolution": "Rebased on the retained Ionicons v5.5.2 reload.svg; sizing/colors adapted by lo3612 on 2026-11-27."
+    },
+    {
+      "target": "src/icons/fileicon.svg",
+      "previous_family": "oxygen-file",
+      "previous_sha256": "13e621c5fdfe5ee6de7210ccae95f3a46b5b23e5e497b0fa1603d8ae06ba9df3",
+      "resolution": "Rebased on the retained Ionicons v5.5.2 document.svg; sizing/colors adapted by lo3612 on 2026-11-27."
+    },
+    {
+      "target": "src/icons/browser-cookies.svg",
+      "previous_family": "bsd",
+      "previous_sha256": "9e8ff44cdcf90adcdd72f0f7c15424c4d2551534ad844b4d49da83695f7aa04f",
+      "resolution": "Complete retained flow-icon source, recolored blue on 2026-11-27; the former unverified additional outline is removed."
+    },
+    {
+      "target": "src/icons/qbittorrent_file.ico",
+      "previous_family": "oxygen-file",
+      "previous_sha256": "12f77d485bae7f00161a5593af1aba74eb85a057215e31cde0b1ad7e63044d09",
+      "resolution": "Generated from the current Ionicons-derived fileicon.svg; see tools/generate-app-icon.cjs --file-icon."
+    }
+  ]
+}

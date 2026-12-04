@@ -1,3 +1,9 @@
+// SPDX-FileCopyrightText: Copyright (C) 2022-2026 Vladimir Golovnev <glassez@yandex.ru>
+// SPDX-FileCopyrightText: Copyright (C) 2014 Ivan Sorokin <vanyacpp@gmail.com>
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Qbitra remote-client adaptations; modification notice recorded 2026-11-25.
+// Changes copyright (C) 2026 lo3612. Original notices are retained below.
+
 /*
  * Bittorrent Client using Qt and libtorrent.
  * Copyright (C) 2022-2026  Vladimir Golovnev <glassez@yandex.ru>
@@ -31,110 +37,5 @@
 
 #include <QTreeView>
 
-#include "base/bittorrent/downloadpriority.h"
-#include "base/pathfwd.h"
-#include "filterpatternformat.h"
-
-class QShortcut;
-
-namespace BitTorrent
-{
-    class Torrent;
-    class TorrentContentHandler;
-    class TorrentInfo;
-}
-
-class TorrentContentFilterModel;
-class TorrentContentModel;
-
-class TorrentContentWidget final : public QTreeView
-{
-    Q_OBJECT
-    Q_DISABLE_COPY_MOVE(TorrentContentWidget)
-
-public:
-    enum Column
-    {
-        Name,
-        Size,
-        Progress,
-        Priority,
-        Remaining,
-        Availability
-    };
-
-    enum class DoubleClickAction
-    {
-        Open,
-        Rename
-    };
-
-    enum class ColumnsVisibilityMode
-    {
-        Editable,
-        Locked
-    };
-
-    explicit TorrentContentWidget(QWidget *parent = nullptr);
-
-    void setContentHandler(BitTorrent::TorrentContentHandler *contentHandler);
-    BitTorrent::TorrentContentHandler *contentHandler() const;
-    void refresh();
-
-    bool openByEnterKey() const;
-    void setOpenByEnterKey(bool value);
-
-    DoubleClickAction doubleClickAction() const;
-    void setDoubleClickAction(DoubleClickAction action);
-
-    ColumnsVisibilityMode columnsVisibilityMode() const;
-    void setColumnsVisibilityMode(ColumnsVisibilityMode mode);
-
-    int getFileIndex(const QModelIndex &index) const;
-    Path getItemPath(const QModelIndex &index) const;
-
-    void setFilterPattern(const QString &patternText, FilterPatternFormat format = FilterPatternFormat::Wildcards);
-
-    void checkAll();
-    void checkNone();
-
-    void setContentDragAllowed(bool allowed);
-    void setContentDragEnabled(bool enabled);
-
-signals:
-    void stateChanged();
-
-private:
-    void setModel(QAbstractItemModel *model) override;
-    void mousePressEvent(QMouseEvent *event) override;
-    void keyPressEvent(QKeyEvent *event) override;
-    void wheelEvent(QWheelEvent *event) override;
-    void rowsInserted(const QModelIndex &parent, int start, int end) override;
-
-    QModelIndex currentNameCell() const;
-    void displayColumnHeaderMenu();
-    void displayContextMenu();
-    void openItem(const QModelIndex &index) const;
-    void openParentFolder(const QModelIndex &index);
-    void copyFullPath(const QModelIndex &index);
-    void openSelectedFile();
-    void renameSelectedFile();
-    void batchRenameFiles();
-    void applyPriorities(BitTorrent::DownloadPriority priority);
-    void applyPrioritiesByOrder();
-    Path getFullPath(const QModelIndex &index) const;
-    void onItemDoubleClicked(const QModelIndex &index);
-    // Expand single-item folders recursively.
-    // This will trigger sorting and filtering so do it after all relevant data is loaded.
-    void expandRecursively();
-
-    TorrentContentModel *m_model;
-    TorrentContentFilterModel *m_filterModel;
-    DoubleClickAction m_doubleClickAction = DoubleClickAction::Rename;
-    ColumnsVisibilityMode m_columnsVisibilityMode = ColumnsVisibilityMode::Editable;
-    QShortcut *m_openFileHotkeyEnter = nullptr;
-    QShortcut *m_openFileHotkeyReturn = nullptr;
-
-    bool m_contentDragAllowed = false;
-    bool m_contentDragEnabled = false;
-};
+#include "remote/contentwidget.h"
+using TorrentContentWidget = Remote::ContentWidget;

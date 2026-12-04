@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: Copyright (C) 2017-2024 Vladimir Golovnev <glassez@yandex.ru>
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Qbitra remote-client adaptations; modification notice recorded 2026-11-25.
+// Changes copyright (C) 2026 lo3612. Original notices are retained below.
+
 /*
  * Bittorrent Client using Qt and libtorrent.
  * Copyright (C) 2017-2024  Vladimir Golovnev <glassez@yandex.ru>
@@ -28,39 +33,5 @@
 
 #pragma once
 
-#include <QHash>
-#include <QListWidget>
-
-namespace RSS
-{
-    class Article;
-    class Item;
-}
-
-class ArticleListWidget : public QListWidget
-{
-    Q_OBJECT
-    Q_DISABLE_COPY_MOVE(ArticleListWidget)
-
-public:
-    explicit ArticleListWidget(QWidget *parent);
-
-    RSS::Article *getRSSArticle(QListWidgetItem *item) const;
-    QListWidgetItem *mapRSSArticle(RSS::Article *rssArticle) const;
-
-    void setRSSItem(RSS::Item *rssItem, bool unreadOnly, const QString &filter);
-
-private slots:
-    void handleArticleAdded(RSS::Article *rssArticle);
-    void handleArticleRead(RSS::Article *rssArticle);
-    void handleArticleAboutToBeRemoved(RSS::Article *rssArticle);
-
-private:
-    void checkInvariant() const;
-    QListWidgetItem *createItem(RSS::Article *article) const;
-    void applyUITheme(QListWidgetItem *item) const;
-
-    RSS::Item *m_rssItem = nullptr;
-    bool m_unreadOnly = false;
-    QHash<RSS::Article *, QListWidgetItem *> m_rssArticleToListItemMapping;
-};
+#include "remote/rssformwidgets.h"
+using ArticleListWidget = Remote::RSSArticleListWidget;

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Copyright (C) 2023 Vladimir Golovnev <glassez@yandex.ru>
+// SPDX-FileCopyrightText: Copyright (c) 2007 Trolltech ASA <info@trolltech.com>
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*
  * Bittorrent Client using Qt and libtorrent.
  * Copyright (C) 2023  Vladimir Golovnev <glassez@yandex.ru>

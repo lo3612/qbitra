@@ -1,0 +1,351 @@
+{
+  "schema": 1,
+  "runtime_manifest_sha256": "c1c2ecde889932e502e72c4c12297983abf0b0ef2479e0d9f8224cb13b08487b",
+  "method": "Read-only; remove EOF certificate table in memory, zero PE CheckSum and Security directory; compare ordinary SHA1 to installed SBOM. Windows verifies Authenticode separately.",
+  "limits": "Explains this snapshot's byte-level differences; not a generic Authenticode digest, source-build reproduction or original installer/archive provenance proof.",
+  "build_configuration_sha256": {
+    "config_qtbase.opt": "9e4af7506a3e75f2e60ca5f860b3c56191b3678a2780c5f729152a9c2f7244b8",
+    "config_qtbase.summary": "beed97e1fb4c4d75e276136b943a0c9a6b69b6773d83f6c33e88f306b0d0ddb3"
+  },
+  "runtime": [
+    {
+      "path": "generic/qtuiotouchplugin.dll",
+      "module": "qtbase",
+      "sha256": "5de903fa0ca5680243c01b8ed7ad0e6c27a6d00c7b29e0a51f581d32e0cdcde7",
+      "installed_sha256": "5de903fa0ca5680243c01b8ed7ad0e6c27a6d00c7b29e0a51f581d32e0cdcde7",
+      "raw_sha1": "cf74b9ae9e1dbb779cce0ce7565a156324dba7e8",
+      "sbom_sha1": "46cfdc61aaba233cc372a906e54001d79bdc0ef8",
+      "pe_fields": {
+        "certificate_offset": 90624,
+        "certificate_size": 12088,
+        "checksum_offset": 360,
+        "original_checksum": 106529,
+        "security_directory_offset": 440
+      },
+      "authenticode": {
+        "status": "Valid",
+        "subject": "CN=The QT Company Oy, O=The QT Company Oy, L=Espoo, S=Uusimaa, C=FI, SERIALNUMBER=2637805-2, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=FI",
+        "thumbprint": "3D89F77A33C5AD89F45F681848958E755B727C5A",
+        "timestamp_subject": "CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O=\"DigiCert, Inc.\", C=US",
+        "file_version": "6.12.0.0"
+      },
+      "reconstructed_sha1": "46cfdc61aaba233cc372a906e54001d79bdc0ef8",
+      "result": "matches_sbom_after_signing_field_reconstruction"
+    },
+    {
+      "path": "iconengines/qsvgicon.dll",
+      "module": "qtsvg",
+      "sha256": "c7d0c59c3d4a593460a41d08b14a7531cdc215f491678fd036a9854fbf552227",
+      "installed_sha256": "c7d0c59c3d4a593460a41d08b14a7531cdc215f491678fd036a9854fbf552227",
+      "raw_sha1": "b5f9bd9099c5839a38acbfcdd8a6e98d02533cfb",
+      "sbom_sha1": "b5f9bd9099c5839a38acbfcdd8a6e98d02533cfb",
+      "result": "matches_sbom_without_transformation"
+    },
+    {
+      "path": "imageformats/qgif.dll",
+      "module": "qtbase",
+      "sha256": "a1ea6be36c9aedbc54bf88bf391be85f1477d1d80f831f6eaf6a4d10fac8d027",
+      "installed_sha256": "a1ea6be36c9aedbc54bf88bf391be85f1477d1d80f831f6eaf6a4d10fac8d027",
+      "raw_sha1": "0160e9bfa4315d963690de81e8fa05ac51912f5e",
+      "sbom_sha1": "4de4365292276c2b1b37c57a91e4dad5b615681c",
+      "pe_fields": {
+        "certificate_offset": 36352,
+        "certificate_size": 12088,
+        "checksum_offset": 360,
+        "original_checksum": 56471,
+        "security_directory_offset": 440
+      },
+      "authenticode": {
+        "status": "Valid",
+        "subject": "CN=The QT Company Oy, O=The QT Company Oy, L=Espoo, S=Uusimaa, C=FI, SERIALNUMBER=2637805-2, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=FI",
+        "thumbprint": "3D89F77A33C5AD89F45F681848958E755B727C5A",
+        "timestamp_subject": "CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O=\"DigiCert, Inc.\", C=US",
+        "file_version": "6.12.0.0"
+      },
+      "reconstructed_sha1": "4de4365292276c2b1b37c57a91e4dad5b615681c",
+      "result": "matches_sbom_after_signing_field_reconstruction"
+    },
+    {
+      "path": "imageformats/qico.dll",
+      "module": "qtbase",
+      "sha256": "964b39989a4a8dccd809c39b8e7d5813990aa31676d1d39b18aeea97336ddab7",
+      "installed_sha256": "964b39989a4a8dccd809c39b8e7d5813990aa31676d1d39b18aeea97336ddab7",
+      "raw_sha1": "14d0ade454243032fa1f3404abe7d3f12917f190",
+      "sbom_sha1": "08d18f8b112c6425c681821d9d2514ffd0dd406c",
+      "pe_fields": {
+        "certificate_offset": 35328,
+        "certificate_size": 12088,
+        "checksum_offset": 368,
+        "original_checksum": 111558,
+        "security_directory_offset": 448
+      },
+      "authenticode": {
+        "status": "Valid",
+        "subject": "CN=The QT Company Oy, O=The QT Company Oy, L=Espoo, S=Uusimaa, C=FI, SERIALNUMBER=2637805-2, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=FI",
+        "thumbprint": "3D89F77A33C5AD89F45F681848958E755B727C5A",
+        "timestamp_subject": "CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O=\"DigiCert, Inc.\", C=US",
+        "file_version": "6.12.0.0"
+      },
+      "reconstructed_sha1": "08d18f8b112c6425c681821d9d2514ffd0dd406c",
+      "result": "matches_sbom_after_signing_field_reconstruction"
+    },
+    {
+      "path": "imageformats/qjpeg.dll",
+      "module": "qtbase",
+      "sha256": "9e67dc18c9f67141f5da20646b63a5ee4a57f8cfdad6b1b3c4c5f70e49ace065",
+      "installed_sha256": "9e67dc18c9f67141f5da20646b63a5ee4a57f8cfdad6b1b3c4c5f70e49ace065",
+      "raw_sha1": "438d30486953b94a14c0fb964a84c2eaa894894a",
+      "sbom_sha1": "52bcd5007b7b9945f904dd4062c4680754e224b8",
+      "pe_fields": {
+        "certificate_offset": 580608,
+        "certificate_size": 12088,
+        "checksum_offset": 376,
+        "original_checksum": 608372,
+        "security_directory_offset": 456
+      },
+      "authenticode": {
+        "status": "Valid",
+        "subject": "CN=The QT Company Oy, O=The QT Company Oy, L=Espoo, S=Uusimaa, C=FI, SERIALNUMBER=2637805-2, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=FI",
+        "thumbprint": "3D89F77A33C5AD89F45F681848958E755B727C5A",
+        "timestamp_subject": "CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O=\"DigiCert, Inc.\", C=US",
+        "file_version": "6.12.0.0"
+      },
+      "reconstructed_sha1": "52bcd5007b7b9945f904dd4062c4680754e224b8",
+      "result": "matches_sbom_after_signing_field_reconstruction"
+    },
+    {
+      "path": "imageformats/qsvg.dll",
+      "module": "qtsvg",
+      "sha256": "fc4040a62dbc2808322ce9f5be3ca3a899f9ac3a22249e169a082a48f9c0b8e2",
+      "installed_sha256": "fc4040a62dbc2808322ce9f5be3ca3a899f9ac3a22249e169a082a48f9c0b8e2",
+      "raw_sha1": "f11c543b04fbb54deced526feb6f1d817dc797d4",
+      "sbom_sha1": "f11c543b04fbb54deced526feb6f1d817dc797d4",
+      "result": "matches_sbom_without_transformation"
+    },
+    {
+      "path": "networkinformation/qnetworklistmanager.dll",
+      "module": "qtbase",
+      "sha256": "cc66815a9621f41c7fc4925d320a44f564f5d69722a1a23a731753592e5e8058",
+      "installed_sha256": "cc66815a9621f41c7fc4925d320a44f564f5d69722a1a23a731753592e5e8058",
+      "raw_sha1": "23725f31ffe0b9eaf2c7bb87aa105e671bab8fbf",
+      "sbom_sha1": "a52777a6fb01795402948f5f8d4fffea6665ed58",
+      "pe_fields": {
+        "certificate_offset": 67072,
+        "certificate_size": 12088,
+        "checksum_offset": 360,
+        "original_checksum": 128723,
+        "security_directory_offset": 440
+      },
+      "authenticode": {
+        "status": "Valid",
+        "subject": "CN=The QT Company Oy, O=The QT Company Oy, L=Espoo, S=Uusimaa, C=FI, SERIALNUMBER=2637805-2, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=FI",
+        "thumbprint": "3D89F77A33C5AD89F45F681848958E755B727C5A",
+        "timestamp_subject": "CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O=\"DigiCert, Inc.\", C=US",
+        "file_version": "6.12.0.0"
+      },
+      "reconstructed_sha1": "a52777a6fb01795402948f5f8d4fffea6665ed58",
+      "result": "matches_sbom_after_signing_field_reconstruction"
+    },
+    {
+      "path": "platforms/qwindows.dll",
+      "module": "qtbase",
+      "sha256": "12eef54bcdb6711b2722e9cef983d91a54546565a96b684d7bd9e2a7370fde92",
+      "installed_sha256": "12eef54bcdb6711b2722e9cef983d91a54546565a96b684d7bd9e2a7370fde92",
+      "raw_sha1": "9ed189b5e4fd2f0a105d6acbc76b91250724e83e",
+      "sbom_sha1": "77b5bb29d251962ae3af8232b7e62251e599ad38",
+      "pe_fields": {
+        "certificate_offset": 989696,
+        "certificate_size": 12088,
+        "checksum_offset": 392,
+        "original_checksum": 1018670,
+        "security_directory_offset": 472
+      },
+      "authenticode": {
+        "status": "Valid",
+        "subject": "CN=The QT Company Oy, O=The QT Company Oy, L=Espoo, S=Uusimaa, C=FI, SERIALNUMBER=2637805-2, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=FI",
+        "thumbprint": "3D89F77A33C5AD89F45F681848958E755B727C5A",
+        "timestamp_subject": "CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O=\"DigiCert, Inc.\", C=US",
+        "file_version": "6.12.0.0"
+      },
+      "reconstructed_sha1": "77b5bb29d251962ae3af8232b7e62251e599ad38",
+      "result": "matches_sbom_after_signing_field_reconstruction"
+    },
+    {
+      "path": "Qt6Core.dll",
+      "module": "qtbase",
+      "sha256": "39175459c4837c8cc0f709a637fb6eadb25d696785109c8393559ec876f02703",
+      "installed_sha256": "39175459c4837c8cc0f709a637fb6eadb25d696785109c8393559ec876f02703",
+      "raw_sha1": "94badebbd0922975a6d73cbfb99eae116cad68f8",
+      "sbom_sha1": "d08a347b62e41cb417fe7e82c7424dda0933a2f4",
+      "pe_fields": {
+        "certificate_offset": 10460672,
+        "certificate_size": 12088,
+        "checksum_offset": 384,
+        "original_checksum": 10476778,
+        "security_directory_offset": 464
+      },
+      "authenticode": {
+        "status": "Valid",
+        "subject": "CN=The QT Company Oy, O=The QT Company Oy, L=Espoo, S=Uusimaa, C=FI, SERIALNUMBER=2637805-2, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=FI",
+        "thumbprint": "3D89F77A33C5AD89F45F681848958E755B727C5A",
+        "timestamp_subject": "CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O=\"DigiCert, Inc.\", C=US",
+        "file_version": "6.12.0.0"
+      },
+      "reconstructed_sha1": "d08a347b62e41cb417fe7e82c7424dda0933a2f4",
+      "result": "matches_sbom_after_signing_field_reconstruction"
+    },
+    {
+      "path": "Qt6Gui.dll",
+      "module": "qtbase",
+      "sha256": "37c79b48b9cc2d9a03d21410c26fea683d236f9280f5c9aaab85d980759f2835",
+      "installed_sha256": "37c79b48b9cc2d9a03d21410c26fea683d236f9280f5c9aaab85d980759f2835",
+      "raw_sha1": "bffb9a0cafe3407da4e1d4aa8205bcec6422b059",
+      "sbom_sha1": "80f691f59b755d6e3b29eb8d3c41b3c0a415f2cd",
+      "pe_fields": {
+        "certificate_offset": 9671168,
+        "certificate_size": 12088,
+        "checksum_offset": 400,
+        "original_checksum": 9721462,
+        "security_directory_offset": 480
+      },
+      "authenticode": {
+        "status": "Valid",
+        "subject": "CN=The QT Company Oy, O=The QT Company Oy, L=Espoo, S=Uusimaa, C=FI, SERIALNUMBER=2637805-2, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=FI",
+        "thumbprint": "3D89F77A33C5AD89F45F681848958E755B727C5A",
+        "timestamp_subject": "CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O=\"DigiCert, Inc.\", C=US",
+        "file_version": "6.12.0.0"
+      },
+      "reconstructed_sha1": "80f691f59b755d6e3b29eb8d3c41b3c0a415f2cd",
+      "result": "matches_sbom_after_signing_field_reconstruction"
+    },
+    {
+      "path": "Qt6Network.dll",
+      "module": "qtbase",
+      "sha256": "9825558f184c64f639c4b8663650cee0ae8ffe01c18d98ff76f006a02389965f",
+      "installed_sha256": "9825558f184c64f639c4b8663650cee0ae8ffe01c18d98ff76f006a02389965f",
+      "raw_sha1": "c1cda98820bbb1fc8e6c1b909df2db5f96e1ac3a",
+      "sbom_sha1": "7914ace093ce16f7950e6f0ab7ed4edeee3a6e19",
+      "pe_fields": {
+        "certificate_offset": 1768448,
+        "certificate_size": 12088,
+        "checksum_offset": 368,
+        "original_checksum": 1840290,
+        "security_directory_offset": 448
+      },
+      "authenticode": {
+        "status": "Valid",
+        "subject": "CN=The QT Company Oy, O=The QT Company Oy, L=Espoo, S=Uusimaa, C=FI, SERIALNUMBER=2637805-2, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=FI",
+        "thumbprint": "3D89F77A33C5AD89F45F681848958E755B727C5A",
+        "timestamp_subject": "CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O=\"DigiCert, Inc.\", C=US",
+        "file_version": "6.12.0.0"
+      },
+      "reconstructed_sha1": "7914ace093ce16f7950e6f0ab7ed4edeee3a6e19",
+      "result": "matches_sbom_after_signing_field_reconstruction"
+    },
+    {
+      "path": "Qt6Svg.dll",
+      "module": "qtsvg",
+      "sha256": "d3c636f993873738bf982d1c36732ea06a1a326f0ac9e5a3ab0b118b96173e1e",
+      "installed_sha256": "d3c636f993873738bf982d1c36732ea06a1a326f0ac9e5a3ab0b118b96173e1e",
+      "raw_sha1": "aa76386a232839ba6464def82aff1c108e207d87",
+      "sbom_sha1": "aa76386a232839ba6464def82aff1c108e207d87",
+      "result": "matches_sbom_without_transformation"
+    },
+    {
+      "path": "Qt6Widgets.dll",
+      "module": "qtbase",
+      "sha256": "74138ca203c378a62367cc398e4dac07dec729b5a121486dbb26109854c17ae5",
+      "installed_sha256": "74138ca203c378a62367cc398e4dac07dec729b5a121486dbb26109854c17ae5",
+      "raw_sha1": "91fd79e3cf9023cc02c56182791c61d61bf07f7b",
+      "sbom_sha1": "c97cfd68b04bd506e532aa8c31de2230b20af270",
+      "pe_fields": {
+        "certificate_offset": 6508032,
+        "certificate_size": 12088,
+        "checksum_offset": 360,
+        "original_checksum": 6535302,
+        "security_directory_offset": 440
+      },
+      "authenticode": {
+        "status": "Valid",
+        "subject": "CN=The QT Company Oy, O=The QT Company Oy, L=Espoo, S=Uusimaa, C=FI, SERIALNUMBER=2637805-2, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=FI",
+        "thumbprint": "3D89F77A33C5AD89F45F681848958E755B727C5A",
+        "timestamp_subject": "CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O=\"DigiCert, Inc.\", C=US",
+        "file_version": "6.12.0.0"
+      },
+      "reconstructed_sha1": "c97cfd68b04bd506e532aa8c31de2230b20af270",
+      "result": "matches_sbom_after_signing_field_reconstruction"
+    },
+    {
+      "path": "styles/qmodernwindowsstyle.dll",
+      "module": "qtbase",
+      "sha256": "db5ef23d50d53fa66920baea1240a17dd47c6a6037dc72ee0288b07a3396b2c9",
+      "installed_sha256": "db5ef23d50d53fa66920baea1240a17dd47c6a6037dc72ee0288b07a3396b2c9",
+      "raw_sha1": "208ee44b45b092a47ce429eda351aaa39a9971f9",
+      "sbom_sha1": "c75117e565f3e8762685e737574461f95cf34d73",
+      "pe_fields": {
+        "certificate_offset": 229376,
+        "certificate_size": 12088,
+        "checksum_offset": 352,
+        "original_checksum": 245798,
+        "security_directory_offset": 432
+      },
+      "authenticode": {
+        "status": "Valid",
+        "subject": "CN=The QT Company Oy, O=The QT Company Oy, L=Espoo, S=Uusimaa, C=FI, SERIALNUMBER=2637805-2, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=FI",
+        "thumbprint": "3D89F77A33C5AD89F45F681848958E755B727C5A",
+        "timestamp_subject": "CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O=\"DigiCert, Inc.\", C=US",
+        "file_version": "6.12.0.0"
+      },
+      "reconstructed_sha1": "c75117e565f3e8762685e737574461f95cf34d73",
+      "result": "matches_sbom_after_signing_field_reconstruction"
+    },
+    {
+      "path": "tls/qcertonlybackend.dll",
+      "module": "qtbase",
+      "sha256": "bf7f2550a0c689ede7b90d71a8d6371c6a01b01a8aba26f0b755f3933fb78fe4",
+      "installed_sha256": "bf7f2550a0c689ede7b90d71a8d6371c6a01b01a8aba26f0b755f3933fb78fe4",
+      "raw_sha1": "da2b6fb8db70b19603ea4ea98809b682ec8556e4",
+      "sbom_sha1": "8c90e09d5cf58d224206773f610ee0f6ffb98cfd",
+      "pe_fields": {
+        "certificate_offset": 93696,
+        "certificate_size": 12088,
+        "checksum_offset": 368,
+        "original_checksum": 155698,
+        "security_directory_offset": 448
+      },
+      "authenticode": {
+        "status": "Valid",
+        "subject": "CN=The QT Company Oy, O=The QT Company Oy, L=Espoo, S=Uusimaa, C=FI, SERIALNUMBER=2637805-2, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=FI",
+        "thumbprint": "3D89F77A33C5AD89F45F681848958E755B727C5A",
+        "timestamp_subject": "CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O=\"DigiCert, Inc.\", C=US",
+        "file_version": "6.12.0.0"
+      },
+      "reconstructed_sha1": "8c90e09d5cf58d224206773f610ee0f6ffb98cfd",
+      "result": "matches_sbom_after_signing_field_reconstruction"
+    },
+    {
+      "path": "tls/qschannelbackend.dll",
+      "module": "qtbase",
+      "sha256": "f37162f9ff47bc552132314dbf1bf6d436edaee983ec67a9a175cb52e0c38045",
+      "installed_sha256": "f37162f9ff47bc552132314dbf1bf6d436edaee983ec67a9a175cb52e0c38045",
+      "raw_sha1": "e7ea20fd57c8e2abbfe801e894474a35fb800ca1",
+      "sbom_sha1": "6a3615b7fd370cf7bcdffb36bb44218d93fc6d08",
+      "pe_fields": {
+        "certificate_offset": 237056,
+        "certificate_size": 12088,
+        "checksum_offset": 352,
+        "original_checksum": 277529,
+        "security_directory_offset": 432
+      },
+      "authenticode": {
+        "status": "Valid",
+        "subject": "CN=The QT Company Oy, O=The QT Company Oy, L=Espoo, S=Uusimaa, C=FI, SERIALNUMBER=2637805-2, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=FI",
+        "thumbprint": "3D89F77A33C5AD89F45F681848958E755B727C5A",
+        "timestamp_subject": "CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O=\"DigiCert, Inc.\", C=US",
+        "file_version": "6.12.0.0"
+      },
+      "reconstructed_sha1": "6a3615b7fd370cf7bcdffb36bb44218d93fc6d08",
+      "result": "matches_sbom_after_signing_field_reconstruction"
+    }
+  ]
+}

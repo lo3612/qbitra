@@ -1,3 +1,9 @@
+// SPDX-FileCopyrightText: Copyright (C) 2024 Vladimir Golovnev <glassez@yandex.ru>
+// SPDX-FileCopyrightText: Copyright (C) 2006 Christophe Dumez <chris@qbittorrent.org>
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Qbitra remote-client adaptations; modification notice recorded 2026-11-25.
+// Changes copyright (C) 2026 lo3612. Original notices are retained below.
+
 /*
  * Bittorrent Client using Qt and libtorrent.
  * Copyright (C) 2024  Vladimir Golovnev <glassez@yandex.ru>
@@ -36,13 +42,15 @@
 #include <QList>
 
 #include "base/global.h"
-#include "gui/uithememanager.h"
+#include "remote/uitememanager.h"
+
+using namespace Qt::Literals::StringLiterals;
 
 namespace
 {
     QColor dlPieceColor(const QColor &pieceColor)
     {
-        const QColor color = UIThemeManager::instance()->getColor(u"PiecesBar.PartialPiece"_s);
+        const QColor color = Remote::themedColor(u"PiecesBar.PartialPiece"_s);
         if (color.isValid())
             return color;
 

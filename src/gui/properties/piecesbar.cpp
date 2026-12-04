@@ -1,3 +1,10 @@
+// SPDX-FileCopyrightText: Copyright (C) 2006 Christophe Dumez
+// SPDX-FileCopyrightText: Copyright (C) 2016 Eugene Shalygin
+// SPDX-FileCopyrightText: Copyright (C) 2024-2025 Vladimir Golovnev <glassez@yandex.ru>
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Qbitra remote-client adaptations; modification notice recorded 2026-11-25.
+// Changes copyright (C) 2026 lo3612. Original notices are retained below.
+
 /*
  * Bittorrent Client using Qt and libtorrent.
  * Copyright (C) 2024-2025  Vladimir Golovnev <glassez@yandex.ru>
@@ -30,6 +37,8 @@
 
 #include "piecesbar.h"
 
+#include <utility>
+
 #include <QApplication>
 #include <QDebug>
 #include <QHelpEvent>
@@ -37,12 +46,10 @@
 #include <QPainterPath>
 #include <QToolTip>
 
-#include "base/bittorrent/torrent.h"
-#include "base/bittorrent/torrentinfo.h"
+#include "base/global.h"
 #include "base/indexrange.h"
-#include "base/path.h"
-#include "base/utils/misc.h"
-#include "gui/uithememanager.h"
+#include "remote/appearance.h"
+#include "remote/uitememanager.h"
 
 namespace
 {
@@ -54,36 +61,36 @@ namespace
     class PieceIndexToImagePos
     {
     public:
-        PieceIndexToImagePos(const BitTorrent::TorrentInfo &torrentInfo, const QImage &image)
-            : m_bytesPerPixel {((image.width() > 0) && (torrentInfo.totalSize() >= image.width()))
-                               ? torrentInfo.totalSize() / image.width() : -1}
-            , m_torrentInfo {torrentInfo}
+        PieceIndexToImagePos(const PiecesBarInfo &info, const QImage &image)
+            : m_bytesPerPixel {((image.width() > 0) && (info.totalSize() >= image.width()))
+                               ? info.totalSize() / image.width() : -1}
+            , m_info {info}
         {
             if ((m_bytesPerPixel > 0) && (m_bytesPerPixel < 10))
                 qDebug() << "PieceIndexToImagePos: torrent size is too small for correct computations."
-                         << "Torrent size =" << torrentInfo.totalSize() << "Image width = " << image.width();
+                         << "Torrent size =" << info.totalSize() << "Image width = " << image.width();
         }
 
-        ImageRange imagePos(const BitTorrent::TorrentInfo::PieceRange &pieces) const
+        ImageRange imagePos(const PiecesBarInfo::PieceRange &pieces) const
         {
             if (m_bytesPerPixel < 0)
                 return {0, 0};
 
             // the type conversion is used to prevent integer overflow with torrents of 2+ GiB size
-            const qlonglong pieceLength = m_torrentInfo.pieceLength();
+            const qlonglong pieceLength = m_info.pieceLength();
             return makeInterval<ImageRange::IndexType>(
-                (pieces.first() * pieceLength) / m_bytesPerPixel,
-                (pieces.last() * pieceLength + m_torrentInfo.pieceLength(pieces.last()) - 1) / m_bytesPerPixel);
+                (pieces.first * pieceLength) / m_bytesPerPixel,
+                ((pieces.last * pieceLength) + m_info.pieceSize(pieces.last) - 1) / m_bytesPerPixel);
         }
 
         int pieceIndex(int imagePos) const
         {
-            return m_bytesPerPixel < 0 ? 0 : (imagePos * m_bytesPerPixel + m_bytesPerPixel / 2) / m_torrentInfo.pieceLength();
+            return m_bytesPerPixel < 0 ? 0 : ((imagePos * m_bytesPerPixel) + (m_bytesPerPixel / 2)) / m_info.pieceLength();
         }
 
     private:
         const qlonglong m_bytesPerPixel; // how many bytes of the torrent are squeezed into a bar's pixel
-        const BitTorrent::TorrentInfo m_torrentInfo;
+        const PiecesBarInfo m_info;
     };
 
     class DetailedTooltipRenderer
@@ -101,18 +108,19 @@ namespace
             m_string += u"</table>";
         }
 
-        void operator()(const QString &size, const Path &path)
+        void operator()(const QString &size, const QString &path)
         {
             m_string += uR"(<tr><td style="white-space:nowrap">)"
                 + size
                 + u"</td><td>"
-                + path.toString()
+                + path.toHtmlEscaped()
                 + u"</td></tr>";
         }
 
     private:
         QString &m_string;
     };
+
 }
 
 PiecesBar::PiecesBar(QWidget *parent)
@@ -120,18 +128,25 @@ PiecesBar::PiecesBar(QWidget *parent)
 {
     setMouseTracking(true);
     updateColorsImpl();
+    connect(Remote::UIThemeManager::instance(), &Remote::UIThemeManager::themeChanged, this, [this]
+    {
+        updateColors();
+        update();
+    });
 }
 
-void PiecesBar::setTorrent(const BitTorrent::Torrent *torrent)
+
+void PiecesBar::setInfo(const PiecesBarInfo &info)
 {
-    m_torrent = torrent;
-    if (!m_torrent)
-        clear();
+    m_info = info;
+    m_hasSource = true;
 }
 
 void PiecesBar::clear()
 {
     m_image = QImage();
+    m_info.clear();
+    m_hasSource = false;
     update();
 }
 
@@ -153,15 +168,8 @@ bool PiecesBar::event(QEvent *e)
     return base::event(e);
 }
 
-void PiecesBar::enterEvent(QEnterEvent *e)
-{
-    m_hovered = true;
-    base::enterEvent(e);
-}
-
 void PiecesBar::leaveEvent(QEvent *e)
 {
-    m_hovered = false;
     m_highlightedRegion = {};
     redraw();
     base::leaveEvent(e);
@@ -217,19 +225,19 @@ void PiecesBar::redraw()
 
 QColor PiecesBar::backgroundColor() const
 {
-    const QColor color = UIThemeManager::instance()->getColor(u"PiecesBar.MissingPiece"_s);
+    const QColor color = Remote::themedColor(u"PiecesBar.MissingPiece"_s);
     return color.isValid() ? color : palette().color(QPalette::Active, QPalette::Base);
 }
 
 QColor PiecesBar::borderColor() const
 {
-    const QColor color = UIThemeManager::instance()->getColor(u"PiecesBar.Border"_s);
+    const QColor color = Remote::themedColor(u"PiecesBar.Border"_s);
     return color.isValid() ? color : palette().color(QPalette::Active, QPalette::Dark);
 }
 
 QColor PiecesBar::pieceColor() const
 {
-    const QColor color = UIThemeManager::instance()->getColor(u"PiecesBar.Piece"_s);
+    const QColor color = Remote::themedColor(u"PiecesBar.Piece"_s);
     return color.isValid() ? color : palette().color(QPalette::Active, QPalette::Highlight);
 }
 
@@ -268,28 +276,41 @@ QRgb PiecesBar::mixTwoColors(QRgb rgb1, QRgb rgb2, float ratio)
     return qRgb(r, g, b);
 }
 
+const PiecesBarInfo &PiecesBar::piecesInfo() const
+{
+    return m_info;
+}
+
+
 void PiecesBar::showToolTip(const QHelpEvent *e)
 {
-    if (!m_torrent)
+    if (!m_hasSource)
         return;
 
+    const PiecesBarInfo &info = piecesInfo();
     QString toolTipText;
 
     const bool showDetailedInformation = QApplication::keyboardModifiers().testFlag(Qt::ShiftModifier);
-    if (showDetailedInformation && m_torrent->hasMetadata())
+    if (showDetailedInformation && info.isValid() && info.hasFiles())
     {
-        const BitTorrent::TorrentInfo torrentInfo = m_torrent->info();
         const int imagePos = e->pos().x() - borderWidth;
         if ((imagePos >= 0) && (imagePos < m_image.width()))
         {
-            const PieceIndexToImagePos transform {torrentInfo, m_image};
+            const PieceIndexToImagePos transform {info, m_image};
             const int pieceIndex = transform.pieceIndex(imagePos);
-            const QList<int> fileIndexes = torrentInfo.fileIndicesForPiece(pieceIndex);
+            const QList<int> fileIndexes = info.fileIndicesForPiece(pieceIndex);
+            if (fileIndexes.isEmpty())
+            {
+                toolTipText = simpleToolTipText() + u'\n'
+                    + tr("Detailed file information is unavailable for this piece");
+                QToolTip::showText(e->globalPos(), toolTipText, this);
+                return;
+            }
 
             QString tooltipTitle;
             if (fileIndexes.count() > 1)
                 tooltipTitle = tr("Files in this piece:");
-            else if (torrentInfo.fileSize(fileIndexes.front()) == torrentInfo.pieceLength(pieceIndex))
+            else if (info.files().at(fileIndexes.front()).size == info.pieceSize(pieceIndex))
                 tooltipTitle = tr("File in this piece:");
             else
                 tooltipTitle = tr("File in these pieces:");
@@ -297,12 +318,13 @@ void PiecesBar::showToolTip(const QHelpEvent *e)
             toolTipText.reserve(fileIndexes.size() * 128);
             toolTipText += u"<html><body>";
 
-            DetailedTooltipRenderer renderer {toolTipText, tooltipTitle};
-
-            for (const int index : fileIndexes)
             {
-                const Path filePath = m_torrent->filePath(index);
-                renderer(Utils::Misc::friendlyUnit(torrentInfo.fileSize(index)), filePath);
+                DetailedTooltipRenderer renderer {toolTipText, tooltipTitle};
+                for (const int index : fileIndexes)
+                {
+                    const PiecesBarInfo::File &file = info.files().at(index);
+                    renderer(file.sizeText.isEmpty() ? QString::number(file.size) : file.sizeText, file.path);
+                }
             }
             toolTipText += u"</body></html>";
         }
@@ -310,7 +332,7 @@ void PiecesBar::showToolTip(const QHelpEvent *e)
     else
     {
         toolTipText += simpleToolTipText();
-        if (showDetailedInformation) // metadata are not available at this point
+        if (!info.isValid() || !info.hasFiles()) // metadata are not available at this point
             toolTipText += u'\n' + tr("Wait until metadata become available to see detailed information");
         else
             toolTipText += u'\n' + tr("Hold Shift key for detailed information");
@@ -321,19 +343,19 @@ void PiecesBar::showToolTip(const QHelpEvent *e)
 
 void PiecesBar::highlightFile(int imagePos)
 {
-    if (!m_torrent || !m_torrent->hasMetadata() || (imagePos < 0) || (imagePos >= m_image.width()))
+    const PiecesBarInfo &info = piecesInfo();
+    if (!info.isValid() || !info.hasFiles() || (imagePos < 0) || (imagePos >= m_image.width()))
         return;
 
-    const BitTorrent::TorrentInfo torrentInfo = m_torrent->info();
-    PieceIndexToImagePos transform {torrentInfo, m_image};
+    const PieceIndexToImagePos transform {info, m_image};
 
-    int pieceIndex = transform.pieceIndex(imagePos);
-    QList<int> fileIndices {torrentInfo.fileIndicesForPiece(pieceIndex)};
+    const int pieceIndex = transform.pieceIndex(imagePos);
+    const QList<int> fileIndices {info.fileIndicesForPiece(pieceIndex)};
     if (fileIndices.count() == 1)
     {
-        BitTorrent::TorrentInfo::PieceRange filePieces = torrentInfo.filePieces(fileIndices.first());
+        const PiecesBarInfo::PieceRange filePieces = info.filePieceRange(fileIndices.first());
 
-        ImageRange imageRange = transform.imagePos(filePieces);
+        const ImageRange imageRange = transform.imagePos(filePieces);
         QRect newHighlightedRegion {imageRange.first(), 0, imageRange.size(), m_image.height()};
         if (newHighlightedRegion != m_highlightedRegion)
         {

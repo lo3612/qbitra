@@ -1,0 +1,41 @@
+// SPDX-FileCopyrightText: Copyright (C) 2026 lo3612
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 lo3612
+
+#include <windows.h>
+
+#define QBITRA_VERSION_COMMA @QBITRA_VERSION_COMMA@
+#define QBITRA_VERSION_STRING "@QBITRA_VERSION@\0"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION QBITRA_VERSION_COMMA
+ PRODUCTVERSION QBITRA_VERSION_COMMA
+ FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+#ifdef _DEBUG
+ FILEFLAGS VS_FF_DEBUG | @QBITRA_VERSION_FLAGS@
+#else
+ FILEFLAGS @QBITRA_VERSION_FLAGS@
+#endif
+ FILEOS VOS__WINDOWS32
+ FILETYPE VFT_APP
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Qbitra project\0"
+            VALUE "FileDescription", "A native Qt desktop client for remote qBittorrent servers\0"
+            VALUE "FileVersion", QBITRA_VERSION_STRING
+            VALUE "InternalName", "Qbitra\0"
+            VALUE "LegalCopyright", "Qbitra additions and modifications (C) 2026 lo3612; upstream copyrights retained. See AUTHORS and bundled notices.\0"
+            VALUE "OriginalFilename", "Qbitra.exe\0"
+            VALUE "ProductName", "Qbitra\0"
+            VALUE "ProductVersion", QBITRA_VERSION_STRING
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: Copyright (C) 2026 lo3612
+// SPDX-FileCopyrightText: Copyright (C) 2015 Anton Lashkov <lenton_91@mail.ru>
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*
  * Bittorrent Client using Qt and libtorrent.
+ * Copyright (C) 2026 lo3612
  * Copyright (C) 2015 Anton Lashkov <lenton_91@mail.ru>
  *
  * This program is free software; you can redistribute it and/or
@@ -31,13 +35,10 @@
 #include <QComboBox>
 #include <QWidget>
 
-class QHBoxLayout;
-class QLabel;
 class QMenu;
-class QVBoxLayout;
 
-class PropertiesWidget;
 class SpeedPlotView;
+class QSettings;
 
 class ComboBoxMenuButton final : public QComboBox
 {
@@ -59,25 +60,19 @@ class SpeedWidget : public QWidget
     Q_DISABLE_COPY_MOVE(SpeedWidget)
 
 public:
-    explicit SpeedWidget(PropertiesWidget *parent);
-    ~SpeedWidget();
+    explicit SpeedWidget(QWidget *parent);
+
+    SpeedPlotView *plot() const;
+    void saveSettings(QSettings &settings) const;
+    void restoreSettings(const QSettings &settings);
 
 private slots:
     void onPeriodChange(int period);
     void onGraphChange(int id);
-    void update();
 
 private:
-    void loadSettings();
-    void saveSettings() const;
-
-    QVBoxLayout *m_layout = nullptr;
-    QHBoxLayout *m_hlayout = nullptr;
-    QLabel *m_periodLabel = nullptr;
     QComboBox *m_periodCombobox = nullptr;
     SpeedPlotView *m_plot = nullptr;
 
-    ComboBoxMenuButton *m_graphsButton = nullptr;
-    QMenu *m_graphsMenu = nullptr;
     QList<QAction *> m_graphsMenuActions;
 };

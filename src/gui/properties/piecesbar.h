@@ -1,3 +1,10 @@
+// SPDX-FileCopyrightText: Copyright (C) 2006 Christophe Dumez
+// SPDX-FileCopyrightText: Copyright (C) 2024 Vladimir Golovnev <glassez@yandex.ru>
+// SPDX-FileCopyrightText: Copyright (C) 2016 Eugene Shalygin
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Qbitra remote-client adaptations; modification notice recorded 2026-11-25.
+// Changes copyright (C) 2026 lo3612. Original notices are retained below.
+
 /*
  * Bittorrent Client using Qt and libtorrent.
  * Copyright (C) 2024  Vladimir Golovnev <glassez@yandex.ru>
@@ -34,12 +41,10 @@
 #include <QImage>
 #include <QWidget>
 
+#include "piecesbarinfo.h"
+
 class QHelpEvent;
 
-namespace BitTorrent
-{
-    class Torrent;
-}
 
 class PiecesBar : public QWidget
 {
@@ -51,13 +56,13 @@ class PiecesBar : public QWidget
 public:
     explicit PiecesBar(QWidget *parent = nullptr);
 
-    void setTorrent(const BitTorrent::Torrent *torrent);
+    // Binds the bar to backend-independent metadata, e.g. from the WebAPI.
+    void setInfo(const PiecesBarInfo &info);
 
     virtual void clear();
 
 protected:
     bool event(QEvent *e) override;
-    void enterEvent(QEnterEvent *e) override;
     void leaveEvent(QEvent *e) override;
     void mouseMoveEvent(QMouseEvent *e) override;
     void paintEvent(QPaintEvent *e) override;
@@ -81,16 +86,18 @@ protected:
 private:
     void showToolTip(const QHelpEvent*);
     void highlightFile(int imagePos);
+    // Metadata used by tooltips and file highlighting.
+    const PiecesBarInfo &piecesInfo() const;
 
     virtual QString simpleToolTipText() const = 0;
     virtual QImage renderImage() = 0;
 
     void updateColorsImpl();
 
-    const BitTorrent::Torrent *m_torrent = nullptr;
+    PiecesBarInfo m_info;
+    bool m_hasSource = false;
     QImage m_image;
     // buffered 256 levels gradient from bg_color to piece_color
     QList<QRgb> m_pieceColors;
-    bool m_hovered = false;
     QRect m_highlightedRegion; // part of the bar can be highlighted; this rectangle is in the same frame as m_image
 };

@@ -1,3 +1,8 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 lo3612 (Qbitra additions and modifications)
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 lo3612 (Qbitra additions and modifications)
+# Derived from the qBittorrent build configuration; Qbitra adaptations, 2026-11-25.
+
 # Set platform variables and create some interface-only library targets
 # that some or all other targets will link to, either directly or transitively,
 # to consume common compile options/definitions
@@ -109,12 +114,4 @@ if (MSVC)
     else()
         set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     endif()
-endif()
-
-if (DBUS)
-    target_compile_definitions(qbt_common_cfg INTERFACE QBT_USES_DBUS)
-endif()
-
-if (LibtorrentRasterbar_VERSION VERSION_GREATER_EQUAL ${minLibtorrentVersion})
-    target_compile_definitions(qbt_common_cfg INTERFACE QBT_USES_LIBTORRENT2)
 endif()

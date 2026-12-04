@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: Copyright (C) 2013 Mladen Milinkovic <max@smoothware.net>
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Qbitra remote-client adaptations; modification notice recorded 2026-11-25.
+// Changes copyright (C) 2026 lo3612. Original notices are retained below.
+
 /*
  * Bittorrent Client using Qt and libtorrent.
  * Copyright (C) 2013  Mladen Milinkovic <max@smoothware.net>
@@ -28,29 +33,5 @@
 
 #pragma once
 
-#include <QHash>
-#include <QTextBrowser>
-
-class QNetworkAccessManager;
-class QNetworkDiskCache;
-class QNetworkReply;
-
-class HtmlBrowser final : public QTextBrowser
-{
-    Q_OBJECT
-    Q_DISABLE_COPY_MOVE(HtmlBrowser)
-
-public:
-    explicit HtmlBrowser(QWidget* parent = nullptr);
-    ~HtmlBrowser() = default;
-
-    QVariant loadResource(int type, const QUrl &name) override;
-
-protected:
-    QNetworkAccessManager *m_netManager = nullptr;
-    QNetworkDiskCache *m_diskCache = nullptr;
-    QHash<QUrl, bool> m_activeRequests;
-
-protected slots:
-    void resourceLoaded(QNetworkReply *reply);
-};
+#include "remote/rssformwidgets.h"
+using HtmlBrowser = Remote::RSSHtmlBrowser;
