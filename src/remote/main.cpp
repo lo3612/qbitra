@@ -279,6 +279,8 @@ static int runApplication(QApplication &application, QStringList pendingSources,
     Remote::Localization localization(application);
     if (!localization.installSavedLanguage(settings->value(u"GUI/Language"_s, u"system"_s).toString()))
         QTextStream(stderr) << "Cannot load the selected language. Using English." << Qt::endl;
+    Remote::setNumberDateInterfaceLanguage(localization.effectiveLanguageKey());
+    Remote::setNumberDateFormatMode(settings->value(u"GUI/NumberDateFormat"_s, u"system"_s).toString());
     Remote::initializeAppearance(settings.get());
     Remote::MainWindow window(&connection, nullptr, settings.get());
     QObject::connect(&window, &Remote::MainWindow::restartRequested, &application, [&]

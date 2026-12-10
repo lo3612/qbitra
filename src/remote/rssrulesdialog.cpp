@@ -40,6 +40,7 @@
 #include <QVBoxLayout>
 
 #include "connection.h"
+#include "localization.h"
 #include "torrentoptionlabels.h"
 
 using namespace Qt::Literals::StringLiterals;
@@ -379,7 +380,7 @@ void Remote::RSSRulesDialog::updateControls()
         const QString lastMatch = m_rules.value(selectedName()).toObject().value(u"lastMatch"_s).toString();
         const QDateTime date = QDateTime::fromString(lastMatch, Qt::RFC2822Date);
         m_lastMatch->setText(date.isValid()
-            ? tr("Last match: %1").arg(locale().toString(date.toLocalTime(), QLocale::ShortFormat))
+            ? tr("Last match: %1").arg(Remote::numberDateLocale().toString(date.toLocalTime(), QLocale::ShortFormat))
             : tr("Last match: Unknown"));
     }
     m_reload->setEnabled(available() && !busy());

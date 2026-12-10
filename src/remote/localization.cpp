@@ -9,11 +9,15 @@
 #include <optional>
 #include <utility>
 
+#include <QApplication>
 #include <QCoreApplication>
 #include <QDir>
+#include <QEvent>
 #include <QFileInfo>
 #include <QRegularExpression>
+#include <QSignalBlocker>
 #include <QTranslator>
+#include <QWidget>
 
 using namespace Qt::Literals::StringLiterals;
 
@@ -26,6 +30,22 @@ namespace
         bool hasScript;
         bool hasTerritory;
     };
+
+    QString numberDateMode = u"system"_s;
+    QString numberDateInterfaceLanguage = u"en"_s;
+    // The catalog actually installed by the last successful install, which is
+    // independent of a saved language choice waiting for the next restart.
+    QString installedLanguageKey = u"en"_s;
+
+    QLocale localeForInterfaceLanguage(const QString &key)
+    {
+        if (key == u"zh_CN")
+            return QLocale(QLocale::Chinese, QLocale::China);
+        if (key == u"en")
+            return QLocale(QLocale::English, QLocale::UnitedStates);
+        const QLocale locale(QString(key).replace(u'-', u'_'));
+        return (locale.language() == QLocale::C) ? QLocale(QLocale::English, QLocale::UnitedStates) : locale;
+    }
 
     std::optional<PackLocale> parsePackLocale(const QStringView key)
     {
@@ -100,6 +120,61 @@ namespace
             return (pack.locale.territory() == locale.territory()) ? 4 : 1;
         return pack.hasScript ? 3 : 2;
     }
+
+    // Widgets resolve their locale once, when they are created. Existing widgets
+    // are updated here; the filter applies the same locale to later widgets.
+    void refreshWidgetNumberDateLocales()
+    {
+        auto *application = qobject_cast<QApplication *>(QCoreApplication::instance());
+        if (!application)
+            return;
+        const QLocale locale = Remote::numberDateLocale();
+        const QWidgetList widgets = application->allWidgets();
+        for (QWidget *widget : widgets)
+        {
+            // Reformatting is not a user edit; keep locale-dependent value
+            // signals from marking controls as modified.
+            const QSignalBlocker blocker(widget);
+            widget->setLocale(locale);
+        }
+    }
+
+    class NumberDateLocaleFilter final : public QObject
+    {
+    public:
+        using QObject::QObject;
+
+    protected:
+        bool eventFilter(QObject *watched, QEvent *event) override
+        {
+            if (event->type() != QEvent::Polish)
+                return false;
+            // Input controls such as QSpinBox and QDateTimeEdit format their
+            // values with the widget locale, which defaults to the system locale.
+            if (auto *widget = qobject_cast<QWidget *>(watched); widget && !widget->testAttribute(Qt::WA_SetLocale))
+                widget->setLocale(Remote::numberDateLocale());
+            return false;
+        }
+    };
+}
+
+QLocale Remote::numberDateLocale()
+{
+    return (numberDateMode == u"interface") ? localeForInterfaceLanguage(numberDateInterfaceLanguage) : QLocale::system();
+}
+
+void Remote::setNumberDateFormatMode(const QStringView mode)
+{
+    numberDateMode = (mode == u"interface") ? u"interface"_s : u"system"_s;
+    refreshWidgetNumberDateLocales();
+}
+
+void Remote::setNumberDateInterfaceLanguage(const QStringView languageKey)
+{
+    const QString normalized = Localization::savedLanguageKey(languageKey);
+    numberDateInterfaceLanguage = normalized.isEmpty() || (normalized == u"system")
+        ? u"en"_s : normalized;
+    refreshWidgetNumberDateLocales();
 }
 
 static void initializeTranslationResources()
@@ -111,10 +186,15 @@ Remote::Localization::Localization(QCoreApplication &application)
     : m_application {application}
 {
     initializeTranslationResources();
+    m_localeFilter = std::make_unique<NumberDateLocaleFilter>();
+    m_application.installEventFilter(m_localeFilter.get());
+    refreshWidgetNumberDateLocales();
 }
 
 Remote::Localization::~Localization()
 {
+    if (m_localeFilter)
+        m_application.removeEventFilter(m_localeFilter.get());
     if (m_clientTranslator)
         m_application.removeTranslator(m_clientTranslator.get());
     if (m_qtTranslator)
@@ -200,6 +280,7 @@ bool Remote::Localization::installLanguageKey(const QString &key)
     m_qtTranslator = std::move(qtTranslator);
     m_clientTranslator = std::move(clientTranslator);
     m_effectiveLanguageKey = key;
+    installedLanguageKey = key;
     return true;
 }
 
@@ -211,6 +292,11 @@ Remote::Localization::Language Remote::Localization::effectiveLanguage() const
 QString Remote::Localization::effectiveLanguageKey() const
 {
     return m_effectiveLanguageKey;
+}
+
+QString Remote::Localization::currentLanguageKey()
+{
+    return installedLanguageKey;
 }
 
 QStringList Remote::Localization::installedLanguageKeys()

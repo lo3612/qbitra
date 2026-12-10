@@ -28,10 +28,10 @@ function(remote_check name)
     set_tests_properties(${name} PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)
 endfunction()
 
-foreach(name parity_network_checks parity_ui_checks add_checks preadd_rename_checks desktop_checks search_checks rss_checks
+foreach(name parity_network_checks parity_ui_checks stats_checks resource_operations_checks add_checks preadd_rename_checks desktop_checks search_checks rss_checks
         server_admin_checks server_capabilities_checks batch_checks reconnect_checks theme_checks language_restart_checks
         language_pack_checks restart_queue_checks download_queue_checks large_list_checks
-        rss_batch_checks content_model_checks sync_store_checks
+        rss_batch_checks content_model_checks sync_store_checks options_interface_checks
         add_layout_probe transfer_performance_probe live_transfer_performance_probe)
     remote_check(${name})
 endforeach()
@@ -39,8 +39,34 @@ remote_check(cell_render_checks referencetransferlistdelegate.cpp)
 if (WIN32)
     remote_check(shortcut_association_checks)
 endif()
+
+# Standalone live compatibility probe. Deliberately not registered with CTest:
+# the external harness supplies a running isolated server, sanitized metadata,
+# credentials and the evidence path, then runs this executable explicitly.
+add_executable(live_compatibility_probe "live_compatibility_probe.cpp")
+set_target_properties(live_compatibility_probe PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/live_compatibility_probe")
+target_link_libraries(live_compatibility_probe PRIVATE qbt_remote)
+if (MSVC)
+    target_compile_options(live_compatibility_probe PRIVATE /UQT_NO_CAST_FROM_ASCII /UQT_NO_CAST_TO_ASCII /UQT_NO_CAST_FROM_BYTEARRAY /UQT_USE_QSTRINGBUILDER)
+else()
+    target_compile_options(live_compatibility_probe PRIVATE -UQT_NO_CAST_FROM_ASCII -UQT_NO_CAST_TO_ASCII -UQT_NO_CAST_FROM_BYTEARRAY -UQT_USE_QSTRINGBUILDER)
+endif()
 target_compile_definitions(theme_checks PRIVATE "QBITRA_TEST_RCC=\"$<TARGET_FILE:Qt6::rcc>\"")
-target_compile_definitions(desktop_checks PRIVATE "QBITRA_EXPECTED_VERSION=\"${QBITRA_VERSION}\"")
+target_include_directories(desktop_checks PRIVATE "${PROJECT_BINARY_DIR}/generated")
+target_compile_definitions(desktop_checks PRIVATE
+    "QBITRA_EXPECTED_VERSION=\"${QBITRA_VERSION}\""
+    "QBITRA_TEST_BUILD_INFO=\"${PROJECT_BINARY_DIR}/build-info.json\"")
+target_compile_definitions(options_interface_checks PRIVATE
+    "QBITRA_OPTIONS_UI_PATH=\"${PROJECT_SOURCE_DIR}/src/gui/optionsdialog.ui\""
+    "QBITRA_OPTIONS_LONG_TEXT_QM=\"${CMAKE_CURRENT_BINARY_DIR}/language_pack_checks/translations/qbitra_layout_long.qm\"")
+
+find_package(Python3 QUIET COMPONENTS Interpreter)
+if (Python3_Interpreter_FOUND)
+    add_test(NAME legal_source_checks COMMAND "${Python3_EXECUTABLE}" -I
+        "${CMAKE_CURRENT_SOURCE_DIR}/legal_source_checks.py")
+    set_tests_properties(legal_source_checks PROPERTIES TIMEOUT 90)
+endif()
 
 function(test_catalog target source output)
     set(catalog "${CMAKE_CURRENT_BINARY_DIR}/${target}/translations/${output}.qm")
@@ -62,6 +88,7 @@ get_property(catalogs GLOBAL PROPERTY qbitra_test_catalogs)
 add_custom_target(qbitra_test_catalogs ALL DEPENDS ${catalogs})
 add_dependencies(language_pack_checks qbitra_test_catalogs)
 add_dependencies(parity_ui_checks qbitra_test_catalogs)
+add_dependencies(options_interface_checks qbitra_test_catalogs)
 if (NOT QBITRA_PERFORMANCE_TESTS)
     set_tests_properties(transfer_performance_probe live_transfer_performance_probe PROPERTIES DISABLED TRUE)
 endif()

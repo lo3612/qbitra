@@ -50,6 +50,11 @@ void Remote::StatusBar::setCommandReady(const bool ready)
     m_upSpeedLbl->setEnabled(ready);
 }
 
+void Remote::StatusBar::refreshFormattedValues()
+{
+    refresh();
+}
+
 void Remote::StatusBar::setInformationVisible(const bool freeSpace, const bool externalIP)
 {
     m_freeDiskSpaceLbl->setVisible(freeSpace);

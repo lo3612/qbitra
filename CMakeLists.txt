@@ -4,7 +4,7 @@
 # Derived from the qBittorrent build configuration; Qbitra adaptations, 2026-11-25.
 
 cmake_minimum_required(VERSION 3.21 FATAL_ERROR)
-project(Qbitra VERSION 0.1.1 DESCRIPTION "A native Qt remote client for qBittorrent WebAPI" LANGUAGES CXX)
+project(Qbitra VERSION 0.1.2 DESCRIPTION "A native Qt remote client for qBittorrent WebAPI" LANGUAGES CXX)
 # Approved releases use an empty suffix; development builds retain a dev suffix.
 set(QBITRA_VERSION_SUFFIX "")
 set(QBITRA_VERSION "${PROJECT_VERSION}${QBITRA_VERSION_SUFFIX}")
@@ -24,8 +24,10 @@ if (Git_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/.git")
         set(QBITRA_SOURCE_DIRTY "false")
     endif()
 endif()
+include("${CMAKE_CURRENT_LIST_DIR}/cmake/upstream-reference.cmake")
 string(TIMESTAMP QBITRA_CONFIGURED_AT "%Y-%m-%dT%H:%M:%SZ" UTC)
 configure_file(cmake/build-info.json.in build-info.json @ONLY)
+configure_file(cmake/qbitra_upstream.h.in generated/qbitra_upstream.h @ONLY)
 if (WIN32)
     enable_language(RC)
 endif()

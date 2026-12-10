@@ -11,6 +11,8 @@
 #include <QFileInfo>
 #include <QGroupBox>
 #include <QLabel>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLineEdit>
 #include <QPalette>
 #include <QProcess>
@@ -62,6 +64,13 @@ private slots:
     void ownedActionIconsFollowTheme();
     void bundleIsolation();
     void paletteEditorAndOptions();
+    void cleanup();
+    void defaultStorePreservesUnknownAndConflicts();
+    void defaultStoreFaults_data();
+    void defaultStoreFaults();
+    void defaultStoreCleanupRecovery();
+    void defaultThemePublication();
+    void draftOnlyEditor();
 private:
     QTemporaryDir m_temporary;
 };
@@ -273,6 +282,287 @@ void ThemeChecks::paletteEditorAndOptions()
     QCOMPARE(manager->customThemePath(), folder);
     manager->setTheme(false, {}, false);
     QVERIFY(manager->storeDefaultTheme({}, {}, {}, {}, &error));
+}
+
+void ThemeChecks::cleanup()
+{
+    Remote::DefaultThemeStore::failNextForTesting(Remote::DefaultThemeStore::Fault::None);
+}
+
+void ThemeChecks::defaultStorePreservesUnknownAndConflicts()
+{
+    using namespace Remote;
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+    const QString root = temporary.filePath(u"default"_s);
+    QVERIFY(writeFile(root + u"/config.json"_s,
+        R"({"future":{"array":[1,true,"x"]},"colors.light":{"Future.Color":{"opaque":true},"Palette.Highlight":"#123456"},"colors":{"Future.Common":"unknown"}})"));
+    QVERIFY(writeFile(root + u"/icons/light/future.svg"_s, "unmanaged opaque bytes"));
+    QVERIFY(writeFile(root + u"/stylesheet.qss"_s, "/* unmanaged stylesheet */"));
+    DefaultThemeStore store(root);
+    DefaultThemeDraft baseline;
+    QString error;
+    QVERIFY2(store.load(&baseline, &error), qPrintable(error));
+    auto draft = baseline;
+    draft.lightColors.insert(u"Palette.Highlight"_s, QColor(u"#abcdef"));
+    draft.lightIcons.insert(u"torrent-start"_s, {icon, "svg"});
+    auto transaction = store.prepare(draft, baseline.baselineSnapshot, &error);
+    QVERIFY2(transaction, qPrintable(error));
+    // An abandoned prepared transaction does not alter formal storage.
+    DefaultThemeDraft blocked;
+    QVERIFY(!store.load(&blocked, &error));
+    QVERIFY(error.contains(u"in progress"));
+    transaction.reset();
+    QVERIFY2(store.load(&blocked, &error), qPrintable(error));
+    QVERIFY(blocked == baseline);
+    QVERIFY(blocked.baselineSnapshot == baseline.baselineSnapshot);
+    QVERIFY(!QFileInfo::exists(root + u".stage"_s));
+    QVERIFY(!QFileInfo::exists(root + u".journal"_s));
+    transaction = store.prepare(draft, baseline.baselineSnapshot, &error);
+    QVERIFY2(transaction, qPrintable(error));
+    QVERIFY2(transaction->commit(&error), qPrintable(error));
+    const auto resultingSnapshot = transaction->draft().baselineSnapshot;
+    transaction.reset();
+    DefaultThemeDraft loaded;
+    QVERIFY2(store.load(&loaded, &error), qPrintable(error));
+    QVERIFY(loaded == draft);
+    QVERIFY(loaded.baselineSnapshot == resultingSnapshot);
+    QFile file(root + u"/config.json"_s);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const auto object = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    QVERIFY(object.value(u"future"_s).toObject().contains(u"array"_s));
+    QVERIFY(object.value(u"colors.light"_s).toObject().value(u"Future.Color"_s).isObject());
+    QCOMPARE(object.value(u"colors"_s).toObject().value(u"Future.Common"_s).toString(), u"unknown"_s);
+    for (const QString &unmanagedPath : {u"/icons/light/future.svg"_s, u"/stylesheet.qss"_s})
+    {
+        QFile unmanaged(root + unmanagedPath);
+        QVERIFY(unmanaged.open(QIODevice::ReadOnly));
+        QCOMPARE(unmanaged.readAll(), unmanagedPath.contains(u"stylesheet")
+            ? QByteArray("/* unmanaged stylesheet */") : QByteArray("unmanaged opaque bytes"));
+    }
+    QVERIFY(!store.prepare(draft, baseline.baselineSnapshot, &error));
+    QVERIFY(error.contains(u"changed outside"));
+    QVERIFY(!store.prepare(draft, {}, &error));
+    // A non-cooperating writer after prepare must also cause a conflict.
+    transaction = store.prepare(loaded, loaded.baselineSnapshot, &error);
+    QVERIFY2(transaction, qPrintable(error));
+    QVERIFY(writeFile(root + u"/new-unmanaged.txt"_s, "external change"));
+    QVERIFY(!transaction->commit(&error));
+    transaction.reset();
+    QVERIFY(QFileInfo::exists(root + u"/new-unmanaged.txt"_s));
+    auto invalid = loaded;
+    invalid.lightIcons.insert(u"../escape"_s, {icon, "svg"});
+    QVERIFY2(store.load(&loaded, &error), qPrintable(error));
+    QVERIFY(!store.prepare(invalid, loaded.baselineSnapshot, &error));
+    QVERIFY(!QFileInfo::exists(root + u".stage"_s));
+    QVERIFY(!QFileInfo::exists(root + u".journal"_s));
+    invalid = loaded;
+    invalid.lightIcons.insert(u"torrent-start"_s, {"not an image", "svg"});
+    QVERIFY(!store.prepare(invalid, loaded.baselineSnapshot, &error));
+    QVERIFY(!QFileInfo::exists(root + u".journal"_s));
+}
+
+void ThemeChecks::defaultStoreFaults_data()
+{
+    QTest::addColumn<int>("fault");
+    QTest::addColumn<bool>("existing");
+    using Fault = Remote::DefaultThemeStore::Fault;
+    for (const bool existing : {false, true})
+    {
+        for (const Fault fault : {Fault::StageWrite, Fault::JournalWrite, Fault::BackupRename,
+            Fault::InstallRename, Fault::CommitMarker, Fault::Rollback})
+        {
+            if (!existing && fault == Fault::BackupRename)
+                continue;
+            QTest::newRow(qPrintable(QString::number(static_cast<int>(fault)) + (existing ? u"-existing"_s : u"-new"_s)))
+                << static_cast<int>(fault) << existing;
+        }
+    }
+}
+
+void ThemeChecks::defaultStoreFaults()
+{
+    using namespace Remote;
+    QFETCH(int, fault);
+    QFETCH(bool, existing);
+    const auto point = static_cast<DefaultThemeStore::Fault>(fault);
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+    const QString root = temporary.filePath(u"default"_s);
+    if (existing)
+    {
+        QVERIFY(writeFile(root + u"/config.json"_s, R"({"colors.dark":{"Palette.Highlight":"#123456"},"unknown":true})"));
+        QVERIFY(writeFile(root + u"/icons/dark/torrent-start.svg"_s, icon));
+    }
+    DefaultThemeStore store(root);
+    DefaultThemeDraft baseline;
+    QString error;
+    QVERIFY2(store.load(&baseline, &error), qPrintable(error));
+    auto draft = baseline;
+    draft.darkColors.insert(u"Palette.Highlight"_s, QColor(u"#987654"));
+    draft.darkIcons.insert(u"torrent-start"_s, {QByteArray(icon).replace("blue", "red"), "svg"});
+    DefaultThemeStore::failNextForTesting(point);
+    auto transaction = store.prepare(draft, baseline.baselineSnapshot, &error);
+    if (point == DefaultThemeStore::Fault::StageWrite || point == DefaultThemeStore::Fault::JournalWrite)
+        QVERIFY(!transaction);
+    else
+    {
+        QVERIFY2(transaction, qPrintable(error));
+        QVERIFY(!transaction->commit(&error));
+    }
+    QVERIFY(!error.isEmpty());
+    transaction.reset();
+    if (point == DefaultThemeStore::Fault::Rollback)
+        QVERIFY(QFileInfo::exists(root + u".journal"_s));
+    // Loading performs restart recovery without publishing the staged partial candidate.
+    DefaultThemeDraft recovered;
+    QVERIFY2(store.load(&recovered, &error), qPrintable(error));
+    QVERIFY(recovered == baseline);
+    QVERIFY(recovered.baselineSnapshot == baseline.baselineSnapshot);
+    QCOMPARE(QFileInfo::exists(root), existing);
+    QVERIFY(!QFileInfo::exists(root + u".stage"_s));
+    QVERIFY(!QFileInfo::exists(root + u".backup"_s));
+    QVERIFY(!QFileInfo::exists(root + u".journal"_s));
+}
+
+void ThemeChecks::defaultStoreCleanupRecovery()
+{
+    using namespace Remote;
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+    const QString root = temporary.filePath(u"default"_s);
+    QVERIFY(writeFile(root + u"/config.json"_s, "{\"old\":true}"));
+    DefaultThemeStore store(root);
+    DefaultThemeDraft draft;
+    QString error;
+    QVERIFY2(store.load(&draft, &error), qPrintable(error));
+    draft.lightColors.insert(u"Palette.Highlight"_s, QColor(u"#637284"));
+    auto transaction = store.prepare(draft, draft.baselineSnapshot, &error);
+    QVERIFY2(transaction, qPrintable(error));
+    DefaultThemeStore::failNextForTesting(DefaultThemeStore::Fault::Cleanup);
+    QVERIFY2(transaction->commit(&error), qPrintable(error));
+    transaction.reset();
+    QVERIFY(QFileInfo::exists(root + u".backup"_s));
+    QVERIFY(QFileInfo::exists(root + u".journal"_s));
+    DefaultThemeDraft recovered;
+    QVERIFY2(store.load(&recovered, &error), qPrintable(error));
+    QVERIFY(recovered == draft);
+    QVERIFY(!QFileInfo::exists(root + u".backup"_s));
+    QVERIFY(!QFileInfo::exists(root + u".journal"_s));
+    // Reject malformed journals, preserving all recovery evidence and current data.
+    QVERIFY(writeFile(root + u".journal"_s, "installing:1/../../elsewhere"));
+    QVERIFY(!store.load(&recovered, &error));
+    QVERIFY(QFileInfo::exists(root + u"/config.json"_s));
+    QVERIFY(QFileInfo::exists(root + u".journal"_s));
+}
+
+void ThemeChecks::defaultThemePublication()
+{
+    using namespace Remote;
+    auto *manager = UIThemeManager::instance();
+    manager->setTheme(false, {}, false);
+    DefaultThemeDraft baseline;
+    QString error;
+    QVERIFY2(manager->loadDefaultThemeDraft(&baseline, &error), qPrintable(error));
+    auto draft = baseline;
+    draft.darkColors.insert(u"Palette.Highlight"_s, QColor(u"#466688"));
+    draft.darkIcons.insert(u"torrent-start"_s, {icon, "svg"});
+    QSignalSpy changed(manager, &UIThemeManager::themeChanged);
+    auto transaction = manager->prepareDefaultTheme(draft, baseline.baselineSnapshot, &error);
+    QVERIFY2(transaction, qPrintable(error));
+    QCOMPARE(changed.size(), 0);
+    DefaultThemeStore::failNextForTesting(DefaultThemeStore::Fault::InstallRename);
+    QVERIFY(!manager->commitDefaultTheme(*transaction, &error));
+    QCOMPARE(changed.size(), 0);
+    QVERIFY(manager->defaultThemeSnapshot() == baseline.baselineSnapshot);
+    transaction.reset();
+    transaction = manager->prepareDefaultTheme(draft, baseline.baselineSnapshot, &error);
+    QVERIFY2(transaction, qPrintable(error));
+    QVERIFY2(manager->commitDefaultTheme(*transaction, &error), qPrintable(error));
+    QCOMPARE(changed.size(), 1);
+    QCOMPARE(manager->defaultThemeColor(u"Palette.Highlight"_s, ThemeColorMode::Dark), QColor(u"#466688"));
+    QVERIFY(!manager->commitDefaultTheme(*transaction, &error));
+    QCOMPARE(changed.size(), 1);
+    transaction.reset();
+    Remote::setColorScheme(ColorScheme::Dark);
+    const auto previousIcon = manager->icon(u"torrent-start"_s).pixmap(16, 16).toImage();
+    const QString root = manager->defaultThemeDirectory();
+    QFile configFile(root + u"/config.json"_s);
+    QVERIFY(configFile.open(QIODevice::ReadOnly));
+    const QByteArray previousConfig = configFile.readAll();
+    configFile.close();
+    QVERIFY(writeFile(root + u"/config.json"_s, "invalid JSON"));
+    DefaultThemeDraft untouched = draft;
+    QVERIFY(!manager->loadDefaultThemeDraft(&untouched, &error));
+    QVERIFY(untouched == draft);
+    // Initialization must keep the old caches after an unsuccessful load.
+    manager->initialize(nullptr);
+    QCOMPARE(manager->defaultThemeColor(u"Palette.Highlight"_s, ThemeColorMode::Dark), QColor(u"#466688"));
+    QCOMPARE(manager->icon(u"torrent-start"_s).pixmap(16, 16).toImage(), previousIcon);
+    QVERIFY(writeFile(root + u"/config.json"_s, previousConfig));
+    QVERIFY2(manager->loadDefaultThemeDraft(&draft, &error), qPrintable(error));
+    baseline.baselineSnapshot = draft.baselineSnapshot;
+    transaction = manager->prepareDefaultTheme(baseline, draft.baselineSnapshot, &error);
+    QVERIFY2(transaction, qPrintable(error));
+    QVERIFY2(manager->commitDefaultTheme(*transaction, &error), qPrintable(error));
+}
+
+void ThemeChecks::draftOnlyEditor()
+{
+    using namespace Remote;
+    auto *manager = UIThemeManager::instance();
+    DefaultThemeDraft baseline;
+    QString error;
+    QVERIFY2(manager->loadDefaultThemeDraft(&baseline, &error), qPrintable(error));
+    auto draft = baseline;
+    draft.lightColors.insert(u"Palette.Highlight"_s, QColor(u"#2679ab"));
+    const QString source = m_temporary.filePath(u"draft-icon.svg"_s);
+    QVERIFY(writeFile(source, icon));
+    DefaultThemeIcon frozen;
+    QVERIFY2(DefaultThemeStore::readIcon(source, &frozen, &error), qPrintable(error));
+    draft.lightIcons.insert(u"torrent-start"_s, frozen);
+    QVERIFY(QFile::remove(source));
+    auto same = draft;
+    same.baselineSnapshot.fingerprint = "different metadata";
+    QVERIFY(same == draft);
+    QSignalSpy changed(manager, &UIThemeManager::themeChanged);
+    UIThemeDialog accepted(draft);
+    accepted.accept();
+    QCOMPARE(accepted.result(), int(QDialog::Accepted));
+    QVERIFY(accepted.draft() == draft);
+    // The accepted draft is copied, not a reference to cells or external file paths.
+    const DefaultThemeDraft result = accepted.draft();
+    UIThemeDialog reopened(result);
+    reopened.accept();
+    QVERIFY(reopened.draft() == draft);
+    UIThemeDialog canceled(result);
+    const auto buttons = canceled.findChildren<QPushButton *>();
+    for (auto *button : buttons)
+    {
+        if (button->accessibleName().startsWith(u"Palette.Highlight ("))
+        {
+            QVERIFY(!button->actions().isEmpty());
+            button->actions().first()->trigger();
+        }
+    }
+    canceled.reject();
+    QVERIFY(canceled.draft() == draft);
+    QCOMPARE(changed.size(), 0);
+    DefaultThemeDraft disk;
+    QVERIFY2(manager->loadDefaultThemeDraft(&disk, &error), qPrintable(error));
+    QVERIFY(disk.baselineSnapshot == baseline.baselineSnapshot);
+    QSettings settings(m_temporary.filePath(u"draft-only.ini"_s), QSettings::IniFormat);
+    settings.setValue(u"GUI/UIThemeDialog/Size"_s, QSize(800, 600));
+    const auto keys = settings.allKeys();
+    {
+        UIThemeDialog legacy(&settings);
+        legacy.resize(900, 700);
+        legacy.accept();
+    }
+    QCOMPARE(settings.allKeys(), keys);
+    QCOMPARE(settings.value(u"GUI/UIThemeDialog/Size"_s).toSize(), QSize(800, 600));
+    QCOMPARE(changed.size(), 0);
 }
 
 QTEST_MAIN(ThemeChecks)

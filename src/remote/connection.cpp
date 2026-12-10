@@ -906,7 +906,8 @@ quint64 Remote::Connection::setTorrentCategory(const QStringList &ids, const QSt
         emit commandFailed(requestID, Failure::Unsupported, tr("Choose an existing category, or clear the category."));
         return requestID;
     }
-    sendCommand(requestID, *endpoint, {{u"hashes"_s, uniqueIDs->join(u'|')}, {u"category"_s, category}});
+    const QString categoryParameter = m_profile->supportsLegacy(LegacyFeature::SetLabel) ? u"label"_s : u"category"_s;
+    sendCommand(requestID, *endpoint, {{u"hashes"_s, uniqueIDs->join(u'|')}, {categoryParameter, category}});
     return requestID;
 }
 
@@ -1160,17 +1161,25 @@ quint64 Remote::Connection::addTorrents(const QStringList &urls, const QStringLi
 
     const bool v2 = m_profile->family() == APIFamily::V2;
     const auto api = m_profile->apiVersion();
-    const bool latestOptions = v2 && api >= QVersionNumber(2, 16, 2);
-    const bool unsupportedOptions = ((!options.category.isEmpty() || options.sequentialDownload || options.firstLastPiecePriority) && !v2)
+    const bool legacy = !v2;
+    const bool legacyPaused = legacy && m_profile->supportsLegacy(LegacyFeature::AddPaused);
+    const bool legacySkipChecking = legacy && m_profile->supportsLegacy(LegacyFeature::AddSkipChecking);
+    const bool legacyCategory = legacy && m_profile->supports(Feature::AddCategory);
+    const bool unsupportedOptions = ((!options.category.isEmpty() && !m_profile->supports(Feature::AddCategory))
+        || ((!v2) && (options.sequentialDownload || options.firstLastPiecePriority))
         || (!options.tags.isEmpty() && !m_profile->supports(Feature::AddTorrentTags))
         || (options.automaticManagement.has_value() && !m_profile->supports(Feature::ExplicitAddSavePath))
-        || ((!options.rename.isEmpty() || !options.stopCondition.isEmpty() || options.forced) && !latestOptions)
+        || ((!options.rename.isEmpty() && !m_profile->supports(Feature::AddRename))
+            || (!options.stopCondition.isEmpty() && !m_profile->supports(Feature::AddStopCondition))
+            || (options.forced && !m_profile->supports(Feature::AddForced)))
         || (!options.contentLayout.isEmpty() && (!v2 || api < QVersionNumber(2, 7, 0)))
         || (options.addToTopOfQueue && (!v2 || m_profile->applicationVersion() < QVersionNumber(4, 6, 0)))
-        || (options.seedMode && !v2)
+        || (options.seedMode && !(v2 || legacySkipChecking))
+        || (options.rootFolder.has_value() && !m_profile->supportsLegacy(LegacyFeature::AddRootFolder))
         || (!options.downloader.isEmpty() && (!v2 || api < QVersionNumber(2, 16, 0)))
         || ((options.useDownloadPath.has_value() || !options.downloadPath.isEmpty())
-            && !m_profile->supports(Feature::ExplicitTorrentDownloadPath));
+            && !m_profile->supports(Feature::ExplicitTorrentDownloadPath))
+        || (options.stopped.has_value() && legacy && !legacyPaused));
     const bool invalidOptions = (!options.contentLayout.isEmpty() && !QStringList {u"Original"_s, u"Subfolder"_s, u"NoSubfolder"_s}.contains(options.contentLayout))
         || (!options.stopCondition.isEmpty() && !QStringList {u"None"_s, u"MetadataReceived"_s, u"FilesChecked"_s}.contains(options.stopCondition))
         || options.rename.contains(QChar::Null) || options.category.contains(QChar::Null)
@@ -1180,6 +1189,20 @@ quint64 Remote::Connection::addTorrents(const QStringList &urls, const QStringLi
     if (unsupportedOptions || invalidOptions)
     {
         emit torrentAddFailed(requestID, Failure::Unsupported, tr("The selected add options are invalid or unavailable for this server."));
+        return requestID;
+    }
+    if (legacy && !files && !m_profile->supportsLegacy(LegacyFeature::DownloadMultipart))
+    {
+        QMap<QString, QString> parameters {{u"urls"_s, sources.join(u'\n')}};
+        if (options.stopped && legacyPaused)
+            parameters.insert(u"paused"_s, *options.stopped ? u"true"_s : u"false"_s);
+        if (!options.category.isEmpty() && legacyCategory)
+            parameters.insert(m_profile->supportsLegacy(LegacyFeature::SetLabel) ? u"label"_s : u"category"_s, options.category);
+        if (options.seedMode && legacySkipChecking)
+            parameters.insert(u"skip_checking"_s, u"true"_s);
+        if (options.rootFolder && m_profile->supportsLegacy(LegacyFeature::AddRootFolder))
+            parameters.insert(u"root_folder"_s, *options.rootFolder ? u"true"_s : u"false"_s);
+        sendLegacyURLAdd(requestID, *endpoint, parameters);
         return requestID;
     }
     auto multipart = std::make_unique<QHttpMultiPart>(QHttpMultiPart::FormDataType);
@@ -1202,7 +1225,7 @@ quint64 Remote::Connection::addTorrents(const QStringList &urls, const QStringLi
 
     if (options.stopped)
         textPart(m_profile->stoppedParameter().toLatin1(), *options.stopped ? u"true"_s : u"false"_s);
-    if (!options.category.isEmpty()) textPart("category", options.category);
+    if (!options.category.isEmpty()) textPart(m_profile->supportsLegacy(LegacyFeature::SetLabel) ? "label" : "category", options.category);
     if (!options.tags.isEmpty()) textPart("tags", options.tags.join(u','));
     if (options.automaticManagement) textPart("autoTMM", *options.automaticManagement ? u"true"_s : u"false"_s);
     if (options.useDownloadPath.has_value())
@@ -1219,7 +1242,8 @@ quint64 Remote::Connection::addTorrents(const QStringList &urls, const QStringLi
     if (!options.stopCondition.isEmpty()) textPart("stopCondition", options.stopCondition);
     if (options.sequentialDownload) textPart("sequentialDownload", u"true"_s);
     if (options.firstLastPiecePriority) textPart("firstLastPiecePrio", u"true"_s);
-    if (options.seedMode) textPart(api >= QVersionNumber(2, 16, 0) ? "seedMode" : "skip_checking", u"true"_s);
+    if (options.seedMode) textPart(v2 ? (api >= QVersionNumber(2, 16, 0) ? "seedMode" : "skip_checking") : "skip_checking", u"true"_s);
+    if (options.rootFolder && m_profile->supportsLegacy(LegacyFeature::AddRootFolder)) textPart("root_folder", *options.rootFolder ? u"true"_s : u"false"_s);
     if (options.addToTopOfQueue) textPart("addToTopOfQueue", u"true"_s);
     if (options.forced) textPart("forced", u"true"_s);
     if (!options.filePriorities.isEmpty())
@@ -1281,6 +1305,34 @@ quint64 Remote::Connection::addTorrents(const QStringList &urls, const QStringLi
     return requestID;
 }
 
+void Remote::Connection::sendLegacyURLAdd(const quint64 requestID, const QString &endpoint,
+                                            const QMap<QString, QString> &parameters)
+{
+    const QStringList sources = parameters.value(u"urls"_s).split(u'\n');
+    const bool unreliableHTTP = std::any_of(sources.cbegin(), sources.cend(), [](const QString &source)
+        {
+            return source.startsWith(u"http://", Qt::CaseInsensitive)
+                || source.startsWith(u"https://", Qt::CaseInsensitive);
+        });
+    request(endpoint, true, parameters, [this, requestID, unreliableHTTP](const Response &response)
+    {
+        const quint64 generation = m_generation;
+        const QByteArray text = response.data.trimmed();
+        if ((response.status == 200) && (text == "Ok."))
+            emit torrentAddFinished(requestID, AddTorrentResult {});
+        else if ((response.status == 200) && (text == "Fails.") && unreliableHTTP)
+            emit torrentAddFinished(requestID, AddTorrentResult {.disposition = AddTorrentResult::Disposition::Unconfirmed});
+        else if ((response.status == 200) && (text == "Fails."))
+            emit torrentAddFailed(requestID, Failure::HTTP,
+                tr("The server did not accept the torrent sources."));
+        else
+            emit torrentAddFailed(requestID, response.failure(), response.failureMessage(
+                tr("The add request failed and was not retried. Check the remote task list before submitting again.")));
+        if (generation == m_generation)
+            refresh();
+    });
+}
+
 void Remote::Connection::sendTorrentAdd(const quint64 requestID, const QString &endpoint, std::unique_ptr<QHttpMultiPart> multipart,
                                        const bool structured, const bool legacyUpload, const bool unreliableHTTP,
                                        std::shared_ptr<TorrentUploads> remainingUploads)
@@ -1296,7 +1348,7 @@ void Remote::Connection::sendTorrentAdd(const quint64 requestID, const QString &
             {
                 result = structuredAddResult(response.data, response.status);
             }
-            else if ((response.status == 200) && (legacyUpload ? response.data.isEmpty() : (text == "Ok.")))
+            else if ((response.status == 200) && ((text == "Ok.") || (legacyUpload && response.data.isEmpty())))
             {
                 result = AddTorrentResult {};
             }

@@ -17,9 +17,9 @@ directions are supplied next to the binary and the distributor ensures the
 corresponding source remains available. A maintainer profile or moving branch
 does not replace these versioned source artifacts.
 
-For Qbitra 0.1.1 the source artifacts are:
+For Qbitra 0.1.2 the source artifacts are:
 
-- `Qbitra-0.1.1-source.zip`, including code, editable SVG resources, forms,
+- `Qbitra-0.1.2-source.zip`, including code, editable SVG resources, forms,
   translations, license texts and the build/package scripts.
 - `qtbase-025bdad181de241e81bf853c8a2d7bf3d19261a9.tar.gz`.
 - `qtsvg-883a58532078d003cefef0a549bfe9f885ce41f5.tar.gz`.
@@ -36,14 +36,34 @@ neither is claimed by the source-archive preparation tool.
 
 ## Project and releases
 
-The project repository is <https://github.com/lo3612/qbitra>. Qbitra is based on
-qBittorrent `release-5.3.0`, commit
-`9213075dd5f7b352208361c6a84c1c115efc898e`. The `v0.1.1` tag and matching source
-archive identify the release source; `main` is the development branch.
+The project repository is <https://github.com/lo3612/qbitra>. Qbitra's
+historical source import is qBittorrent `release-5.3.0`, commit
+`9213075dd5f7b352208361c6a84c1c115efc898e`. This provenance remains unchanged.
+The stable reference for remote-client adaptations is qBittorrent 5.3.1 /
+WebAPI 2.16.2 from <https://github.com/qbittorrent/qBittorrent>, tag
+`release-5.3.1`, annotated tag object
+`a9c7d3a041c82b86d54e11a80f9ad481a1d8756d`, peeled release commit
+`f3cfbccd42dc07e7aa174b525f6d6dfd2d0595a0`. A reference pin does not mean the
+full upstream release was imported or all its WebAPI behavior was validated.
+
+The matching Qbitra source archive identifies the delivered release source;
+`main` is the development branch. Generated `build-info.json` retains the
+historical SHA string in `upstreamBaseline` and adds separate `historicalImport`
+and `stableUpstreamReference` records. Its Qbitra source revision, working-tree
+state and configure time describe the client build, not the connected server.
+See [the upstream reference](upstream-reference.md) for scope and validation
+limits; it is a supporting provenance document, not a replacement license.
+
+Preserve original copyright, license and contributor attribution, including
+`AUTHORS`, the retained upstream legal texts and third-party notices. Do not
+replace those originals or their historical source hashes with 5.3.1 reference
+material. Qbitra additions and modifications must remain distinguishable from
+the retained upstream work.
 
 Publish the Windows archive with all corresponding-source artifacts listed
 above. `SHA256SUMS` must cover the actual downloadable files. Keep source and
-build materials available alongside the binary.
+build materials available alongside the binary. Do not rewrite published tags
+or replace existing release assets for a reference or notice correction.
 
 The Windows executable is unsigned. Its product and version properties do not
 establish a verified publisher identity.

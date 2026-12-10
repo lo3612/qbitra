@@ -7,51 +7,35 @@
 <p align="center">A native Qt desktop client for remote qBittorrent servers</p>
 
 <p align="center">
-  <a href="CMakeLists.txt"><img src="https://img.shields.io/badge/version-0.1.1-blue" alt="Release version 0.1.1"></a>
+  <a href="CMakeLists.txt"><img src="https://img.shields.io/badge/version-0.1.2-blue" alt="Release version 0.1.2"></a>
   <a href="COPYING"><img src="https://img.shields.io/badge/Qbitra%20code-GPL--3.0--or--later-blue" alt="Qbitra code: GPL-3.0-or-later"></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/lo3612/qbitra">Source</a> ·
-  <a href="https://github.com/lo3612/qbitra/releases">Releases</a> ·
-  <a href="doc/distribution.md">Distribution and licenses</a>
+  <a href="https://github.com/lo3612/qbitra/releases">Releases</a>
 </p>
 
 Qbitra manages an existing qBittorrent server through its WebAPI. It brings saved
 connections, torrent controls and server settings into a Qt Widgets desktop
 interface, with English and Simplified Chinese support.
 
-The current approved release is **0.1.1**, promoted from
-**0.1.1-dev.20261202.6** on **2026-12-02**. Local release approval and packaging
-do not publish a GitHub Release or create a tag. See the
-[development notes](doc/development.md) and [change log](doc/changelog.md) for
-fixes, regression checks and known limitations.
-
-This build follows a project-wide source audit, removes inactive local-engine
-branches and unused interfaces, shares validation and lookup logic, and fixes
-remote paths, sorting, status refresh and other edge cases.
-
 Downloads, seeding, RSS automation and torrent creation run on the connected
 server. Save paths and watched folders also refer to that server. Qbitra does
 not run a local torrent engine.
 
-On WebAPI 2.14.0+, preview one torrent before adding and press **F2** on a file
-or folder to configure its name. Qbitra adds it stopped, verifies the new task
-and each renamed path, then applies the selected start state without changing
-the info-hash. **Help → Server capabilities…** documents 108 useful capabilities
-and boundaries across the supported 4.x/5.x server families, including version
-requirements, themed icons, usage and configuration limits.
+![Qbitra 0.1.2 dark interface with torrent list and details for the selected transfer](doc/images/gui.png)
 
-![Qbitra 0.1.0: current dark interface with torrent list, connection controls and torrent details](doc/images/gui.png)
-
-*Qbitra 0.1.0 interface on Windows, using synthetic demo transfers and a local
-demo server. The screenshot contains no real download history or credentials.*
+*Qbitra 0.1.2 interface on Windows with synthetic demo transfers from a local
+demo server and the Linux desktop image selected. No real download history or
+credentials are shown.*
 
 ## Contents
 
 [Features](#features) · [Install](#install) · [Connect](#connect) ·
-[Build from source](#build-from-source) · [Compatibility](#compatibility) ·
-[Distribution](#distribution) · [Contributing](#contributing) · [License](#license)
+[Data and settings](#data-and-settings) · [Build from source](#build-from-source) ·
+[Compatibility](#compatibility) · [Distribution](#distribution) ·
+[Contributing](#contributing) · [License](#license)
 
 ## Features
 
@@ -60,6 +44,10 @@ demo server. The screenshot contains no real download history or credentials.*
   and speed history in the same window.
 - On WebAPI 2.6.2+, filter and select several server tags when adding torrent
   files or links, while retaining manually entered tag names.
+- Preview a torrent before adding; on WebAPI 2.14.0+ rename files or folders
+  with **F2**.
+- Review 108 documented server capabilities and limits in
+  **Help → Server capabilities…**.
 - Browse server search results, manage search plugins and RSS rules, and
   reopen existing torrent creation tasks where the connected WebAPI supports
   those operations.
@@ -72,17 +60,25 @@ demo server. The screenshot contains no real download history or credentials.*
 
 ## Install
 
-The project's [Releases page](https://github.com/lo3612/qbitra/releases)
-is the download location for published builds. The Windows x64 package for this
-version is named `Qbitra-0.1.1-windows-x64.zip`.
+Download `Qbitra-0.1.2-windows-x64.zip` from the
+[Releases page](https://github.com/lo3612/qbitra/releases).
 
 1. Install Microsoft's [x64 Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe).
-2. Extract `Qbitra-0.1.1-windows-x64.zip` into a folder.
+2. Extract `Qbitra-0.1.2-windows-x64.zip` into a folder.
 3. Open `Qbitra.exe`. Keep its DLLs, plugins and resources beside it.
 
-The Windows package is portable and does not include an installer. The current
-EXE is unsigned; its Windows file properties include the Qbitra product name
-and version. Release downloads include a `SHA256SUMS` checksum file.
+The Windows package is portable and unsigned; no installer is provided. Release
+downloads include a `SHA256SUMS` checksum file.
+
+Qbitra targets Windows 10 and 11 on x64. Linux and macOS have CMake build entry
+points, but no packages are provided and runtime validation has been Windows-only.
+
+To verify a download, compare its SHA-256 hash with the matching line in
+`SHA256SUMS`:
+
+```powershell
+Get-FileHash .\Qbitra-0.1.2-windows-x64.zip -Algorithm SHA256
+```
 
 ## Connect
 
@@ -105,6 +101,12 @@ Choose **Save and connect**. Once connected, add a torrent file or magnet link.
 Authentication options depend on the server; use its username and password, or
 an API key when supported.
 
+Qbitra validates the server's TLS certificate against the operating system's
+trust store. If a connection reports a certificate error, install a certificate
+the system trusts or use a correctly configured HTTPS reverse proxy; Qbitra does
+not ignore certificate errors. Prefer HTTPS outside a trusted local network,
+because HTTP sends credentials without transport encryption.
+
 ![Qbitra 0.1.0 connection manager with four example profiles](doc/images/connections.png)
 
 *Qbitra 0.1.0 connection manager with synthetic profiles and example addresses.*
@@ -113,20 +115,37 @@ Right-click a saved connection to edit it, make it the default, or delete it.
 Use the server menu in the main window's connection bar to switch profiles or
 return to the connection manager.
 
-Interface options are available in **Tools → Options → Behavior**. Appearance,
+Interface options are available in **Tools → Options → Appearance**. Appearance,
 column widths and other interface preferences are local to Qbitra; torrent
-settings and file operations apply to the connected server.
+settings and file operations apply to the connected server. Number and date
+format can follow the system locale or the interface language, including in
+numeric and date input fields. The interface language option uses the language
+currently loaded, so a language change that still waits for a restart does not
+alter formatting.
 
 To install an additional language, place a compiled `qbitra_<locale>.qm`
 catalog in the `translations` directory next to the executable. An optional
 `qtbase_<locale>.qm` in the same directory translates Qt's standard dialogs.
-Select the language in Behavior and restart Qbitra to apply it.
+Select the language in Appearance and restart Qbitra to apply it. The selection is
+saved immediately; the interface and its number and date formats both change
+after the restart. Saving unrelated options never switches formatting to a
+language pack that failed to load.
 
 ### Customize the interface theme
 
-In **Options → Behavior**, open **Customize UI Theme** to edit colors and icons
+In **Options → Appearance**, open **Customize UI Theme** to edit colors and icons
 for light and dark modes. Palette entries with no override inherit the current
-Qt style. Use the preview to check colors before saving.
+Qt style. Use the preview to check colors before saving. The editor works on a
+draft: **OK** returns the checked edits to Options without writing or applying
+them, and **Cancel** discards only the current editor session.
+
+Options keeps the draft until **Apply** or **OK** saves it. **Apply** keeps the
+window open and makes the saved values the new baseline; **OK** saves and
+closes. **Cancel**, **Esc** or closing Options discards theme edits that were not
+applied. Default-theme files are replaced as a checked collection, so an
+interrupted save leaves either the previous theme or the complete new one.
+**Reload theme** applies the current external theme immediately and is not
+undone by closing Options.
 
 For an external theme, select a `.qbtheme` bundle, a theme folder or its
 `config.json`. The optional `colors` object applies to both modes.
@@ -154,7 +173,21 @@ groups by default.
 `stylesheet.dark.qss` is appended for the active mode. In either stylesheet,
 use `:/uitheme/` to refer to assets relative to the theme root. Icon files in
 `icons/light/` and `icons/dark/` override icons with the same ID in `icons/`.
-After changing the theme files, use **Reload theme** in Behavior to apply them.
+After changing the theme files, use **Reload theme** in Appearance to apply them.
+
+## Data and settings
+
+Qbitra stores interface preferences and server profiles in a local QSettings INI
+file, normally `%APPDATA%\qbitra\RemoteGUI.ini` on Windows. Passwords and API keys
+are not written to that file; they are stored as generic credentials in Windows
+Credential Manager under `Qbitra/RemoteServer/<profile>`. Deleting a profile
+removes its saved credential.
+
+The Windows package is portable: deleting the extracted folder removes the
+application. Profile settings and credentials remain until removed in Qbitra or
+in Windows Credential Manager. Qbitra does not include telemetry or an automatic
+update check; it connects to the qBittorrent server you configure, and external
+links open in your browser only when you choose them.
 
 ## Build from source
 
@@ -183,7 +216,7 @@ be empty. Launch `../qbitra-build/package/Qbitra.exe` after deployment.
 
 Use `-LreleaseExecutable` if `lrelease.exe` is installed separately,
 `-NinjaExecutable` for a separate Ninja installation, and `-Jobs` to control
-build parallelism. The verified Windows build uses Qt **6.12.0** and MSVC **19.44**.
+build parallelism. The release build uses Qt **6.12.0** and MSVC **19.44**.
 
 Add `-BuildTests` to build the regression suite (also requires Qt Test), then run
 `ctest --test-dir ../qbitra-build/out --output-on-failure`. The CTest wrappers
@@ -219,45 +252,50 @@ cmake --build ../qbitra-build/out --parallel 4
 ../qbitra-build/out/src/remote/Qbitra
 ```
 
-These CMake entry points are available, but runtime validation has been performed
-on Windows. Linux and macOS release packages are not provided.
-
 ## Compatibility
 
-The compatibility target is qBittorrent **4.0.0–5.3.0**. Qbitra negotiates the
-server's WebAPI version; available operations depend on that version. This is
-a compatibility target, not a claim that every server version and configuration
-has been tested.
+The stable upstream reference is qBittorrent **5.3.1**, tag `release-5.3.1`,
+with WebAPI **2.16.2**. Qbitra uses two separate adapters:
+
+- **Legacy:** qBittorrent **3.2.x–3.3.x** and **4.0.0–4.0.4** use integer APIs.
+  Only version-gated basic management is available. The qBittorrent **3.1.x**
+  Digest/JSON API is not implemented.
+- **Current:** qBittorrent **4.1+** uses the **WebAPI 2.x** adapter. Qbitra
+  negotiates the reported application and API versions and gates operations
+  per feature; permissions, server settings and installed plugins can impose
+  further limits.
+
+**Help > About > WebAPI Support** summarizes this scope and distinguishes the
+historical source import from the stable reference. **Help > Server
+capabilities…** describes per-feature requirements for the current connection;
+it does not probe endpoints or certify that actions will succeed.
+
+A stable reference is not a full upstream merge or a claim of complete protocol
+support or validation. Earlier isolated loopback live-server probes produced
+partial results, including failures and blocked runs, not a pass-all result for
+the supported range. Qt HTTP fixtures are separate from live validation; 5.3.1 acceptance
+must be recorded separately. WebAPI **2.17.0** remains research-only. Optional
+`engineFullName` display, with an `engineName` fallback, does not establish 2.17
+protocol support. See [the upstream reference](doc/upstream-reference.md) and
+[server workflows and limits](doc/upstream-parity.md).
 
 On Windows, qBittorrent 5.0.0 has a known server-side deletion issue: removing a
 torrent with its contents can leave downloaded files behind.
 
-Qbitra is an independent fork derived from **qBittorrent 5.3.0**, baseline commit
-[`9213075dd5f7b352208361c6a84c1c115efc898e`](https://github.com/qbittorrent/qBittorrent/tree/9213075dd5f7b352208361c6a84c1c115efc898e).
-It is maintained by [lo3612](https://github.com/lo3612) and is not endorsed by the
-qBittorrent project.
+Qbitra is an independent fork. Its historical qBittorrent **5.3.0** source import
+is [`9213075dd5f7b352208361c6a84c1c115efc898e`](https://github.com/qbittorrent/qBittorrent/tree/9213075dd5f7b352208361c6a84c1c115efc898e);
+the stable **5.3.1** reference is peeled release commit
+[`f3cfbccd42dc07e7aa174b525f6d6dfd2d0595a0`](https://github.com/qbittorrent/qBittorrent/tree/f3cfbccd42dc07e7aa174b525f6d6dfd2d0595a0).
+Neither the import history nor original attribution is replaced by the reference
+update. Qbitra is maintained by [lo3612](https://github.com/lo3612) and is not
+endorsed by the qBittorrent project.
 
 ## Distribution
 
-Provide the Windows archive together with its matching Qbitra source archive,
-fixed QtBase/QtSvg source archives, build records and checksums. Required
-revisions and hashes are recorded in
-[source-delivery.json](third_party/qt/source-delivery.json).
-
-See the [distribution requirements](doc/distribution.md) for the complete release
-contents and GitHub publication workflow, and the
-[Qt source build instructions](doc/qt-source-build.md) for dependency sources.
-The source ZIP's contents can form the GitHub repository root; retain the
-upstream baseline, author credits and license notices.
-
-The deployment and packaging scripts check artwork records, bundled license
-documents and Qt DLL provenance against the recorded SDK. Microsoft CRT DLLs
-are not bundled. To check the deployed license documents against the embedded
-copies:
-
-```powershell
-& ../qbitra-build/package/Qbitra.exe --verify-license-bundle ../qbitra-build/package
-```
+Redistributors must include the Windows archive with the matching Qbitra and
+Qt source archives, build records and checksums. See the
+[distribution requirements](doc/distribution.md) and
+[Qt source build instructions](doc/qt-source-build.md).
 
 ## Contributing
 
@@ -265,15 +303,16 @@ Use [Issues](https://github.com/lo3612/qbitra/issues) for Qbitra bugs and
 questions, and [pull requests](https://github.com/lo3612/qbitra/pulls) for
 focused improvements. Include client/server versions, reproduction steps and
 relevant build results. Remove credentials and private data from reports.
-Maintainer review depends on availability.
 
 Follow the surrounding Qt/C++ style. Preserve original copyright and license
-notices, retain SPDX metadata, and check it with `python -m reuse lint`. Report
-a problem upstream only after reproducing it with official qBittorrent.
+notices and retain SPDX metadata. Run `reuse lint` with the optional `reuse`
+package installed in a separate environment. Report a problem upstream only
+after reproducing it with official qBittorrent.
 
-For security issues, use GitHub's **Security → Report a vulnerability** when
-private reporting is enabled. Do not post sensitive vulnerability details in
-public issues.
+For security issues, do not post sensitive details in a public issue. Use
+GitHub's **Security → Report a vulnerability** if private reporting is enabled on
+the repository; otherwise contact the maintainer through the contact information
+on their GitHub profile.
 
 ## License
 
@@ -283,12 +322,13 @@ code is **GPL-3.0-or-later**, with the OpenSSL linking permission described in
 
 Upstream **GPL-2.0-or-later** notices are retained. The current application
 distribution uses GPLv3 and includes a **GPL-3.0-only** Qt translation catalog.
-Third-party components retain their own licenses; see [LICENSES](LICENSES),
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the
-[component license index](third_party/README.md).
+Qt shared libraries and plugins are used under **LGPL-3.0-only**; the full text
+is in [LICENSES/LGPL-3.0-only.txt](LICENSES/LGPL-3.0-only.txt) and the Qt
+notices. Third-party components retain their own licenses; see
+[LICENSES](LICENSES) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Qbitra retains qBittorrent code, forms and resources, with credits in
-[AUTHORS](AUTHORS). Its logo uses qBittorrent artwork by HVS and Atif Afzal,
-recolored by lo3612, under **GPL-2.0-or-later**. Interface screenshots also contain
-that project's interface and third-party artwork; see the
-[artwork credits and terms](third_party/artwork/ARTWORK_NOTICES.txt).
+[AUTHORS](AUTHORS). Its logo uses qBittorrent artwork by HVS and Atif Afzal under
+**GPL-2.0-or-later**; Qbitra's recoloring is **GPL-3.0-or-later**. Interface
+screenshots also contain that project's interface and third-party artwork; see
+the [artwork credits and terms](third_party/artwork/ARTWORK_NOTICES.txt).

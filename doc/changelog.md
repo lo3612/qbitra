@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.1.2 — 2026-12-05
+
+### Fixes and maintenance
+
+- Set qBittorrent 5.3.1 / WebAPI 2.16.2 as the stable adaptation reference,
+  while preserving the historical 5.3.0 source import and Qbitra 0.1.2 version.
+- Rewrite About and add a searchable offline WebAPI support page with actual
+  routes, version gates and client uses. Preserve version-gated basic management
+  for legacy 3.2.x–3.3.x and 4.0.x servers; 3.1.x Digest/JSON remains unsupported.
+- Correct Stats time units to microseconds, adapt metadata source encoding at
+  5.3.1, validate new web-seed URLs without blocking cleanup of old entries,
+  render RSS descriptions as plain text and display optional engineFullName.
+- Keep validation boundaries explicit: the 5.3.1 live smoke was partial and the
+  existing cell-render pixel baseline still fails. See upstream-reference.md.
+- Correct the distributed artwork notice copies, upstream copyright years and
+  SPDX/REUSE metadata. `reuse lint` now covers the full source tree.
+- Extend the About dialog's license bundle check to the standard license texts,
+  upstream licensing notice and credit documents; fix document navigation.
+- Refresh the README and main-window screenshot, and add the LGPL-3.0-only text.
+- Add a Behavior option for number and date formatting: follow the system
+  locale, or use the interface language with Latin digits.
+- Remove the duplicated number/date format row and include the remaining control
+  in the keyboard order, skipping disabled color-scheme entries.
+- Make number/date formatting follow the language actually loaded, so a pending
+  restart selection or an unavailable language pack no longer changes it when
+  unrelated options are saved.
+- Apply the number and date format choice to numeric and date input controls, so
+  spin boxes and date/time fields no longer fall back to the system locale.
+- Treat default-theme editing as a draft returned by the editor; Apply or OK
+  commits it. Cancel discards unapplied edits, and theme files are replaced as a
+  staged, recoverable collection that preserves unknown settings and unrelated
+  files.
+
 ## 0.1.1 — 2026-12-02
 
 ### Features

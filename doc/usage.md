@@ -34,14 +34,26 @@ saving. See [workflow details](upstream-parity.md) for partial-file behavior.
 
 ## Language and appearance
 
-Open **Tools → Options → Behavior** to select the language and appearance.
-Language changes require a restart. Finish open add dialogs and local downloads
-before restarting. Additional compiled `qbitra_<locale>.qm` catalogs belong in
-the `translations` directory beside the executable; `qtbase_<locale>.qm`
-translates Qt's standard dialogs.
+Open **Tools → Options → Appearance** to select the language and appearance.
+Number and date format can follow the system locale or the interface language;
+the latter uses the language currently loaded and Latin digits. The choice
+applies to displayed values and to numbers and dates entered in spin boxes and
+date fields. Language changes require a restart. The selection is saved immediately, while the interface and
+its number and date formats both change after restarting. Saving unrelated
+options never changes formatting to a language pack that failed to load. Finish
+open add dialogs and local downloads before restarting. Additional compiled
+`qbitra_<locale>.qm` catalogs belong in the `translations` directory beside the
+executable; `qtbase_<locale>.qm` translates Qt's standard dialogs.
 
 **Customize UI Theme** edits light and dark colors and icons. Unset palette
-entries inherit the Qt style. Use the preview before saving.
+entries inherit the Qt style. Use the preview before saving. The editor only
+returns a draft: **OK** passes the checked edits back to Options without writing
+or applying them, while **Cancel** discards that editor session. Options keeps
+the draft until **Apply** or **OK** writes it; leaving Options without applying
+discards unsaved theme edits. **Apply** keeps the window open and establishes a
+new baseline. Saves replace the default theme as a checked collection and are
+recoverable after interruption. **Reload theme** immediately reloads the current
+external theme and is not rolled back by closing Options.
 
 For an external theme, select a `.qbtheme` bundle, a theme directory or its
 `config.json`. The `colors` object applies to both modes; `colors.light` and

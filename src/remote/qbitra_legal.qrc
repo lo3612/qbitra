@@ -14,5 +14,45 @@
         <file alias="distribution.md">../../doc/distribution.md</file>
         <file alias="thanks.html">../gui/thanks.html</file>
         <file alias="translators.html">../gui/translators.html</file>
+        <!-- Keep source-relative paths for document navigation and byte-exact deployment checks. -->
+        <file alias="doc/distribution.md">../../doc/distribution.md</file>
+        <file alias="src/gui/thanks.html">../gui/thanks.html</file>
+        <file alias="src/gui/translators.html">../gui/translators.html</file>
+        <file alias="third_party/qt/NOTICES.txt">../../third_party/qt/NOTICES.txt</file>
+        <file alias="third_party/qt-translations/QT_TRANSLATIONS_NOTICES.txt">../../third_party/qt-translations/QT_TRANSLATIONS_NOTICES.txt</file>
+        <file alias="third_party/artwork/ARTWORK_NOTICES.txt">../../third_party/artwork/ARTWORK_NOTICES.txt</file>
+        <file alias="third_party/windows/WINDOWS_RUNTIME_NOTICES.txt">../../third_party/windows/WINDOWS_RUNTIME_NOTICES.txt</file>
+        <file alias="third_party/qbittorrent/COPYING">../../third_party/qbittorrent/COPYING</file>
+        <file alias="LICENSES/BSD-2-Clause.txt">../../LICENSES/BSD-2-Clause.txt</file>
+        <file alias="LICENSES/CC-BY-4.0.txt">../../LICENSES/CC-BY-4.0.txt</file>
+        <file alias="LICENSES/GPL-2.0-or-later.txt">../../LICENSES/GPL-2.0-or-later.txt</file>
+        <file alias="LICENSES/GPL-3.0-only.txt">../../LICENSES/GPL-3.0-only.txt</file>
+        <file alias="LICENSES/GPL-3.0-or-later.txt">../../LICENSES/GPL-3.0-or-later.txt</file>
+        <file alias="LICENSES/LGPL-3.0-only.txt">../../LICENSES/LGPL-3.0-only.txt</file>
+        <file alias="LICENSES/LGPL-3.0-or-later.txt">../../LICENSES/LGPL-3.0-or-later.txt</file>
+        <file alias="LICENSES/LicenseRef-Artwork-Notices.txt">../../LICENSES/LicenseRef-Artwork-Notices.txt</file>
+        <file alias="LICENSES/LicenseRef-GNU-License-Document.txt">../../LICENSES/LicenseRef-GNU-License-Document.txt</file>
+        <file alias="LICENSES/LicenseRef-LGPL-version-unspecified.txt">../../LICENSES/LicenseRef-LGPL-version-unspecified.txt</file>
+        <file alias="LICENSES/LicenseRef-Qt-Notices.txt">../../LICENSES/LicenseRef-Qt-Notices.txt</file>
+        <file alias="LICENSES/MIT.txt">../../LICENSES/MIT.txt</file>
+        <!-- Supporting documents are navigable offline but are not mandatory deployment inputs. -->
+        <file alias="README.md">../../README.md</file>
+        <file alias="third_party/README.md">../../third_party/README.md</file>
+        <file alias="third_party/qt/README.md">../../third_party/qt/README.md</file>
+        <file alias="third_party/qt/source-delivery.json">../../third_party/qt/source-delivery.json</file>
+        <file alias="third_party/qt/qt-runtime-manifest.json">../../third_party/qt/qt-runtime-manifest.json</file>
+        <file alias="third_party/qt/qt-runtime-provenance.json">../../third_party/qt/qt-runtime-provenance.json</file>
+        <file alias="third_party/qt/config_qtbase.opt.txt">../../third_party/qt/config_qtbase.opt.txt</file>
+        <file alias="third_party/qt/config_qtbase.summary.txt">../../third_party/qt/config_qtbase.summary.txt</file>
+        <file alias="third_party/artwork/README.md">../../third_party/artwork/README.md</file>
+        <file alias="third_party/artwork/artwork-manifest.json">../../third_party/artwork/artwork-manifest.json</file>
+        <file alias="third_party/qt-translations/README.md">../../third_party/qt-translations/README.md</file>
+        <file alias="third_party/windows/README.md">../../third_party/windows/README.md</file>
+        <file alias="third_party/qbittorrent/README.md">../../third_party/qbittorrent/README.md</file>
+        <file alias="doc/qt-source-build.md">../../doc/qt-source-build.md</file>
+        <file alias="doc/development.md">../../doc/development.md</file>
+        <file alias="doc/changelog.md">../../doc/changelog.md</file>
+        <file alias="doc/upstream-reference.md">../../doc/upstream-reference.md</file>
+        <file alias="doc/upstream-parity.md">../../doc/upstream-parity.md</file>
     </qresource>
 </RCC>

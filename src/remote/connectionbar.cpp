@@ -27,6 +27,7 @@
 #include <QVBoxLayout>
 
 #include "connection.h"
+#include "localization.h"
 #include "serverprofiles.h"
 #include "uitememanager.h"
 
@@ -188,11 +189,11 @@ void Remote::ConnectionBar::updatePresentation()
     }
     QString status = statusText();
     if (m_lastSync.isValid() && m_connection->state() != Connection::State::Connected)
-        status += u" - "_s + tr("Last synchronized: %1").arg(QLocale().toString(m_lastSync.toLocalTime().time(), QLocale::ShortFormat));
+        status += u" - "_s + tr("Last synchronized: %1").arg(Remote::numberDateLocale().toString(m_lastSync.toLocalTime().time(), QLocale::ShortFormat));
     const QString version = m_connection->applicationVersion().isEmpty() || m_connection->apiVersion().isEmpty()
         ? QString() : tr("qBittorrent %1 / WebAPI %2").arg(m_connection->applicationVersion(), m_connection->apiVersion());
     const QString updated = m_lastSync.isValid() ? tr("Last synchronized: %1").arg(
-        QLocale().toString(m_lastSync.toLocalTime().time(), QLocale::ShortFormat)) : QString();
+        Remote::numberDateLocale().toString(m_lastSync.toLocalTime().time(), QLocale::ShortFormat)) : QString();
     const QList<QPair<QLabel *, QString>> labels {{m_address, address}, {m_status, status},
         {m_version, version}, {m_updated, updated}};
     for (const auto &[label, text] : labels)
@@ -447,9 +448,9 @@ void Remote::ConnectionBar::showDetails()
         applicationVersion->setText(m_connection->applicationVersion().isEmpty() ? tr("N/A") : m_connection->applicationVersion());
         apiVersion->setText(m_connection->apiVersion().isEmpty() ? tr("N/A") : m_connection->apiVersion());
         connectivity->setText(serverStatusText());
-        interval->setText(tr("%1 ms").arg(QLocale().toString(m_connection->synchronizationIntervalMs())));
+        interval->setText(tr("%1 ms").arg(Remote::numberDateLocale().toString(m_connection->synchronizationIntervalMs())));
         synchronized->setText(m_lastSync.isValid()
-            ? QLocale().toString(m_lastSync.toLocalTime(), QLocale::ShortFormat) : tr("Not synchronized"));
+            ? Remote::numberDateLocale().toString(m_lastSync.toLocalTime(), QLocale::ShortFormat) : tr("Not synchronized"));
     };
     connect(m_connection, &Connection::stateChanged, &details, [&details, refresh](const Connection::State state)
     {

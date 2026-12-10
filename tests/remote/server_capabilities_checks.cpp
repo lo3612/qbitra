@@ -6,12 +6,15 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QNetworkProxy>
+#include <QSet>
+#include <QSignalSpy>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTest>
 #include <QTextBrowser>
 #include <QTreeWidget>
 
+#include "remote/apicompatibilitycatalog.h"
 #include "remote/appearance.h"
 #include "remote/connection.h"
 #include "remote/localization.h"
@@ -20,6 +23,8 @@
 #include "remote/uitememanager.h"
 
 using namespace Qt::Literals::StringLiterals;
+using Remote::APIEndpointUsage;
+using Remote::APIProfile;
 using Remote::Connection;
 using Remote::Feature;
 using Remote::Operation;
@@ -133,7 +138,7 @@ private slots:
         auto *filter = dialog.findChild<QLineEdit *>(u"serverCapabilitiesFilter"_s);
         auto *details = dialog.findChild<QTextBrowser *>(u"serverCapabilitiesDetails"_s);
         QVERIFY(table && filter && details);
-        QCOMPARE(table->topLevelItemCount(), 108);
+        QCOMPARE(table->topLevelItemCount(), 109);
         int limitations = 0;
         for (int row = 0; row < table->topLevelItemCount(); ++row)
         {
@@ -158,7 +163,7 @@ private slots:
         QCOMPARE(visibleRows(table), 0);
         QVERIFY(details->toPlainText().contains(u"No matching features"));
         filter->clear();
-        QCOMPARE(visibleRows(table), 108);
+        QCOMPARE(visibleRows(table), 109);
         dialog.show();
         QVERIFY(dialog.isVisible());
         QTest::qWait(100);
@@ -169,15 +174,276 @@ private slots:
         QVERIFY(!dialog.isVisible());
     }
 
+    void catalogInventory()
+    {
+        const auto newest = APIProfile::fromVersions(u"v5.3.0"_s, u"2.16.2"_s);
+        QVERIFY(newest);
+        const QString prefix = u"/api/v2/"_s;
+        const auto endpoints = Remote::apiEndpointCatalog();
+        QSet<Operation> operations;
+        QSet<Operation> declaredOnly;
+        for (const auto &entry : endpoints)
+        {
+            QVERIFY(!operations.contains(entry.operation));
+            operations.insert(entry.operation);
+            if (entry.usage == APIEndpointUsage::DeclaredOnly)
+                declaredOnly.insert(entry.operation);
+            QVERIFY(!entry.category.isEmpty() && !entry.name.isEmpty()
+                && !entry.requirement.isEmpty() && !entry.description.isEmpty());
+            const auto path = newest->endpoint(entry.operation);
+            QVERIFY(path && path->startsWith(prefix));
+            QVERIFY2(entry.name.startsWith(path->sliced(prefix.size())), qPrintable(entry.name));
+        }
+        constexpr int operationCount = static_cast<int>(Operation::Count);
+        QCOMPARE(endpoints.size(), operationCount);
+        for (int value = 0; value < operationCount; ++value)
+            QVERIFY(operations.contains(static_cast<Operation>(value)));
+        QCOMPARE(declaredOnly, (QSet<Operation> {Operation::Logout, Operation::SearchDownloadTorrent}));
+
+        const auto endpointEntry = [&endpoints](const Operation operation) -> Remote::APIEndpointEntry
+        {
+            for (const auto &entry : endpoints)
+            {
+                if (entry.operation == operation)
+                    return entry;
+            }
+            return {};
+        };
+        for (const auto operation : {Operation::Login, Operation::ApplicationVersion, Operation::APIVersion,
+                Operation::MainData, Operation::TorrentInfo, Operation::Categories})
+            QVERIFY(endpointEntry(operation).usage == APIEndpointUsage::Internal);
+        QVERIFY(endpointEntry(Operation::Start).usage == APIEndpointUsage::UserFacing);
+        QVERIFY(endpointEntry(Operation::Logout).description.contains(u"not called"));
+        QVERIFY(endpointEntry(Operation::SearchDownloadTorrent).description.contains(u"torrents/add"));
+        QVERIFY(endpointEntry(Operation::SetPreferences).requirement.contains(u"2.6.1"));
+        QVERIFY(endpointEntry(Operation::SetPreferences).description.contains(u"both API families"));
+        QVERIFY(endpointEntry(Operation::RSSMoveItem).requirement.contains(u"no additional version gate"));
+
+        const auto parameters = Remote::apiParameterCatalog();
+        QSet<Feature> features;
+        for (const auto &entry : parameters)
+        {
+            QVERIFY(!entry.category.isEmpty() && !entry.name.isEmpty() && !entry.icon.isEmpty()
+                && !entry.requirement.isEmpty() && !entry.description.isEmpty());
+            if (entry.operation)
+                QVERIFY(operations.contains(*entry.operation));
+            if (!entry.feature)
+                continue;
+            QVERIFY(newest->supports(*entry.feature));
+            QVERIFY(!features.contains(*entry.feature));
+            features.insert(*entry.feature);
+        }
+        constexpr int featureCount = static_cast<int>(Feature::Count);
+        QCOMPARE(features.size(), featureCount);
+        for (int value = 0; value < featureCount; ++value)
+            QVERIFY(features.contains(static_cast<Feature>(value)));
+    }
+
+    void legacyDoesNotExposeV2Endpoints_data()
+    {
+        QTest::addColumn<QString>("application");
+        QTest::addColumn<QString>("api");
+        QTest::newRow("legacy-16") << u"v4.0.0"_s << u"16"_s;
+        QTest::newRow("legacy-17") << u"v4.0.4"_s << u"17"_s;
+    }
+
     void legacyDoesNotExposeV2Endpoints()
     {
-        const auto profile = Remote::APIProfile::fromVersions(u"v4.0.4"_s, u"17"_s);
+        QFETCH(QString, application);
+        QFETCH(QString, api);
+        const auto profile = APIProfile::fromVersions(application, api);
         QVERIFY(profile);
-        for (int value = static_cast<int>(Operation::Login); value <= static_cast<int>(Operation::CreatorDeleteTask); ++value)
+        QVERIFY(profile->family() == Remote::APIFamily::Legacy);
+        int legacyRoutes = 0;
+        const auto endpoints = Remote::apiEndpointCatalog();
+        for (const auto &entry : endpoints)
         {
-            const auto endpoint = profile->endpoint(static_cast<Operation>(value));
+            const auto endpoint = profile->endpoint(entry.operation);
             QVERIFY2(!endpoint || !endpoint->startsWith(u"/api/v2/"), qPrintable(endpoint.value_or(QString())));
+            legacyRoutes += endpoint.has_value();
         }
+        QCOMPARE(legacyRoutes, 39);
+        QCOMPARE(profile->endpoint(Operation::Start).value_or(QString()), u"/command/resume"_s);
+        QCOMPARE(profile->endpoint(Operation::Stop).value_or(QString()), u"/command/pause"_s);
+        QCOMPARE(profile->endpoint(Operation::SetPreferences).value_or(QString()), u"/command/setPreferences"_s);
+        QCOMPARE(profile->stoppedParameter(), u"paused"_s);
+        QSet<Feature> supported;
+        for (const auto &entry : Remote::apiParameterCatalog())
+        {
+            if (entry.feature && profile->supports(*entry.feature))
+                supported.insert(*entry.feature);
+        }
+        QCOMPARE(supported, (QSet<Feature> {Feature::AddCategory, Feature::AddRename, Feature::AddSeedMode}));
+        QVERIFY(!APIProfile::fromVersions(application, u"2.0.0"_s));
+        QVERIFY(!APIProfile::fromVersions(u"v4.1.0"_s, api));
+    }
+
+    void legacyPreferencesRemainReadOnly()
+    {
+        Mock mock;
+        mock.application = "v4.0.4";
+        mock.api = "17";
+        QVERIFY(mock.listen(QHostAddress::LocalHost));
+        Connection connection;
+        connection.connectToServer(mock.options());
+        QTRY_COMPARE(connection.state(), Connection::State::Connected);
+        QVERIFY(connection.profile()->endpoint(Operation::Preferences));
+        QVERIFY(connection.profile()->endpoint(Operation::SetPreferences));
+        QSignalSpy failures(&connection, &Connection::commandFailed);
+        const quint64 id = connection.submit(Operation::SetPreferences, {{u"json"_s, uR"({"dl_limit":4096})"_s}});
+        QCOMPARE(failures.size(), 1);
+        QCOMPARE(failures.first().at(0).toULongLong(), id);
+        QVERIFY(failures.first().at(2).toString().contains(u"cannot safely apply partial settings updates"));
+        QCOMPARE(mock.writes, 0);
+    }
+
+    void catalogEndpointBoundaries()
+    {
+        const auto check = [](const QString &application, const QString &api, const Operation operation,
+            const QString &expectedPath = {})
+        {
+            const auto profile = APIProfile::fromVersions(application, api);
+            QVERIFY(profile);
+            const auto path = profile->endpoint(operation);
+            QCOMPARE(path.has_value(), !expectedPath.isEmpty());
+            QCOMPARE(path.value_or(QString()), expectedPath);
+        };
+        const QString start4 = u"/api/v2/torrents/resume"_s;
+        const QString stop4 = u"/api/v2/torrents/pause"_s;
+        check(u"4.1.0"_s, u"2.0.0"_s, Operation::Start, start4);
+        check(u"4.6.0"_s, u"2.9.2"_s, Operation::Stop, stop4);
+        check(u"5.0.0"_s, u"2.11.2"_s, Operation::Start, u"/api/v2/torrents/start"_s);
+        check(u"5.0.0"_s, u"2.11.2"_s, Operation::Stop, u"/api/v2/torrents/stop"_s);
+        check(u"4.1.3"_s, u"2.1.0"_s, Operation::Categories);
+        check(u"4.1.4"_s, u"2.0.9"_s, Operation::Categories);
+        check(u"4.1.4"_s, u"2.1.0"_s, Operation::Categories, u"/api/v2/torrents/categories"_s);
+        check(u"4.1.7"_s, u"2.2.0"_s, Operation::RSSRefreshItem);
+        check(u"4.1.8"_s, u"2.2.0"_s, Operation::RSSRefreshItem, u"/api/v2/rss/refreshItem"_s);
+        check(u"4.3.2"_s, u"2.7.0"_s, Operation::RenameFolder);
+        check(u"4.3.3"_s, u"2.7.0"_s, Operation::RenameFolder, u"/api/v2/torrents/renameFolder"_s);
+        check(u"4.3.3"_s, u"2.7.1"_s, Operation::RenameFolder);
+        check(u"4.3.4"_s, u"2.8.0"_s, Operation::RenameFolder, u"/api/v2/torrents/renameFolder"_s);
+        check(u"4.4.5"_s, u"2.8.11"_s, Operation::ExportTorrent);
+        check(u"4.5.0"_s, u"2.8.10"_s, Operation::ExportTorrent);
+        check(u"4.5.0"_s, u"2.8.11"_s, Operation::ExportTorrent, u"/api/v2/torrents/export"_s);
+        for (const auto operation : {Operation::DirectoryContent, Operation::CreatorAddTask,
+                Operation::CreatorStatus, Operation::CreatorTorrentFile, Operation::CreatorDeleteTask})
+        {
+            check(u"4.6.9"_s, u"2.11.2"_s, operation);
+            check(u"5.0.0"_s, u"2.11.1"_s, operation);
+        }
+        check(u"5.0.0"_s, u"2.11.2"_s, Operation::DirectoryContent, u"/api/v2/app/getDirectoryContent"_s);
+        for (const auto operation : {Operation::PauseSession, Operation::ResumeSession, Operation::SetCategoryShareLimits})
+        {
+            check(u"5.2.0"_s, u"2.16.2"_s, operation);
+            check(u"5.3.0"_s, u"2.16.1"_s, operation);
+        }
+        check(u"5.3.0"_s, u"2.16.2"_s, Operation::PauseSession, u"/api/v2/transfer/pauseSession"_s);
+        check(u"5.3.0"_s, u"2.16.2"_s, Operation::ResumeSession, u"/api/v2/transfer/resumeSession"_s);
+        check(u"5.3.0"_s, u"2.16.2"_s, Operation::SetCategoryShareLimits, u"/api/v2/torrents/editCategory"_s);
+        check(u"4.1.3"_s, u"2.1.1"_s, Operation::SearchStart);
+        check(u"4.1.4"_s, u"2.1.0"_s, Operation::SearchStart);
+        check(u"4.1.4"_s, u"2.1.1"_s, Operation::SearchStart, u"/api/v2/search/start"_s);
+        check(u"5.3.0"_s, u"2.15.9"_s, Operation::SearchDownloadTorrent);
+        check(u"5.3.0"_s, u"2.16.0"_s, Operation::SearchDownloadTorrent, u"/api/v2/search/downloadTorrent"_s);
+        for (const auto operation : {Operation::FetchMetadata, Operation::ParseMetadata, Operation::TorrentSaveMetadata})
+            check(u"5.3.0"_s, u"2.11.8"_s, operation);
+        check(u"5.3.0"_s, u"2.11.9"_s, Operation::FetchMetadata, u"/api/v2/torrents/fetchMetadata"_s);
+        check(u"5.3.0"_s, u"2.11.9"_s, Operation::ParseMetadata, u"/api/v2/torrents/parseMetadata"_s);
+        check(u"5.3.0"_s, u"2.11.9"_s, Operation::TorrentSaveMetadata, u"/api/v2/torrents/saveMetadata"_s);
+    }
+
+    void catalogParameterBoundaries()
+    {
+        const auto check = [](const QString &application, const QString &api, const Feature feature, const bool expected)
+        {
+            const auto profile = APIProfile::fromVersions(application, api);
+            QVERIFY(profile);
+            QCOMPARE(profile->supports(feature), expected);
+        };
+        check(u"4.1.5"_s, u"2.2.0"_s, Feature::Tags, false);
+        check(u"4.2.0"_s, u"2.3.0"_s, Feature::Tags, true);
+        check(u"4.3.1"_s, u"2.6.1"_s, Feature::AddTorrentTags, false);
+        check(u"4.3.2"_s, u"2.6.2"_s, Feature::AddTorrentTags, true);
+        check(u"4.1.0"_s, u"2.0.0"_s, Feature::CategorySavePath, false);
+        check(u"4.1.3"_s, u"2.1.0"_s, Feature::CategorySavePath, true);
+        check(u"4.1.3"_s, u"2.1.0"_s, Feature::ReliableHTTPAddAcceptance, false);
+        check(u"4.1.4"_s, u"2.1.0"_s, Feature::ReliableHTTPAddAcceptance, true);
+        check(u"5.0.3"_s, u"2.11.2"_s, Feature::TrackerRemoveEncodedURLs, false);
+        check(u"5.0.4"_s, u"2.11.2"_s, Feature::TrackerRemoveEncodedURLs, true);
+        check(u"5.3.0"_s, u"2.16.1"_s, Feature::ExplicitTorrentDownloadPath, false);
+        check(u"5.3.0"_s, u"2.16.2"_s, Feature::ExplicitTorrentDownloadPath, true);
+    }
+
+    void catalogVersionVariants()
+    {
+        const auto v4 = APIProfile::fromVersions(u"v4.6.0"_s, u"2.9.2"_s);
+        const auto v530 = APIProfile::fromVersions(u"v5.3.0"_s, u"2.16.2"_s);
+        const auto v531 = APIProfile::fromVersions(u"v5.3.1"_s, u"2.16.2"_s);
+        const auto api217 = APIProfile::fromVersions(u"v5.3.1"_s, u"2.17.0"_s);
+        QVERIFY(v4 && v530 && v531 && api217);
+        QCOMPARE(v4->stoppedParameter(), u"paused"_s);
+        QCOMPARE(v530->stoppedParameter(), u"stopped"_s);
+        const auto endpoints = Remote::apiEndpointCatalog();
+        for (const auto &entry : endpoints)
+        {
+            const auto path = v530->endpoint(entry.operation).value_or(QString());
+            QCOMPARE(v531->endpoint(entry.operation).value_or(QString()), path);
+            QCOMPARE(api217->endpoint(entry.operation).value_or(QString()), path);
+        }
+        const auto parameters = Remote::apiParameterCatalog();
+        bool metadataEncoding = false;
+        bool selectedTrackers = false;
+        bool bearer = false;
+        bool no217Specific = false;
+        for (const auto &entry : parameters)
+        {
+            if (entry.feature)
+            {
+                QCOMPARE(v530->supports(*entry.feature), v531->supports(*entry.feature));
+                QCOMPARE(v531->supports(*entry.feature), api217->supports(*entry.feature));
+            }
+            metadataEncoding |= entry.requirement.contains(u"5.3.1") && entry.description.contains(u"5.3.0")
+                && entry.description.contains(u"2.11.9");
+            selectedTrackers |= !entry.feature && (entry.operation == Operation::Reannounce)
+                && entry.requirement.contains(u"2.16.2") && entry.description.contains(u"urls");
+            bearer |= entry.description.contains(u"Authorization: Bearer") && entry.description.contains(u"2.16.2");
+            no217Specific |= entry.description.contains(u"no operation or parameter specific to 2.17");
+        }
+        QVERIFY(metadataEncoding && selectedTrackers && bearer && no217Specific);
+    }
+
+    void legacyVersionAndFeatureBoundaries()
+    {
+        const auto rejected31 = Remote::APIProfile::fromVersions(u"3.1.9"_s, u"1"_s);
+        QVERIFY(!rejected31);
+        const auto rejectedOld = Remote::APIProfile::fromVersions(u"3.2.0"_s, u"1"_s);
+        QVERIFY(!rejectedOld);
+        const auto api2 = Remote::APIProfile::fromVersions(u"3.2.0"_s, u"2"_s);
+        const auto api6 = Remote::APIProfile::fromVersions(u"3.3.0"_s, u"6"_s);
+        const auto api7 = Remote::APIProfile::fromVersions(u"3.3.1"_s, u"7"_s);
+        const auto api13 = Remote::APIProfile::fromVersions(u"3.3.12"_s, u"13"_s);
+        const auto api14 = Remote::APIProfile::fromVersions(u"3.3.13"_s, u"14"_s);
+        const auto api15 = Remote::APIProfile::fromVersions(u"3.3.16"_s, u"15"_s);
+        QVERIFY(api2 && api6 && api7 && api13 && api14 && api15);
+        QVERIFY(!api6->supportsLegacy(Remote::LegacyFeature::DownloadMultipart));
+        QVERIFY(api7->supportsLegacy(Remote::LegacyFeature::DownloadMultipart));
+        QVERIFY(!api13->supportsLegacy(Remote::LegacyFeature::AddSkipChecking));
+        QVERIFY(api14->supportsLegacy(Remote::LegacyFeature::AddSkipChecking));
+        QVERIFY(!api14->supportsLegacy(Remote::LegacyFeature::AddRootFolder));
+        QVERIFY(!api15->supportsLegacy(Remote::LegacyFeature::AddRootFolder));
+        QVERIFY(!api2->endpoint(Operation::TorrentPeers));
+        QVERIFY(api15->endpoint(Operation::TorrentPeers));
+        QVERIFY(!api2->endpoint(Operation::SetCategory));
+        QVERIFY(!api2->supports(Remote::Feature::AddCategory));
+        QCOMPARE(api6->endpoint(Operation::SetCategory), std::optional<QString>(u"/command/setLabel"_s));
+        QVERIFY(api6->supports(Remote::Feature::AddCategory));
+        QCOMPARE(api15->endpoint(Operation::SetCategory), std::optional<QString>(u"/command/setCategory"_s));
+        QVERIFY(api15->supportsLegacy(Remote::LegacyFeature::RefererRequired));
+        QVERIFY(!api13->supportsLegacy(Remote::LegacyFeature::RefererRequired));
+        const auto legacy40 = Remote::APIProfile::fromVersions(u"4.0.0"_s, u"16"_s);
+        QVERIFY(legacy40);
+        QVERIFY(legacy40->endpoint(Operation::AddTorrentFiles));
     }
 
     void versionSupport_data()
@@ -214,39 +480,43 @@ private slots:
         QTRY_COMPARE(connection.state(), Connection::State::Connected);
         Remote::ServerCapabilitiesDialog dialog(&connection);
         auto *table = dialog.findChild<QTreeWidget *>(u"serverCapabilitiesTable"_s);
+        QVERIFY(table);
         const auto status = [](const bool available) { return available ? u"Available"_s : u"Unavailable"_s; };
-        QCOMPARE(findOperation(table, Operation::FetchMetadata)->text(1), status(metadata));
-        QCOMPARE(findOperation(table, Operation::TorrentDownloadFile)->text(1), status(downloads));
-        QCOMPARE(findOperation(table, Operation::RenameFolder)->text(1), status(renameFolder));
-        // Two rows use EditTracker, so find the tier row by its label.
-        QCOMPARE(table->findItems(u"Tracker tiers"_s, Qt::MatchExactly).first()->text(1), status(tiers));
-        QCOMPARE(findOperation(table, Operation::Start)->text(1), u"Available"_s);
+        const auto verifyState = [](const QTreeWidgetItem *item, const QString &expected)
+        {
+            QVERIFY(item);
+            QCOMPARE(item->text(1), expected);
+        };
+        verifyState(findOperation(table, Operation::FetchMetadata), status(metadata));
+        verifyState(findOperation(table, Operation::TorrentDownloadFile), status(downloads));
+        verifyState(findOperation(table, Operation::RenameFolder), status(renameFolder));
+        verifyState(findFeature(table, Feature::TrackerTiers), status(tiers));
+        verifyState(findOperation(table, Operation::Start), u"Available"_s);
         if (api == "2.16.2")
         {
             int available = 0;
             for (int row = 0; row < table->topLevelItemCount(); ++row)
                 available += table->topLevelItem(row)->text(1) == u"Available";
-            QCOMPARE(available, 107);
+            QCOMPARE(available, 108);
         }
         for (const auto operation : {Operation::MainData, Operation::TorrentProperties, Operation::TorrentPeers,
             Operation::TorrentFiles, Operation::TorrentPieceStates, Operation::RenameTorrent, Operation::SetLocation,
             Operation::AutomaticManagement, Operation::SequentialDownload, Operation::FirstLastPiecePriority,
             Operation::SuperSeeding, Operation::ToggleSpeedLimits, Operation::TorrentDownloadLimit,
             Operation::TorrentUploadLimit, Operation::SetCategory, Operation::AddTrackers, Operation::TorrentTrackers})
-            QCOMPARE(findOperation(table, operation)->text(1), u"Available"_s);
+            verifyState(findOperation(table, operation), u"Available"_s);
         if (api == "17")
         {
             for (const auto operation : {Operation::ServerCookies, Operation::SendTestEmail,
                 Operation::NetworkInterfaceList, Operation::RSSImportRules, Operation::RSSCloneRule,
                 Operation::TorrentPieceAvailability, Operation::ShutdownServer})
-                QCOMPARE(findOperation(table, operation)->text(1), u"Unavailable"_s);
+                verifyState(findOperation(table, operation), u"Unavailable"_s);
             for (const auto feature : {Feature::ExplicitAddSavePath, Feature::StructuredAddResult,
                 Feature::ReliableHTTPAddAcceptance, Feature::MultipleFilePriorities, Feature::FileIndexes,
                 Feature::TrackerRemoveEncodedURLs, Feature::PartialCategoryEditing, Feature::SparsePreferences,
                 Feature::InactiveSeedingLimit, Feature::TorrentShareLimitAction, Feature::SharingLimitMode,
-                Feature::PreAddContentRename, Feature::AddContentLayout, Feature::AddQueueTop, Feature::AdvancedAddOptions,
-                Feature::AddSeedMode})
-                QCOMPARE(findFeature(table, feature)->text(1), u"Unavailable"_s);
+                Feature::PreAddContentRename, Feature::AddContentLayout, Feature::AddQueueTop, Feature::AddStopCondition, Feature::AddForced})
+                verifyState(findFeature(table, feature), u"Unavailable"_s);
         }
         auto *filter = dialog.findChild<QLineEdit *>(u"serverCapabilitiesFilter"_s);
         filter->setText(u"bandwidth"_s);
@@ -306,8 +576,11 @@ private slots:
         featureRow("pre-add-rename-at", "v5.1.0", "2.14.0", Feature::PreAddContentRename, true);
         featureRow("add-layout-before", "v4.3.0", "2.6.1", Feature::AddContentLayout, false);
         featureRow("add-layout-at", "v4.3.0", "2.7.0", Feature::AddContentLayout, true);
-        featureRow("advanced-add-before", "v5.3.0", "2.16.1", Feature::AdvancedAddOptions, false);
-        featureRow("advanced-add-at", "v5.3.0", "2.16.2", Feature::AdvancedAddOptions, true);
+        featureRow("add-rename-initial", "v4.1.0", "2.0.0", Feature::AddRename, true);
+        featureRow("stop-condition-before", "v4.4.5", "2.8.17", Feature::AddStopCondition, false);
+        featureRow("stop-condition-at", "v4.5.0", "2.8.18", Feature::AddStopCondition, true);
+        featureRow("forced-before", "v5.0.5", "2.11.2", Feature::AddForced, false);
+        featureRow("forced-at", "v5.1.0", "2.11.4", Feature::AddForced, true);
         featureRow("queue-top-before", "v4.5.5", "2.9.2", Feature::AddQueueTop, false);
         featureRow("queue-top-at", "v4.6.0", "2.9.2", Feature::AddQueueTop, true);
         featureRow("seed-mode-v2", "v4.1.0", "2.0.0", Feature::AddSeedMode, true);

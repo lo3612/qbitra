@@ -2,6 +2,8 @@
 
 #include "remote/credentialstore.h"
 #include "remote/connectionbar.h"
+#include "remote/localization.h"
+#include "remote/optionsdialog.h"
 #include "remote/serverprofiles.h"
 #define main qbitraEntryPoint
 #include "remote/main.cpp"
@@ -9,15 +11,35 @@
 
 #include <QAction>
 #include <QClipboard>
+#include <QComboBox>
+#include <QDateTimeEdit>
+#include <QDesktopServices>
+#include <QDirIterator>
+#include <QDoubleSpinBox>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QJsonDocument>
 #include <QMenu>
+#include <QLineEdit>
+#include <QLabel>
+#include <QPushButton>
 #include <QProcess>
+#include <QScopeGuard>
+#include <QTabWidget>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTextBlock>
+#include <QTextBrowser>
+#include <QTextDocument>
+#include <QTextFragment>
 #include <QTreeView>
+#include <QTreeWidget>
+
+#include "qbitra_upstream.h"
+#include "remote/apicompatibilitycatalog.h"
+#include "remote/webapisupportwidget.h"
 
 namespace
 {
@@ -38,6 +60,29 @@ namespace
             {u"completion_on"_s, completion}, {u"state"_s, state}};
     }
 }
+
+class ExternalLinkRecorder final : public QObject
+{
+    Q_OBJECT
+
+public:
+    ExternalLinkRecorder()
+    {
+        QDesktopServices::setUrlHandler(u"https"_s, this, "open");
+        QDesktopServices::setUrlHandler(u"mailto"_s, this, "open");
+    }
+
+    ~ExternalLinkRecorder() override
+    {
+        QDesktopServices::unsetUrlHandler(u"https"_s);
+        QDesktopServices::unsetUrlHandler(u"mailto"_s);
+    }
+
+    QList<QUrl> urls;
+
+public slots:
+    void open(const QUrl &url) { urls.append(url); }
+};
 
 class DesktopChecks final : public QObject
 {
@@ -95,6 +140,380 @@ private slots:
         QCOMPARE(child.exitCode(), 0);
         QCOMPARE(QString::fromUtf8(child.readAllStandardOutput()).trimmed(),
             u"Qbitra "_s + QStringLiteral(QBITRA_EXPECTED_VERSION));
+    }
+
+    void upstreamBuildMetadata()
+    {
+        QFile input(QStringLiteral(QBITRA_TEST_BUILD_INFO));
+        QVERIFY(input.open(QIODevice::ReadOnly));
+        const auto build = QJsonDocument::fromJson(input.readAll()).object();
+        QCOMPARE(build.value(u"version"_s).toString(), Remote::AboutDialog::clientVersion());
+        QCOMPARE(build.value(u"upstreamBaseline"_s).toString(), QStringLiteral(QBITRA_IMPORT_COMMIT));
+        QCOMPARE(build.value(u"configuredAtUtc"_s).toString(), QStringLiteral(QBITRA_CONFIGURED_AT));
+        const auto imported = build.value(u"historicalImport"_s).toObject();
+        QCOMPARE(imported.value(u"version"_s).toString(), QStringLiteral(QBITRA_IMPORT_VERSION));
+        QCOMPARE(imported.value(u"commit"_s).toString(), QStringLiteral(QBITRA_IMPORT_COMMIT));
+        const auto reference = build.value(u"stableUpstreamReference"_s).toObject();
+        QCOMPARE(reference.value(u"repository"_s).toString(), QStringLiteral(QBITRA_UPSTREAM_REPOSITORY));
+        QCOMPARE(reference.value(u"version"_s).toString(), QStringLiteral(QBITRA_REFERENCE_VERSION));
+        QCOMPARE(reference.value(u"tag"_s).toString(), QStringLiteral(QBITRA_REFERENCE_TAG));
+        QCOMPARE(reference.value(u"tagObject"_s).toString(), QStringLiteral(QBITRA_REFERENCE_TAG_OBJECT));
+        QCOMPARE(reference.value(u"commit"_s).toString(), QStringLiteral(QBITRA_REFERENCE_COMMIT));
+        QCOMPARE(reference.value(u"webapiVersion"_s).toString(), QStringLiteral(QBITRA_REFERENCE_WEBAPI));
+        QVERIFY(QStringLiteral(QBITRA_IMPORT_COMMIT) != QStringLiteral(QBITRA_REFERENCE_COMMIT));
+    }
+
+    void aboutIdentityAndOfflineSupport_data()
+    {
+        QTest::addColumn<QString>("language");
+        QTest::addColumn<bool>("dark");
+        QTest::addColumn<bool>("largeFont");
+        QTest::newRow("english-light") << u"en"_s << false << false;
+        QTest::newRow("chinese-light") << u"zh_CN"_s << false << false;
+        QTest::newRow("english-dark") << u"en"_s << true << false;
+        QTest::newRow("chinese-dark") << u"zh_CN"_s << true << false;
+        QTest::newRow("english-large") << u"en"_s << false << true;
+        QTest::newRow("chinese-large") << u"zh_CN"_s << true << true;
+    }
+
+    void aboutIdentityAndOfflineSupport()
+    {
+        QFETCH(QString, language);
+        QFETCH(bool, dark);
+        QFETCH(bool, largeFont);
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(language));
+        const QFont previousFont = qApp->font();
+        const auto previousStyle = Remote::styleChoice();
+        const auto previousScheme = Remote::colorScheme();
+        const auto restore = qScopeGuard([&]
+        {
+            qApp->setFont(previousFont);
+            Remote::setStyleChoice(previousStyle);
+            Remote::setColorScheme(previousScheme);
+        });
+        Remote::initializeAppearance();
+        Remote::setStyleChoice(Remote::StyleChoice::Fusion);
+        Remote::setColorScheme(dark ? Remote::ColorScheme::Dark : Remote::ColorScheme::Light);
+        if (largeFont)
+        {
+            QFont font = previousFont;
+            font.setPointSizeF(qMax(9.0, font.pointSizeF()) * 1.5);
+            qApp->setFont(font);
+        }
+        Remote::AboutDialog about;
+        auto *overview = about.findChild<QTextBrowser *>(u"textBrowserAbout"_s);
+        auto *build = about.findChild<QTextBrowser *>(u"textBrowserBuild"_s);
+        auto *copy = about.findChild<QPushButton *>(u"btnCopyToClipboard"_s);
+        auto *tabs = about.findChild<QTabWidget *>(u"tw_tabs"_s);
+        auto *support = about.findChild<Remote::WebAPISupportWidget *>();
+        auto *filter = about.findChild<QLineEdit *>(u"webAPISupportFilter"_s);
+        auto *table = about.findChild<QTreeWidget *>(u"webAPISupportTable"_s);
+        auto *details = about.findChild<QTextBrowser *>(u"webAPISupportDetails"_s);
+        auto *summary = about.findChild<QLabel *>(u"webAPISupportSummary"_s);
+        QVERIFY(overview && build && copy && tabs && support && filter && table && details && summary);
+        const QString overviewText = overview->toPlainText();
+        const QString buildText = build->toPlainText();
+        for (const auto &value : {QStringLiteral(QBITRA_IMPORT_VERSION), QStringLiteral(QBITRA_REFERENCE_VERSION),
+                 QStringLiteral(QBITRA_REFERENCE_WEBAPI)})
+        {
+            QVERIFY(overviewText.contains(value));
+            QVERIFY(buildText.contains(value));
+        }
+        for (const auto &value : {QStringLiteral(QBITRA_IMPORT_COMMIT), QStringLiteral(QBITRA_REFERENCE_COMMIT),
+                 QStringLiteral(QBITRA_REFERENCE_TAG), QStringLiteral(QBITRA_REFERENCE_TAG_OBJECT),
+                 QStringLiteral(QBITRA_CONFIGURED_AT)})
+            QVERIFY(buildText.contains(value));
+        QVERIFY(!buildText.contains(u"4.0.0 to 5.3.0"));
+        QVERIFY(!buildText.contains(u"4.0.0 至 5.3.0"));
+        QVERIFY(buildText.contains(language == u"zh_CN" ? u"历史源码导入" : u"Historical source import"));
+        QVERIFY(buildText.contains(language == u"zh_CN" ? u"稳定适配参考" : u"Stable adaptation reference"));
+        // Screenshot runs on Windows must leave the desktop clipboard alone.
+        if (QGuiApplication::platformName() == u"offscreen")
+        {
+            copy->click();
+            QCOMPARE(QGuiApplication::clipboard()->text(), buildText);
+        }
+        QCOMPARE(table->topLevelItemCount(), Remote::apiEndpointCatalog().size() + Remote::apiParameterCatalog().size());
+        const auto visibleRows = [table]
+        {
+            int count = 0;
+            for (int index = 0; index < table->topLevelItemCount(); ++index)
+                count += !table->topLevelItem(index)->isHidden();
+            return count;
+        };
+        const int total = visibleRows();
+        QVERIFY(summary->text().contains(QStringLiteral(QBITRA_REFERENCE_WEBAPI)));
+        QCOMPARE(table->columnCount(), 4);
+        QCOMPARE(table->headerItem()->text(0), language == u"zh_CN" ? u"功能"_s : u"Function"_s);
+        QCOMPARE(table->headerItem()->text(1), language == u"zh_CN" ? u"参考路由"_s : u"Reference route"_s);
+        QCOMPARE(table->headerItem()->text(2), language == u"zh_CN" ? u"客户端要求"_s : u"Client requirement"_s);
+        QCOMPARE(table->headerItem()->text(3), language == u"zh_CN" ? u"客户端用途"_s : u"Client use"_s);
+        emit overview->anchorClicked(QUrl(u"qbitra:webapi"_s));
+        QCOMPARE(tabs->currentWidget()->objectName(), u"webAPITab"_s);
+        QCOMPARE(tabs->tabText(tabs->currentIndex()), language == u"zh_CN" ? u"WebAPI 支持"_s : u"WebAPI Support"_s);
+        about.show();
+        QVERIFY(about.isVisible());
+        QTest::qWait(50);
+        const QString folder = qEnvironmentVariable("QBITRA_LAYOUT_DIR");
+        const auto screenshot = [&](const QString &page)
+        {
+            return folder.isEmpty() || about.grab().save(folder + u"/about-%1-%2.png"_s.arg(
+                QString::fromLatin1(QTest::currentDataTag()), page));
+        };
+        QVERIFY(screenshot(u"support"_s));
+        filter->setText(u"/api/v2/torrents/fetchMetadata"_s);
+        QVERIFY(visibleRows() > 0);
+        QVERIFY(visibleRows() < total);
+        QVERIFY(!details->toPlainText().isEmpty());
+        QVERIFY(screenshot(u"filtered"_s));
+        filter->setText(u"/command/setLabel"_s);
+        QVERIFY(visibleRows() > 0);
+        QVERIFY(details->toPlainText().contains(u"6–9"));
+        QVERIFY(details->toPlainText().contains(u"/command/setLabel"));
+        QVERIFY(details->toPlainText().contains(u"/command/setCategory"));
+        filter->setText(u"no<endpoint>&\""_s);
+        QCOMPARE(visibleRows(), 0);
+        filter->clear();
+        QCOMPARE(visibleRows(), total);
+        tabs->setCurrentIndex(0);
+        QVERIFY(screenshot(u"overview"_s));
+        tabs->setCurrentWidget(build->parentWidget());
+        QVERIFY(screenshot(u"build"_s));
+        about.close();
+    }
+
+    void numberDateLocaleModes()
+    {
+        Remote::setNumberDateInterfaceLanguage(u"zh_CN");
+        Remote::setNumberDateFormatMode(u"system");
+        QCOMPARE(Remote::numberDateLocale().name(), QLocale::system().name());
+
+        Remote::setNumberDateFormatMode(u"interface");
+        QCOMPARE(Remote::numberDateLocale().name(), u"zh_CN"_s);
+        QCOMPARE(Remote::numberDateLocale().zeroDigit(), QChar(u'0'));
+        QCOMPARE(Remote::numberDateLocale().toString(18.6, 'f', 2), u"18.60"_s);
+
+        Remote::setNumberDateInterfaceLanguage(u"en");
+        QCOMPARE(Remote::numberDateLocale().name(), u"en_US"_s);
+        QCOMPARE(Remote::numberDateLocale().zeroDigit(), QChar(u'0'));
+        Remote::setNumberDateFormatMode(u"unsupported");
+        QCOMPARE(Remote::numberDateLocale().name(), QLocale::system().name());
+        Remote::setNumberDateFormatMode(u"system");
+    }
+
+    void numberDateFormatAppliesToInputWidgets()
+    {
+        Remote::Localization localization(*qApp);
+        Remote::setNumberDateInterfaceLanguage(u"en"_s);
+        Remote::setNumberDateFormatMode(u"system"_s);
+
+        QDoubleSpinBox ratio;
+        ratio.setDecimals(1);
+        ratio.setRange(0, 100);
+        ratio.setValue(1.5);
+        ratio.ensurePolished();
+        QCOMPARE(ratio.locale().name(), QLocale::system().name());
+
+        Remote::setNumberDateInterfaceLanguage(u"de_DE"_s);
+        Remote::setNumberDateFormatMode(u"interface"_s);
+        // Existing controls are reformatted when the option changes...
+        QCOMPARE(ratio.locale().name(), u"de_DE"_s);
+        QCOMPARE(ratio.text(), u"1,5"_s);
+
+        // ...and controls created afterwards use the same formatting locale.
+        QDateTimeEdit expiration;
+        expiration.setDateTime(QDateTime(QDate(2026, 12, 6), QTime(13, 30)));
+        expiration.ensurePolished();
+        QCOMPARE(expiration.locale().name(), u"de_DE"_s);
+        QCOMPARE(expiration.text(),
+            QLocale(u"de_DE"_s).toString(expiration.dateTime(), expiration.displayFormat()));
+
+        Remote::setNumberDateFormatMode(u"system"_s);
+        QCOMPARE(expiration.locale().name(), QLocale::system().name());
+        Remote::setNumberDateInterfaceLanguage(u"en"_s);
+        Remote::setNumberDateFormatMode(u"system"_s);
+    }
+
+    void numberDateFormatOptionPersists()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QSettings settings(dir.filePath(u"ui.ini"_s), QSettings::IniFormat);
+        // Interface-language formatting follows the catalog installed right now.
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(u"zh_CN"_s));
+        Remote::setNumberDateInterfaceLanguage(Remote::Localization::currentLanguageKey());
+        Remote::Connection connection;
+        Remote::OptionsDialog dialog(&connection, nullptr, &settings);
+        auto *format = dialog.findChild<QComboBox *>(u"comboNumberDateFormat"_s);
+        QVERIFY(format);
+        QCOMPARE(format->currentData().toString(), u"system"_s);
+        QCOMPARE(format->count(), 2);
+        format->setCurrentIndex(format->findData(u"interface"_s));
+        dialog.accept();
+        QCOMPARE(settings.value(u"GUI/NumberDateFormat"_s).toString(), u"interface"_s);
+        QCOMPARE(Remote::numberDateLocale().name(), u"zh_CN"_s);
+        Remote::setNumberDateFormatMode(u"system"_s);
+        Remote::setNumberDateInterfaceLanguage(u"en"_s);
+    }
+
+    void completeLegalBundle()
+    {
+        Remote::AboutDialog about; // Explicitly initialize the statically linked legal resources.
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QVERIFY(!Remote::AboutDialog::verifyLegalDocuments(dir.path()));
+        const QStringList licenseNames {
+            u"BSD-2-Clause.txt"_s, u"CC-BY-4.0.txt"_s, u"GPL-2.0-or-later.txt"_s,
+            u"GPL-3.0-only.txt"_s, u"GPL-3.0-or-later.txt"_s, u"LGPL-3.0-only.txt"_s,
+            u"LGPL-3.0-or-later.txt"_s, u"LicenseRef-Artwork-Notices.txt"_s,
+            u"LicenseRef-GNU-License-Document.txt"_s, u"LicenseRef-LGPL-version-unspecified.txt"_s,
+            u"LicenseRef-Qt-Notices.txt"_s, u"MIT.txt"_s
+        };
+        QStringList embeddedLicenseNames;
+        const QDir resourceDirectory(u":/qbitra/legal/LICENSES"_s);
+        QDirIterator it(resourceDirectory.path(), QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext())
+            embeddedLicenseNames.append(resourceDirectory.relativeFilePath(it.next()));
+        embeddedLicenseNames.sort();
+        // Independent expected inventory: deleting one/all QRC entries must fail this test.
+        QCOMPARE(embeddedLicenseNames, licenseNames);
+        QStringList paths {
+            u"AUTHORS"_s, u"COPYING"_s, u"COPYING.GPLv2"_s, u"COPYING.GPLv3"_s,
+            u"THIRD_PARTY_NOTICES.md"_s, u"third_party/qt/NOTICES.txt"_s,
+            u"third_party/qt-translations/QT_TRANSLATIONS_NOTICES.txt"_s,
+            u"third_party/artwork/ARTWORK_NOTICES.txt"_s,
+            u"third_party/windows/WINDOWS_RUNTIME_NOTICES.txt"_s, u"doc/distribution.md"_s,
+            u"third_party/qbittorrent/COPYING"_s, u"src/gui/thanks.html"_s, u"src/gui/translators.html"_s
+        };
+        for (const QString &name : licenseNames)
+            paths.append(u"LICENSES/"_s + name);
+        const QStringList legacyAliases {
+            u"AUTHORS"_s, u"COPYING"_s, u"COPYING.GPLv2"_s, u"COPYING.GPLv3"_s,
+            u"THIRD_PARTY_NOTICES.md"_s, u"NOTICES.txt"_s, u"QT_TRANSLATIONS_NOTICES.txt"_s,
+            u"ARTWORK_NOTICES.txt"_s, u"WINDOWS_RUNTIME_NOTICES.txt"_s,
+            u"distribution.md"_s, u"thanks.html"_s, u"translators.html"_s
+        };
+        for (qsizetype i = 0; i < legacyAliases.size(); ++i)
+        {
+            QFile legacy(u":/qbitra/legal/"_s + legacyAliases.at(i));
+            // The first ten paths correspond to the first ten original aliases.
+            const QString canonical = (i < 10) ? paths.at(i) : paths.at(i + 1);
+            QFile current(u":/qbitra/legal/"_s + canonical);
+            QVERIFY2(legacy.open(QIODevice::ReadOnly), qPrintable(legacyAliases.at(i)));
+            QVERIFY(current.open(QIODevice::ReadOnly));
+            QCOMPARE(legacy.readAll(), current.readAll());
+        }
+        QHash<QString, QByteArray> contents;
+        for (const QString &path : paths)
+        {
+            QFile resource(u":/qbitra/legal/"_s + path);
+            QVERIFY2(resource.open(QIODevice::ReadOnly), qPrintable(path));
+            const QByteArray bytes = resource.readAll();
+            QVERIFY2(!bytes.isEmpty(), qPrintable(path));
+            contents.insert(path, bytes);
+            QVERIFY(save(dir.filePath(path), bytes));
+        }
+        // Supporting READMEs and development docs are deliberately not deployed in this fixture.
+        QVERIFY(Remote::AboutDialog::verifyLegalDocuments(dir.path()));
+        for (const QString &path : paths)
+        {
+            QVERIFY(QFile::remove(dir.filePath(path)));
+            QVERIFY2(!Remote::AboutDialog::verifyLegalDocuments(dir.path()), qPrintable(path));
+            QVERIFY(save(dir.filePath(path), contents.value(path) + "\nmodified"));
+            QVERIFY2(!Remote::AboutDialog::verifyLegalDocuments(dir.path()), qPrintable(path));
+            QVERIFY(save(dir.filePath(path), contents.value(path)));
+            QVERIFY2(Remote::AboutDialog::verifyLegalDocuments(dir.path()), qPrintable(path));
+        }
+        QVERIFY(save(dir.filePath(u"LICENSES/unexpected.txt"_s), "unexpected"));
+        QVERIFY(!Remote::AboutDialog::verifyLegalDocuments(dir.path()));
+        QVERIFY(QFile::remove(dir.filePath(u"LICENSES/unexpected.txt"_s)));
+        QVERIFY(QDir(dir.filePath(u"LICENSES"_s)).removeRecursively());
+        QVERIFY(!Remote::AboutDialog::verifyLegalDocuments(dir.path()));
+    }
+
+    void legalDocumentNavigation()
+    {
+        Remote::AboutDialog about;
+        auto *licenses = about.findChild<QComboBox *>(u"licenseDocument"_s);
+        auto *credits = about.findChild<QComboBox *>(u"creditsDocument"_s);
+        auto *browser = about.findChild<QTextBrowser *>(u"textBrowserLicense"_s);
+        auto *authors = about.findChild<QTextBrowser *>(u"textBrowserThanks"_s);
+        auto *overview = about.findChild<QTextBrowser *>(u"textBrowserAbout"_s);
+        QVERIFY(licenses && credits && browser && authors && overview);
+        const auto base = [](const QString &path) { return QUrl(u"qrc:/qbitra/legal/"_s + path); };
+        const auto links = [](const QTextBrowser *view)
+        {
+            QStringList result;
+            for (QTextBlock block = view->document()->begin(); block.isValid(); block = block.next())
+            {
+                for (auto it = block.begin(); !it.atEnd(); ++it)
+                    result.append(it.fragment().charFormat().anchorHref());
+            }
+            return result;
+        };
+        licenses->setCurrentIndex(licenses->findData(u"doc/distribution.md"_s));
+        QCOMPARE(browser->document()->baseUrl(), base(u"doc/distribution.md"_s));
+        QVERIFY(links(browser).contains(u"../third_party/artwork/README.md"_s));
+        emit browser->anchorClicked(QUrl(u"../third_party/artwork/README.md"_s));
+        QCOMPARE(browser->document()->baseUrl(), base(u"third_party/artwork/README.md"_s));
+        QVERIFY(links(browser).contains(u"ARTWORK_NOTICES.txt"_s));
+        emit browser->anchorClicked(QUrl(u"ARTWORK_NOTICES.txt"_s));
+        QCOMPARE(browser->document()->baseUrl(), base(u"third_party/artwork/ARTWORK_NOTICES.txt"_s));
+
+        licenses->setCurrentIndex(licenses->findData(u"third_party/qt/README.md"_s));
+        QCOMPARE(browser->document()->baseUrl(), base(u"third_party/qt/README.md"_s));
+        QVERIFY(links(browser).contains(u"NOTICES.txt"_s));
+        emit browser->anchorClicked(QUrl(u"NOTICES.txt"_s));
+        QCOMPARE(browser->document()->baseUrl(), base(u"third_party/qt/NOTICES.txt"_s));
+        licenses->setCurrentIndex(licenses->findData(u"third_party/qt/README.md"_s));
+        QVERIFY(links(browser).contains(u"../../doc/qt-source-build.md"_s));
+        emit browser->anchorClicked(QUrl(u"../../doc/qt-source-build.md"_s));
+        QCOMPARE(browser->document()->baseUrl(), base(u"doc/qt-source-build.md"_s));
+
+        emit overview->anchorClicked(base(u"third_party/qbittorrent/README.md"_s));
+        QCOMPARE(browser->document()->baseUrl(), base(u"third_party/qbittorrent/README.md"_s));
+        emit browser->anchorClicked(QUrl(u"COPYING"_s));
+        QCOMPARE(browser->document()->baseUrl(), base(u"third_party/qbittorrent/COPYING"_s));
+        QFile upstream(u":/qbitra/legal/third_party/qbittorrent/COPYING"_s);
+        QVERIFY(upstream.open(QIODevice::ReadOnly | QIODevice::Text));
+        QCOMPARE(browser->toPlainText(), QString::fromUtf8(upstream.readAll()));
+        emit overview->anchorClicked(QUrl(u"doc/upstream-reference.md"_s));
+        QCOMPARE(browser->document()->baseUrl(), base(u"doc/upstream-reference.md"_s));
+        QVERIFY(browser->toPlainText().contains(QStringLiteral(QBITRA_REFERENCE_COMMIT)));
+        emit overview->anchorClicked(QUrl(u"COPYING"_s));
+        QCOMPARE(browser->document()->baseUrl(), base(u"COPYING"_s));
+        emit overview->anchorClicked(QUrl(u"LICENSES/LGPL-3.0-only.txt"_s));
+        QCOMPARE(browser->document()->baseUrl(), base(u"LICENSES/LGPL-3.0-only.txt"_s));
+        QVERIFY(!browser->toPlainText().isEmpty());
+
+        // A familiar basename in an unknown directory must not jump to a different document.
+        const QUrl previous = browser->document()->baseUrl();
+        const QString before = browser->toPlainText();
+        emit browser->anchorClicked(QUrl(u"../unknown/COPYING"_s));
+        QCOMPARE(browser->document()->baseUrl(), previous);
+        QVERIFY(browser->toPlainText() != before);
+        QVERIFY(browser->toPlainText().contains(u"../unknown/COPYING"_s));
+        emit browser->anchorClicked(QUrl(u"file:///COPYING"_s));
+        QCOMPARE(browser->document()->baseUrl(), previous);
+        QVERIFY(browser->toPlainText().contains(u"file:///COPYING"_s));
+
+        emit overview->anchorClicked(QUrl(u"AUTHORS"_s));
+        QCOMPARE(authors->document()->baseUrl(), base(u"AUTHORS"_s));
+        credits->setCurrentIndex(credits->findData(u"src/gui/thanks.html"_s));
+        QCOMPARE(authors->document()->baseUrl(), base(u"src/gui/thanks.html"_s));
+        emit overview->anchorClicked(QUrl(u"translators.html"_s));
+        QCOMPARE(authors->document()->baseUrl(), base(u"src/gui/translators.html"_s));
+        emit overview->anchorClicked(QUrl(u"distribution.md"_s)); // Original flat alias still works.
+        QCOMPARE(browser->document()->baseUrl(), base(u"doc/distribution.md"_s));
+
+        ExternalLinkRecorder external;
+        const QUrl web(u"https://www.qbittorrent.org/"_s);
+        const QUrl email(u"mailto:example@example.org"_s);
+        emit browser->anchorClicked(web);
+        emit browser->anchorClicked(email);
+        QCOMPARE(external.urls, QList<QUrl>({web, email}));
     }
 
     void sourcesAndFileOpen()

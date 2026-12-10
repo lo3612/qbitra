@@ -17,6 +17,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPushButton>
+#include <QSignalSpy>
 #include <QTextEdit>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -24,6 +25,7 @@
 #include <QTest>
 #include <QTimer>
 #include <QUrlQuery>
+#include <QVersionNumber>
 #include "remote/addtorrentdialog.h"
 #include "remote/apiprofile.h"
 #include "remote/connection.h"
@@ -36,7 +38,8 @@ using Remote::Connection;
 class Server : public QTcpServer
 {
 public:
-    explicit Server(QByteArray version = "2.16.2") : api(std::move(version))
+    explicit Server(QByteArray version = "2.16.2", QByteArray app = "v5.3.0")
+        : api(std::move(version)), application(std::move(app))
     {
         if (!listen(QHostAddress::LocalHost))
             qFatal("Cannot bind loopback");
@@ -56,16 +59,27 @@ public:
                             length = line.mid(15).trimmed().toLongLong();
                     if (request.size() < end + 4 + length)
                         return;
-                    const QUrl url = QUrl::fromEncoded(request.split(' ').value(1));
+                    const QByteArray target = request.split(' ').value(1);
+                    const QUrl url = QUrl::fromEncoded(target);
                     const auto path = url.path();
                     requestPaths.append(path);
                     qInfo() << "mock" << path << url.query();
-                    const QUrlQuery query(url);
+                    const QByteArray headers = request.first(end).toLower();
+                    const bool formPost = headers.contains("content-type: application/x-www-form-urlencoded");
+                    const QUrlQuery query = formPost
+                        ? QUrlQuery(QString::fromLatin1(request.sliced(end + 4, length))) : QUrlQuery(url);
                     QByteArray data, status = "200 OK", type = "text/plain";
                     int delay = 0;
-                    if (path.endsWith(u"/app/version"))
-                        data = "v5.3.0";
-                    else if (path.endsWith(u"/app/webapiVersion"))
+                    if (path == u"/api/v2/app/version")
+                    {
+                        if (application.startsWith("v3.") || application.startsWith("v4.0."))
+                            status = "404 Not Found";
+                        else
+                            data = application;
+                    }
+                    else if (path == u"/version/qbittorrent")
+                        data = application;
+                    else if (path == u"/api/v2/app/webapiVersion" || path == u"/version/api")
                         data = api;
                     else if (path.endsWith(u"/sync/maindata"))
                     {
@@ -94,6 +108,7 @@ public:
                     }
                     else if (path.endsWith(u"/torrents/fetchMetadata"))
                     {
+                        fetchSources.append(metadataSource(target, request.sliced(end + 4, length), formPost));
                         type = "application/json";
                         data = R"({"hash":")" + QByteArray(40, 'b') + R"(","infohash_v1":")" + QByteArray(40, 'a')
                             + R"(","infohash_v2":")" + QByteArray(64, 'b')
@@ -101,10 +116,25 @@ public:
                     }
                     else if (path.endsWith(u"/torrents/saveMetadata"))
                     {
-                        sources.append(query.queryItemValue(u"source"_s));
-                        type = "application/x-bittorrent";
-                        data = torrent;
-                        delay = saveDelay;
+                        const QString source = metadataSource(target, request.sliced(end + 4, length), formPost);
+                        sources.append(source);
+                        if (fetchSources.contains(source) || (source == QString(64, u'b')))
+                        {
+                            type = "application/x-bittorrent";
+                            data = torrent;
+                            delay = saveDelay;
+                        }
+                        else
+                        {
+                            status = "404 Not Found";
+                        }
+                    }
+                    else if (path == u"/command/download" || path == u"/command/upload")
+                    {
+                        adds.append(request.mid(end + 4));
+                        requestContentTypes.append(request.left(end));
+                        data = path.endsWith(u"upload") ? QByteArray() : legacyResponse;
+                        status = legacyStatus;
                     }
                     else if (path.endsWith(u"/torrents/add"))
                     {
@@ -132,6 +162,41 @@ public:
         });
     }
 
+    QString metadataSource(const QByteArray &target, QByteArray body, const bool formPost) const
+    {
+        const bool legacy = QVersionNumber::fromString(QString::fromLatin1(application).sliced(1))
+            < QVersionNumber(5, 3, 1);
+        QString source;
+        if (formPost)
+        {
+            source = QUrlQuery(QString::fromUtf8(body.replace('+', ' ')))
+                .queryItemValue(u"source"_s, QUrl::FullyDecoded);
+        }
+        else
+        {
+            const auto separator = target.indexOf('?');
+            if (separator < 0)
+                return {};
+            for (const QByteArray &parameter : target.sliced(separator + 1).split('&'))
+            {
+                const auto equals = parameter.indexOf('=');
+                if ((equals < 0) || (parameter.first(equals) != "source"))
+                    continue;
+                QByteArray value = parameter.sliced(equals + 1);
+                // Upstream's GET parser replaced '+' after decoding until 5.3.1.
+                if (!legacy)
+                    value.replace('+', ' ');
+                value = QByteArray::fromPercentEncoding(value);
+                if (legacy)
+                    value.replace('+', ' ');
+                source = QString::fromUtf8(value);
+                break;
+            }
+        }
+        source = source.trimmed();
+        return legacy ? QUrl::fromPercentEncoding(source.toLatin1()) : source;
+    }
+
     Remote::ConnectionOptions options() const
     {
         Remote::ConnectionOptions result;
@@ -140,8 +205,12 @@ public:
     }
 
     QByteArray api;
+    QByteArray application;
+    QByteArray legacyResponse = "Ok.";
+    QByteArray legacyStatus = "200 OK";
+    QList<QByteArray> requestContentTypes;
     QByteArray preferences = R"({"save_path":"/server-default","auto_tmm_enabled":true,"use_category_paths_in_manual_mode":false,"temp_path":"/server-temp","temp_path_enabled":true,"add_stopped_enabled":true,"torrent_content_layout":"Subfolder","torrent_stop_condition":"FilesChecked"})";
-    QStringList diskPaths, sources, requestPaths;
+    QStringList diskPaths, fetchSources, sources, requestPaths;
     QStringList availableTags {u"Docs"_s, u"docs"_s, u"电影"_s};
     int syncRID = 1;
     QList<QByteArray> adds;
@@ -182,6 +251,99 @@ class Checks : public QObject
     }
 
 private slots:
+    void legacyRequests_data()
+    {
+        QTest::addColumn<QByteArray>("application");
+        QTest::addColumn<QByteArray>("api");
+        QTest::newRow("api2") << QByteArray("v3.2.0") << QByteArray("2");
+        QTest::newRow("api6") << QByteArray("v3.3.0") << QByteArray("6");
+        QTest::newRow("api7") << QByteArray("v3.3.1") << QByteArray("7");
+        QTest::newRow("api13") << QByteArray("v3.3.12") << QByteArray("13");
+        QTest::newRow("api14") << QByteArray("v3.3.13") << QByteArray("14");
+        QTest::newRow("api15") << QByteArray("v3.3.16") << QByteArray("15");
+        QTest::newRow("api16") << QByteArray("v4.0.0") << QByteArray("16");
+        QTest::newRow("api17") << QByteArray("v4.0.4") << QByteArray("17");
+    }
+
+    void legacyRequests()
+    {
+        QFETCH(QByteArray, application);
+        QFETCH(QByteArray, api);
+        Server server(api, application);
+        Connection connection;
+        connection.connectToServer(server.options());
+        QTRY_COMPARE(connection.state(), Connection::State::Connected);
+        QSignalSpy finished(&connection, &Connection::torrentAddFinished);
+        QSignalSpy failed(&connection, &Connection::torrentAddFailed);
+        const QString source = u"magnet:?xt=urn:btih:0123456789012345678901234567890123456789&dn=a+b%25&tr=https://tracker.test/a?x=1&y=2"_s;
+        connection.addTorrents({source}, {});
+        QTRY_COMPARE(server.adds.size(), 1);
+        QTRY_COMPARE(finished.size(), 1);
+        QVERIFY(failed.isEmpty());
+        const auto headers = server.requestContentTypes.last().toLower();
+        QVERIFY(headers.contains("referer: http://127.0.0.1:"));
+        if (api.toInt() < 7)
+        {
+            QVERIFY(headers.contains("application/x-www-form-urlencoded"));
+            QCOMPARE(server.adds.last(), QByteArray("urls=") + QUrl::toPercentEncoding(source));
+        }
+        else
+        {
+            QVERIFY(headers.contains("multipart/form-data"));
+            QVERIFY(server.adds.last().contains(source.toUtf8()));
+        }
+        Remote::AddTorrentOptions options;
+        options.stopped = true;
+        const int beforeStopped = server.adds.size();
+        connection.addTorrents({source}, {}, {}, options);
+        if (api.toInt() < 14)
+        {
+            QTRY_COMPARE(failed.size(), 1);
+            QCOMPARE(server.adds.size(), beforeStopped);
+        }
+        else
+        {
+            QTRY_COMPARE(server.adds.size(), beforeStopped + 1);
+            QTRY_COMPARE(finished.size(), 2);
+            QVERIFY(server.adds.last().contains("name=\"paused\"\r\n\r\ntrue"));
+        }
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        const QString filePath = temporary.filePath(u"test.torrent"_s);
+        QFile file(filePath);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(server.torrent);
+        file.close();
+        const auto previous = finished.size();
+        connection.addTorrents({}, {filePath});
+        QTRY_COMPARE(finished.size(), previous + 1);
+        QVERIFY(server.requestPaths.contains(u"/command/upload"_s));
+        QVERIFY(!server.adds.last().contains("name=\"paused\""));
+        QVERIFY(!server.adds.last().contains("name=\"skip_checking\""));
+        QVERIFY(!server.adds.last().contains("name=\"root_folder\""));
+    }
+
+    void legacyUncertainHTTPIsNotReplayed()
+    {
+        Server server("6", "v3.3.0");
+        Connection connection;
+        connection.connectToServer(server.options());
+        QTRY_COMPARE(connection.state(), Connection::State::Connected);
+        QSignalSpy finished(&connection, &Connection::torrentAddFinished);
+        QSignalSpy failed(&connection, &Connection::torrentAddFailed);
+        server.legacyResponse = "Fails.";
+        connection.addTorrents({u"https://example.test/a.torrent"_s}, {});
+        QTRY_COMPARE(finished.size(), 1);
+        QCOMPARE(finished.first().at(1).value<Remote::AddTorrentResult>().disposition,
+            Remote::AddTorrentResult::Disposition::Unconfirmed);
+        QCOMPARE(server.adds.size(), 1);
+        server.legacyStatus = "500 Internal Server Error";
+        connection.addTorrents({u"https://example.test/a.torrent"_s}, {});
+        QTRY_COMPARE(failed.size(), 1);
+        QTest::qWait(100);
+        QCOMPARE(server.adds.size(), 2);
+    }
+
     void normalizedTagNames()
     {
         QCOMPARE(Remote::TagSelector::normalizedTags({u" Docs "_s, QString(), u" "_s, u"Docs"_s,
@@ -698,6 +860,43 @@ private slots:
         }
     }
 
+    void metadataSourceEncodingRoundTripsReservedCharacters_data()
+    {
+        QTest::addColumn<QByteArray>("version");
+        QTest::addColumn<QString>("source");
+        for (const QByteArray &version : {QByteArray("v5.3.0"), QByteArray("v5.3.1")})
+        {
+            QTest::newRow((version + "-http").constData()) << version
+                << u"https://example.test/文档+a%2B%25.torrent?x=%2B&value=+%25&next=a=b#片段"_s;
+            QTest::newRow((version + "-magnet").constData()) << version
+                << u"magnet:?xt=urn:btih:0123456789012345678901234567890123456789&dn=文档+a%2B%25&tr=https%3A%2F%2Fexample.test%2Fa%3Fx%3D1%26y%3D2"_s;
+        }
+    }
+
+    void metadataSourceEncodingRoundTripsReservedCharacters()
+    {
+        QFETCH(QByteArray, version);
+        QFETCH(QString, source);
+        Server server("2.16.2", version);
+        Connection connection;
+        connection.connectToServer(server.options());
+        QTRY_COMPARE(connection.state(), Connection::State::Connected);
+        QSignalSpy received(&connection, &Connection::resourceReceived);
+        QSignalSpy binary(&connection, &Connection::binaryResourceReceived);
+        QSignalSpy failed(&connection, &Connection::resourceFailed);
+        const quint64 id = connection.fetchTorrentMetadata(source);
+        QTRY_COMPARE(received.size(), 1);
+        QCOMPARE(received.first().first().toULongLong(), id);
+        QCOMPARE(server.fetchSources, QStringList {source});
+        const quint64 saveID = connection.readBinaryResource(Remote::Operation::TorrentSaveMetadata,
+            {{u"source"_s, source}});
+        QTRY_COMPARE(binary.size(), 1);
+        QCOMPARE(binary.first().first().toULongLong(), saveID);
+        QCOMPARE(binary.first().at(1).toByteArray(), server.torrent);
+        QCOMPARE(server.sources, QStringList {source});
+        QVERIFY(failed.isEmpty());
+    }
+
     void savesMetadataAndDropsStaleExports()
     {
         Server server;
@@ -713,6 +912,7 @@ private slots:
         auto *save = dialog.findChild<QPushButton *>(u"saveTorrentMetadata"_s);
         QVERIFY(save && save->isVisible() && !save->isEnabled());
         QTRY_VERIFY(save->isEnabled());
+        QCOMPARE(server.fetchSources, QStringList {u"https://example.test/source%20name.torrent?x=%25"_s});
         QTemporaryDir local;
         QVERIFY(local.isValid());
         const QString output = local.filePath(u"metadata.torrent"_s);

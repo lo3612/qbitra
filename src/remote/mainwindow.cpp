@@ -2169,6 +2169,12 @@ void Remote::MainWindow::showOptions()
     {
         applyPresentationSettings();
         applyConnectionBarSettings();
+        m_model->refreshFormattedValues();
+        m_propertiesWidget->refreshFormattedValues();
+        if (m_statusBar)
+            m_statusBar->refreshFormattedValues();
+        if (m_searchWidget)
+            m_searchWidget->refreshFormattedValues();
         m_ui->actionLock->setEnabled(trayEnabled());
         emit traySettingsChanged();
     });

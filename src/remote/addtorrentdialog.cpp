@@ -50,6 +50,7 @@
 
 #include "branding.h"
 #include "connection.h"
+#include "localization.h"
 #include "remotepathdialog.h"
 #include "tagselector.h"
 #include "torrentmetadata.h"
@@ -246,7 +247,6 @@ Remote::AddTorrentDialog::AddTorrentDialog(Connection *connection, const Mode mo
     }
     const auto &profile = connection->profile();
     const bool v2 = profile && profile->family() == APIFamily::V2;
-    const bool latest = v2 && profile->apiVersion() >= QVersionNumber(2, 16, 2);
     m_savePath = m_ui->remoteSavePath;
     m_savePath->setEnabled(profile && profile->supports(Feature::ExplicitAddSavePath));
     m_ui->groupBoxSavePath->setTitle(tr("Final save path (server)"));
@@ -323,7 +323,7 @@ Remote::AddTorrentDialog::AddTorrentDialog(Connection *connection, const Mode mo
     m_category->setMinimumContentsLength(12);
     m_category->addItem(tr("Uncategorized"), true);
     m_category->addItems(connection->store()->categories().keys());
-    m_category->setEnabled(v2);
+    m_category->setEnabled(profile && profile->supports(Feature::AddCategory));
     connect(m_category, &QComboBox::currentIndexChanged, this, &AddTorrentDialog::updateLocationPreview);
     connect(m_category, &QComboBox::currentTextChanged, this, &AddTorrentDialog::updateLocationPreview);
     m_tags = m_ui->torrentAddTags;
@@ -339,20 +339,22 @@ Remote::AddTorrentDialog::AddTorrentDialog(Connection *connection, const Mode mo
     m_automaticManagement->setEnabled(m_savePath->isEnabled());
     connect(m_automaticManagement, &QComboBox::currentIndexChanged, this, &AddTorrentDialog::updateControls);
     m_rename = m_ui->torrentAddRename;
-    m_rename->setVisible(latest);
-    m_ui->renameLabel->setVisible(latest);
+    const bool renameSupported = profile && profile->supports(Feature::AddRename);
+    m_rename->setVisible(renameSupported);
+    m_rename->setEnabled(renameSupported);
+    m_ui->renameLabel->setVisible(renameSupported);
     m_addState = m_ui->torrentAddState;
     m_addState->addItem(QString());
     m_addState->addItem(tr("Add stopped"), true);
     m_addState->addItem(tr("Start torrent"), false);
-    if (latest)
+    if (profile && profile->supports(Feature::AddForced))
         m_addState->addItem(tr("Force start"), false);
     connect(m_addState, &QComboBox::currentIndexChanged, this, &AddTorrentDialog::updateControls);
     m_contentLayout = m_ui->torrentAddContentLayout;
     m_contentLayout->addItem(QString());
     for (const QString &key : {u"Original"_s, u"Subfolder"_s, u"NoSubfolder"_s})
         m_contentLayout->addItem(contentLayoutText(key), key);
-    const bool layoutSupported = v2 && profile->apiVersion() >= QVersionNumber(2, 7, 0);
+    const bool layoutSupported = profile && profile->supports(Feature::AddContentLayout);
     m_contentLayout->setVisible(layoutSupported);
     m_contentLayout->setEnabled(layoutSupported);
     m_ui->contentLayoutLabel->setVisible(layoutSupported);
@@ -360,8 +362,10 @@ Remote::AddTorrentDialog::AddTorrentDialog(Connection *connection, const Mode mo
     m_stopCondition->addItem(QString());
     for (const QString &key : {u"None"_s, u"MetadataReceived"_s, u"FilesChecked"_s})
         m_stopCondition->addItem(stopConditionText(key), key);
-    m_stopCondition->setVisible(latest);
-    m_ui->stopConditionLabel->setVisible(latest);
+    const bool stopConditionSupported = profile && profile->supports(Feature::AddStopCondition);
+    m_stopCondition->setVisible(stopConditionSupported);
+    m_stopCondition->setEnabled(stopConditionSupported);
+    m_ui->stopConditionLabel->setVisible(stopConditionSupported);
     m_addState->setMinimumHeight(m_addState->minimumSizeHint().height());
     m_stopCondition->setMinimumHeight(m_stopCondition->minimumSizeHint().height());
     m_sequential = m_ui->torrentAddSequential;
@@ -369,10 +373,17 @@ Remote::AddTorrentDialog::AddTorrentDialog(Connection *connection, const Mode mo
     m_seedMode = m_ui->torrentAddSeedMode;
     m_queueTop = m_ui->torrentAddQueueTop;
     for (QCheckBox *check : {m_sequential, m_firstLast})
+    {
         check->setVisible(v2);
-    m_seedMode->setVisible(v2 && fileMode);
-    m_seedMode->setEnabled(v2 && fileMode);
-    m_queueTop->setVisible(v2 && profile->applicationVersion() >= QVersionNumber(4, 6, 0));
+        check->setEnabled(v2);
+    }
+    const bool seedModeSupported = fileMode && profile
+        && (profile->supports(Feature::AddSeedMode) || profile->supportsLegacy(LegacyFeature::AddSkipChecking));
+    m_seedMode->setVisible(seedModeSupported);
+    m_seedMode->setEnabled(seedModeSupported);
+    const bool queueTopSupported = profile && profile->supports(Feature::AddQueueTop);
+    m_queueTop->setVisible(queueTopSupported);
+    m_queueTop->setEnabled(queueTopSupported);
     for (auto *check : {m_sequential, m_firstLast, m_seedMode, m_queueTop})
         check->setMinimumHeight(check->minimumSizeHint().height());
     m_previewMetadata = m_ui->previewTorrentMetadata;
@@ -893,7 +904,7 @@ void Remote::AddTorrentDialog::showFreeSpace(const qint64 bytes)
 {
     m_freeSpaceRequestID = 0;
     m_freeSpace->setText((bytes < 0) ? tr("Free space unavailable")
-        : tr("%1 free").arg(QLocale().formattedDataSize(bytes)));
+        : tr("%1 free").arg(Remote::numberDateLocale().formattedDataSize(bytes)));
 }
 
 void Remote::AddTorrentDialog::setURLs(const QStringList &urls)
@@ -1018,7 +1029,7 @@ void Remote::AddTorrentDialog::showMetadata(const TorrentMetadata &metadata)
     const QSignalBlocker blocker(m_metadataFiles);
     m_preview = metadata;
     m_contentRenames.clear();
-    const QLocale locale;
+    const QLocale locale = Remote::numberDateLocale();
     m_metadataDetails->setText(metadata.name);
     m_metadataDetails->setCursorPosition(0);
     m_ui->labelSizeData->setText(locale.formattedDataSize(metadata.totalSize));
@@ -1266,29 +1277,35 @@ void Remote::AddTorrentDialog::accept()
             m_addFiles->setFocus();
         return;
     }
+    const auto &profile = m_connection->profile();
+    const auto supports = [&profile](const Feature feature) { return profile && profile->supports(feature); };
     AddTorrentOptions options;
     options.downloader = m_downloader;
-    if (m_addState->currentData().isValid())
+    if (m_addState->isEnabled() && m_addState->currentData().isValid())
         options.stopped = m_addState->currentData().toBool();
-    options.forced = m_addState->currentIndex() == 3;
+    options.forced = m_addState->isEnabled() && supports(Feature::AddForced) && (m_addState->currentIndex() == 3);
     if (m_options->isEnabled())
     {
-        if (m_category->isEnabled())
+        // Gate individual fields by protocol support, not effective visibility:
+        // the URL dialog can collapse the entire options panel.
+        if (m_category->isEnabled() && supports(Feature::AddCategory))
             options.category = selectedCategory();
-        if (m_tags->isEnabled())
+        if (m_tags->isEnabled() && supports(Feature::AddTorrentTags))
             options.tags = m_tags->tags();
         if (m_automaticManagement->isEnabled() && m_automaticManagement->currentIndex() > 0)
             options.automaticManagement = m_automaticManagement->currentIndex() == 2;
-        if (m_rename->isEnabled())
+        if (m_rename->isEnabled() && supports(Feature::AddRename))
             options.rename = m_rename->text().trimmed();
-        if (m_contentLayout->isEnabled())
+        if (m_contentLayout->isEnabled() && supports(Feature::AddContentLayout))
             options.contentLayout = m_contentLayout->currentData().toString();
-        if (m_stopCondition->isEnabled())
+        if (m_stopCondition->isEnabled() && supports(Feature::AddStopCondition))
             options.stopCondition = m_stopCondition->currentData().toString();
-        options.sequentialDownload = m_sequential->isEnabled() && m_sequential->isChecked();
-        options.firstLastPiecePriority = m_firstLast->isEnabled() && m_firstLast->isChecked();
-        options.seedMode = m_seedMode->isEnabled() && m_seedMode->isChecked();
-        options.addToTopOfQueue = m_queueTop->isEnabled() && m_queueTop->isChecked();
+        const bool v2 = profile && (profile->family() == APIFamily::V2);
+        options.sequentialDownload = v2 && m_sequential->isEnabled() && m_sequential->isChecked();
+        options.firstLastPiecePriority = v2 && m_firstLast->isEnabled() && m_firstLast->isChecked();
+        options.seedMode = (m_mode == Mode::Files) && m_seedMode->isEnabled() && m_seedMode->isChecked()
+            && profile && (supports(Feature::AddSeedMode) || profile->supportsLegacy(LegacyFeature::AddSkipChecking));
+        options.addToTopOfQueue = supports(Feature::AddQueueTop) && m_queueTop->isEnabled() && m_queueTop->isChecked();
     }
     if (m_downloadPathMode->isEnabled() && m_downloadPathMode->currentData().isValid())
     {
@@ -1408,10 +1425,14 @@ void Remote::AddTorrentDialog::updateControls()
         m_addFiles->setEnabled(editable && m_sameSession && (m_connection->state() == Connection::State::Connected));
     if (m_removeFiles)
         m_removeFiles->setEnabled(editable && m_fileList && !m_fileList->selectedItems().isEmpty());
-    m_addState->setEnabled(editable);
     m_options->setEnabled(editable);
     const auto &profile = m_connection->profile();
     const bool connected = m_sameSession && (m_connection->state() == Connection::State::Connected);
+    const bool canSetAddState = profile && ((profile->family() == APIFamily::V2)
+        || profile->supportsLegacy(LegacyFeature::AddPaused));
+    m_addState->setEnabled(editable && connected && canSetAddState);
+    m_category->setEnabled(editable && connected && profile && profile->supports(Feature::AddCategory));
+    m_rename->setEnabled(editable && connected && profile && profile->supports(Feature::AddRename));
     m_tags->setEnabled(editable && connected && profile && profile->supports(Feature::AddTorrentTags));
     const bool selectionSupported = profile && profile->supports(Feature::TorrentMetadata);
     const bool showCompatibility = fileMode && connected && profile && !selectionSupported;
@@ -1439,9 +1460,10 @@ void Remote::AddTorrentDialog::updateControls()
         ? tr("Renaming before submission requires WebAPI 2.14.0 or later. Older servers can rename supported content after adding.")
         : tr("Select a file or folder and press F2 to rename it. Renamed content uses Original layout: add stopped, verify names, then apply the selected start state. Failure leaves the result for inspection; existing tasks are not renamed."));
     m_contentLayout->setEnabled(editable && !renaming && profile && profile->supports(Feature::AddContentLayout));
-    m_seedMode->setEnabled(editable && !renaming && fileMode && profile && profile->family() == APIFamily::V2);
+    m_seedMode->setEnabled(editable && !renaming && fileMode && profile
+        && (profile->supports(Feature::AddSeedMode) || profile->supportsLegacy(LegacyFeature::AddSkipChecking)));
     m_stopCondition->setEnabled(editable && m_addState->currentIndex() != 1 && profile &&
-                                profile->supports(Feature::AdvancedAddOptions) && !renaming);
+                                profile->supports(Feature::AddStopCondition) && !renaming);
     m_ui->stopConditionLabel->setEnabled(m_stopCondition->isEnabled());
     const bool automatic = m_automaticManagement->currentIndex() == 2;
     const bool canSetSavePath = profile && profile->supports(Feature::ExplicitAddSavePath);

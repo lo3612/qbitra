@@ -2,6 +2,7 @@
 
 
 #include <algorithm>
+#include <utility>
 #include <QComboBox>
 #include <QDialog>
 #include <QHostAddress>
@@ -11,6 +12,7 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QTableWidget>
+#include <QProgressBar>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTest>
@@ -47,6 +49,8 @@ namespace
         bool inactive = false;
         int resultCount = 102;
         bool added = false;
+        bool holdPluginResponses = false;
+        QList<QTcpSocket *> heldPluginSockets;
 
         Server()
         {
@@ -73,6 +77,11 @@ namespace
                         const Request req {url.path(), query, buffer.mid(headerEnd + 4, contentLength)};
                         requests.append(req);
                         const QByteArray response = run(req);
+                        if (holdPluginResponses && req.path.endsWith(u"/search/plugins"_s))
+                        {
+                            heldPluginSockets.append(socket);
+                            return;
+                        }
                         socket->write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: "
                             + QByteArray::number(response.size()) + "\r\n\r\n" + response);
                         socket->disconnectFromHost();
@@ -95,6 +104,21 @@ namespace
                 if (it->path.endsWith(u"/search/"_s + method))
                     return *it;
             return {};
+        }
+
+        void releasePluginResponses()
+        {
+            holdPluginResponses = false;
+            const QByteArray response = json(QJsonArray {
+                QJsonObject {{u"name"_s, u"demo"_s}, {u"fullName"_s, u"Demo"_s}, {u"enabled"_s, enabled}, {u"version"_s, u"1.0"_s}},
+                QJsonObject {{u"name"_s, u"other"_s}, {u"fullName"_s, u"Other"_s}, {u"enabled"_s, true}}});
+            const auto sockets = std::exchange(heldPluginSockets, {});
+            for (auto *socket : sockets)
+            {
+                socket->write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: "
+                    + QByteArray::number(response.size()) + "\r\n\r\n" + response);
+                socket->disconnectFromHost();
+            }
         }
 
         QByteArray run(const Request &req)
@@ -138,10 +162,15 @@ namespace
                 const int limit = req.form.queryItemValue(u"limit"_s).toInt();
                 QJsonArray results;
                 for (int i = offset; i < std::min(total, offset + limit); ++i)
-                    results.append(QJsonObject {{u"fileName"_s, u"Result %1"_s.arg(i + 1)},
+                {
+                    QJsonObject result {{u"fileName"_s, u"Result %1"_s.arg(i + 1)},
                         {u"fileUrl"_s, u"magnet:?xt=urn:btih:0123456789012345678901234567890123456789&dn=Example"_s},
                         {u"fileSize"_s, 700}, {u"nbSeeders"_s, 12}, {u"nbLeechers"_s, 3},
-                        {u"engineName"_s, u"demo"_s}, {u"pubDate"_s, 1789913904}});
+                        {u"engineName"_s, u"demo"_s}, {u"pubDate"_s, 1789913904}};
+                    if (i != 0)
+                        result.insert(u"engineFullName"_s, u"Demo Full"_s);
+                    results.append(result);
+                }
                 return json(QJsonObject {{u"status"_s, (newJob && running) ? u"Running"_s : u"Stopped"_s},
                     {u"total"_s, total}, {u"results"_s, results}});
             }
@@ -180,6 +209,7 @@ private slots:
     void historyResultsAndSession();
     void cancelTaggedSearchAdd();
     void plugins();
+    void pluginWaitingFeedback();
 };
 
 void SearchChecks::historyResultsAndSession()
@@ -198,6 +228,8 @@ void SearchChecks::historyResultsAndSession()
     QTRY_COMPARE(history->count(), 1);
     QCOMPARE(history->currentText(), u"Restored search"_s);
     QTRY_COMPARE(table->rowCount(), 100);
+    QCOMPARE(table->item(0, 4)->text(), u"demo"_s);
+    QCOMPARE(table->item(1, 4)->text(), u"Demo Full"_s);
     QCOMPARE(first.last(u"results"_s).form.queryItemValue(u"offset"_s), u"0"_s);
     QCOMPARE(first.last(u"results"_s).form.queryItemValue(u"limit"_s), u"100"_s);
     button(widget, u"Next page"_s)->click();
@@ -308,6 +340,28 @@ void SearchChecks::cancelTaggedSearchAdd()
     {
         return req.path.endsWith(u"/torrents/add") || req.path.endsWith(u"/torrents/createTags");
     }));
+}
+
+void SearchChecks::pluginWaitingFeedback()
+{
+    Server server;
+    server.holdPluginResponses = true;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    Connection connection;
+    SearchWidget widget(&connection);
+    widget.show();
+    connectTo(connection, server);
+    auto *mainProgress = widget.findChild<QProgressBar *>(u"remoteSearchProgress"_s);
+    QVERIFY(mainProgress);
+    QTRY_VERIFY(mainProgress->isVisible());
+    button(widget, u"Search plugins…"_s)->click();
+    auto *progress = widget.findChild<QProgressBar *>(u"remoteSearchPluginProgress"_s);
+    auto *feedback = widget.findChild<QLabel *>(u"remoteSearchPluginFeedback"_s);
+    QVERIFY(progress && feedback);
+    QTRY_VERIFY(progress->isVisible());
+    QVERIFY(feedback->text().contains(u"plugin list"_s, Qt::CaseInsensitive));
+    server.releasePluginResponses();
+    QTRY_VERIFY(!progress->isVisible());
 }
 
 void SearchChecks::plugins()

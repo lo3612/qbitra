@@ -60,6 +60,12 @@
        </item>
       </layout>
      </widget>
+     <widget class="QWidget" name="webAPITab">
+      <attribute name="title">
+       <string>WebAPI Support</string>
+      </attribute>
+      <layout class="QVBoxLayout" name="webAPITabLayout"/>
+     </widget>
      <widget class="QWidget" name="thanksTab">
       <attribute name="title">
        <string>Authors and Credits</string>
@@ -68,7 +74,7 @@
        <item>
         <widget class="QLabel" name="labelCreditsScope">
          <property name="text">
-          <string>Includes historical qBittorrent credits.</string>
+          <string>Includes historical qBittorrent credits. For current artwork, see the artwork notices and per-file manifest.</string>
          </property>
          <property name="wordWrap">
           <bool>true</bool>

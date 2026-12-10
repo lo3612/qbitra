@@ -606,9 +606,9 @@ void Remote::RSSWidget::showArticle()
     if (item)
     {
         const QJsonObject article = item->data(Qt::UserRole).toJsonObject();
-        const QString heading = u"<h3>%1</h3><p>%2</p>"_s.arg(article.value(u"title"_s).toString().toHtmlEscaped(),
-            article.value(u"date"_s).toString().toHtmlEscaped());
-        m_ui->textBrowser->setHtml(heading + article.value(u"description"_s).toString());
+        const QString heading = article.value(u"title"_s).toString() + u'\n'
+            + article.value(u"date"_s).toString();
+        m_ui->textBrowser->setPlainText(heading + u"\n"_s + article.value(u"description"_s).toString());
     }
     else
         m_ui->textBrowser->clear();

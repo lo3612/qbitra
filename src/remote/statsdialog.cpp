@@ -17,6 +17,7 @@
 
 #include "branding.h"
 #include "connection.h"
+#include "localization.h"
 
 using namespace Qt::Literals::StringLiterals;
 
@@ -58,17 +59,17 @@ void Remote::StatsDialog::updateValues()
     const auto displayBytes = [&number, &unavailable](QLabel *label, const QString &key)
     {
         const auto value = number(key);
-        label->setText(value ? QLocale().formattedDataSize(*value) : unavailable);
+        label->setText(value ? Remote::numberDateLocale().formattedDataSize(*value) : unavailable);
     };
     const auto displayNumber = [&number, &unavailable](QLabel *label, const QString &key)
     {
         const auto value = number(key);
-        label->setText(value ? QLocale().toString(*value) : unavailable);
+        label->setText(value ? Remote::numberDateLocale().toString(*value) : unavailable);
     };
-    const auto displayMilliseconds = [&number, &unavailable](QLabel *label, const QString &key)
+    const auto displayMicroseconds = [&number, &unavailable](QLabel *label, const QString &key)
     {
         const auto value = number(key);
-        label->setText(value ? tr("%1 ms").arg(QLocale().toString(*value)) : unavailable);
+        label->setText(value ? tr("%1 μs").arg(Remote::numberDateLocale().toString(*value)) : unavailable);
     };
     const auto displayPercent = [&values, &unavailable](QLabel *label, const QString &key)
     {
@@ -76,7 +77,7 @@ void Remote::StatsDialog::updateValues()
         bool ok = value.isDouble();
         const double percentage = value.isString() ? value.toString().toDouble(&ok) : value.toDouble();
         label->setText((ok && std::isfinite(percentage) && (percentage >= 0))
-            ? QLocale().toString(percentage, 'f', 2) + u'%' : unavailable);
+            ? Remote::numberDateLocale().toString(percentage, 'f', 2) + u'%' : unavailable);
     };
     displayBytes(m_ui->labelAlltimeDL, u"alltime_dl"_s);
     displayBytes(m_ui->labelAlltimeUL, u"alltime_ul"_s);
@@ -86,8 +87,8 @@ void Remote::StatsDialog::updateValues()
     displayNumber(m_ui->labelPeers, u"total_peer_connections"_s);
     displayNumber(m_ui->labelQueuedJobs, u"queued_io_jobs"_s);
     displayNumber(m_ui->labelQueuedTrackerAnnounces, u"queued_tracker_announces"_s);
-    displayMilliseconds(m_ui->labelJobsTime, u"average_time_queue"_s);
-    displayMilliseconds(m_ui->labelRequestLatency, u"request_latency"_s);
+    displayMicroseconds(m_ui->labelJobsTime, u"average_time_queue"_s);
+    displayMicroseconds(m_ui->labelRequestLatency, u"request_latency"_s);
     displayPercent(m_ui->labelCacheHits, u"read_cache_hits"_s);
     displayPercent(m_ui->labelWriteStarve, u"write_cache_overload"_s);
     displayPercent(m_ui->labelReadStarve, u"read_cache_overload"_s);
@@ -96,7 +97,7 @@ void Remote::StatsDialog::updateValues()
     const double ratioValue = ratio.isString() ? ratio.toString().toDouble(&ratioValid) : ratio.toDouble();
     m_ui->labelGlobalRatio->setText((ratio.isString() && (ratio.toString() == u"-")) ? u"-"_s
         : ((ratioValid && std::isfinite(ratioValue) && (ratioValue >= 0))
-            ? QLocale().toString(ratioValue, 'f', 2) : unavailable));
+            ? Remote::numberDateLocale().toString(ratioValue, 'f', 2) : unavailable));
     m_status->setText(connected
         ? tr("Statistics reported by the remote server. Missing fields are not reported by this server.")
         : tr("Disconnected. Connect to a server to view its statistics."));

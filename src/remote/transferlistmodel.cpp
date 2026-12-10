@@ -18,6 +18,7 @@
 
 #include "syncstore.h"
 #include "appearance.h"
+#include "localization.h"
 #include "uitememanager.h"
 
 using namespace Qt::Literals::StringLiterals;
@@ -380,7 +381,7 @@ QString Remote::TransferListModel::friendlyUnit(double bytes, const bool speed)
         ++unit;
     }
     const int precision = (unit == 0) ? 0 : (unit <= 2) ? 1 : (unit == 3) ? 2 : 3;
-    return QLocale().toString(bytes, 'f', precision) + QChar::Nbsp + QLatin1StringView(units.at(unit))
+    return Remote::numberDateLocale().toString(bytes, 'f', precision) + QChar::Nbsp + QLatin1StringView(units.at(unit))
         + (speed ? u"/s"_s : QString());
 }
 
@@ -412,7 +413,7 @@ QString Remote::TransferListModel::displayValue(const QJsonObject &torrent, cons
     case TR_STATUS: return stateText(raw.toString());
     // WebAPI priority is already one-based; unlike the local engine's queuePosition.
     case TR_QUEUE_POSITION: return (number > 0) ? QString::number(raw.toLongLong()) : u"*"_s;
-    case TR_PROGRESS: return (number >= 100) ? u"100%"_s : QLocale().toString(number, 'f', 1) + u'%';
+    case TR_PROGRESS: return (number >= 100) ? u"100%"_s : Remote::numberDateLocale().toString(number, 'f', 1) + u'%';
     case TR_SIZE:
     case TR_TOTAL_SIZE:
     case TR_AMOUNT_DOWNLOADED:
@@ -431,9 +432,9 @@ QString Remote::TransferListModel::displayValue(const QJsonObject &torrent, cons
     case TR_RATIO:
     case TR_RATIO_LIMIT:
     case TR_POPULARITY:
-        return (number < 0) ? u"∞"_s : QLocale().toString(number, 'f', 2);
+        return (number < 0) ? u"∞"_s : Remote::numberDateLocale().toString(number, 'f', 2);
     case TR_AVAILABILITY:
-        return (number < 0) ? tr("N/A") : QLocale().toString(number, 'f', 3);
+        return (number < 0) ? tr("N/A") : Remote::numberDateLocale().toString(number, 'f', 3);
     case TR_SEEDS:
     case TR_PEERS:
         {
@@ -444,7 +445,7 @@ QString Remote::TransferListModel::displayValue(const QJsonObject &torrent, cons
     case TR_SEED_DATE:
     case TR_SEEN_COMPLETE_DATE:
     case TR_CREATE_DATE:
-        return (number > 0) ? QLocale().toString(QDateTime::fromSecsSinceEpoch(raw.toLongLong()), QLocale::ShortFormat) : tr("N/A");
+        return (number > 0) ? Remote::numberDateLocale().toString(QDateTime::fromSecsSinceEpoch(raw.toLongLong()), QLocale::ShortFormat) : tr("N/A");
     case TR_LAST_ACTIVITY:
         return (number >= 0) ? tr("%1 ago").arg(duration(std::max<qint64>(1, raw.toLongLong()))) : tr("N/A");
     case TR_TIME_ELAPSED:
@@ -479,6 +480,12 @@ void Remote::TransferListModel::setHideZeroMode(const int mode)
     m_hideZeroMode = mode;
     if (rowCount() > 0)
         emit dataChanged(index(0, 0), index(rowCount() - 1, columnCount() - 1), {Qt::DisplayRole});
+}
+
+void Remote::TransferListModel::refreshFormattedValues()
+{
+    if (rowCount() > 0)
+        emit dataChanged(index(0, 0), index(rowCount() - 1, columnCount() - 1), {Qt::DisplayRole, Qt::ToolTipRole});
 }
 
 QVariant Remote::TransferListModel::data(const QModelIndex &idx, const int role) const

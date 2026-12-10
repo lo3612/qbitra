@@ -78,8 +78,25 @@ foreach ($name in @('AUTHORS', 'COPYING', 'COPYING.GPLv2', 'COPYING.GPLv3', 'THI
 $noticeDirectory = Join-Path $targetDirectory 'third_party/qt'
 $standardLicenseDirectory = Join-Path $targetDirectory 'LICENSES'
 New-Item -ItemType Directory -Path $standardLicenseDirectory -Force | Out-Null
-Get-ChildItem -LiteralPath (Join-Path $projectDirectory 'LICENSES') -File | ForEach-Object {
-    Copy-Item -LiteralPath $_.FullName -Destination $standardLicenseDirectory -Force
+# Keep this inventory aligned with AboutDialog::verifyLegalDocuments and qbitra_legal.qrc.
+$standardLicenses = @(
+    'BSD-2-Clause.txt', 'CC-BY-4.0.txt', 'GPL-2.0-or-later.txt',
+    'GPL-3.0-only.txt', 'GPL-3.0-or-later.txt', 'LGPL-3.0-only.txt',
+    'LGPL-3.0-or-later.txt', 'LicenseRef-Artwork-Notices.txt',
+    'LicenseRef-GNU-License-Document.txt', 'LicenseRef-LGPL-version-unspecified.txt',
+    'LicenseRef-Qt-Notices.txt', 'MIT.txt'
+)
+$licenseInputs = @(Get-ChildItem -LiteralPath (Join-Path $projectDirectory 'LICENSES') -File)
+if (Compare-Object -ReferenceObject $standardLicenses -DifferenceObject @($licenseInputs.Name)) {
+    throw 'The standard license inventory changed. Update the embedded and deployed license lists together.'
+}
+foreach ($name in $standardLicenses) {
+    Copy-Item -LiteralPath (Join-Path $projectDirectory "LICENSES/$name") -Destination $standardLicenseDirectory -Force
+}
+$creditsDirectory = Join-Path $targetDirectory 'src/gui'
+New-Item -ItemType Directory -Path $creditsDirectory -Force | Out-Null
+foreach ($name in @('thanks.html', 'translators.html')) {
+    Copy-Item -LiteralPath (Join-Path $projectDirectory "src/gui/$name") -Destination $creditsDirectory -Force
 }
 New-Item -ItemType Directory -Path $noticeDirectory -Force | Out-Null
 foreach ($name in @('NOTICES.txt', 'qt-runtime-manifest.json', 'qt-runtime-provenance.json',
@@ -116,7 +133,7 @@ foreach ($name in @('COPYING', 'README.md')) {
 Copy-Item -LiteralPath (Join-Path $projectDirectory 'README.md') -Destination $targetDirectory -Force
 $documentationDirectory = Join-Path $targetDirectory 'doc'
 New-Item -ItemType Directory -Path $documentationDirectory -Force | Out-Null
-foreach ($name in @('distribution.md', 'qt-source-build.md', 'development.md', 'changelog.md', 'upstream-parity.md')) {
+foreach ($name in @('distribution.md', 'qt-source-build.md', 'development.md', 'changelog.md', 'upstream-parity.md', 'upstream-reference.md')) {
     Copy-Item -LiteralPath (Join-Path $projectDirectory "doc/$name") -Destination $documentationDirectory -Force
 }
 $readmeImages = Join-Path $projectDirectory 'doc/images'

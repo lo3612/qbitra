@@ -1,15 +1,33 @@
 # Server workflows and limits
 
-Qbitra targets qBittorrent 4.0.0–5.3.0, using qBittorrent 5.3.0 and WebAPI
-2.16.2 as its reference. Operations depend on the reported WebAPI version,
-server settings, permissions and installed plugins. **Help → Server
-capabilities…** explains the current connection's requirements without probing
-endpoints or running the listed actions.
+Qbitra uses qBittorrent **5.3.1** / WebAPI **2.16.2** as its stable reference,
+with separate adapters for older and newer servers:
 
-Save paths and file operations refer to the server. The 5.3.0 WebAPI does not
+- **Legacy adapter:** qBittorrent **3.2.x–3.3.x** and **4.0.0–4.0.4** use
+  integer APIs with version-gated basic management. The qBittorrent **3.1.x**
+  Digest/JSON API is not implemented.
+- **Current adapter:** qBittorrent **4.1+**, WebAPI **2.x**, negotiated and
+  gated per feature using the reported application and API versions.
+
+Operations also depend on server settings, permissions and installed plugins.
+**Help > About > WebAPI Support** summarizes this scope and distinguishes the
+historical 5.3.0 source import from the stable 5.3.1 reference. **Help > Server
+capabilities…** explains the current connection's per-feature requirements
+without probing endpoints or running the listed actions. Neither view is a
+live compatibility certificate.
+
+The stable reference does not imply full endpoint coverage or validation of
+every version and configuration. Earlier isolated loopback live-server results
+are partial, with failures and blocked runs as well as bounded passes; they are
+not a pass-all matrix or 5.3.1 acceptance. WebAPI **2.17.0** is research-only.
+Displaying optional `engineFullName` with an `engineName` fallback does not
+constitute 2.17 protocol support. See [the upstream reference](upstream-reference.md)
+for the exact pins and validation boundary.
+
+Save paths and file operations refer to the server. The 5.3.1 WebAPI does not
 provide arbitrary remote filesystem access or host shutdown controls. See
 [Using Qbitra](usage.md) for connection and interface instructions, and the
-[changelog](changelog.md) for 0.1.1 changes and validation limits.
+[changelog](changelog.md) for 0.1.2 changes and validation limits.
 
 ## Downloading completed files
 
@@ -66,5 +84,5 @@ concurrent edit between the final read and write remains possible.
 
 Article-read updates use exact feed paths and article IDs, run serially and
 verify server readback. Failed writes stop the queue; refreshing does not replay
-them. Torrent links open the add workflow. Article-body links are limited to
-HTTP(S), and embedded remote resources remain disabled.
+them. Torrent links open the add workflow. Article descriptions are displayed
+as plain text: embedded HTML, links and remote resources are not rendered.

@@ -197,7 +197,7 @@ SPDX-License-Identifier = "GPL-2.0-or-later"
 [[annotations]]
 path = ["src/gui/torrentcontentcolumns.h"]
 precedence = "closest"
-SPDX-FileCopyrightText = ["Copyright (C) 2026, 2006-2012 Vladimir Golovnev; Christophe Dumez."]
+SPDX-FileCopyrightText = ["Copyright (C) 2026 Vladimir Golovnev <glassez@yandex.ru>", "Copyright (C) 2006-2012 Christophe Dumez <chris@qbittorrent.org>"]
 SPDX-License-Identifier = "GPL-2.0-or-later"
 
 [[annotations]]
@@ -279,7 +279,13 @@ SPDX-FileCopyrightText = ["2026 lo3612"]
 SPDX-License-Identifier = "GPL-3.0-or-later"
 
 [[annotations]]
-path = ["src/gui/properties/piecesbarinfo.cpp", "src/gui/properties/piecesbarinfo.h"]
+path = ["src/gui/properties/piecesbarinfo.cpp"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Copyright (C) 2006 Christophe Dumez", "Copyright (C) 2024-2025 Vladimir Golovnev <glassez@yandex.ru>", "Copyright (C) 2016 Eugene Shalygin"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["src/gui/properties/piecesbarinfo.h"]
 precedence = "closest"
 SPDX-FileCopyrightText = ["Copyright (C) 2006 Christophe Dumez", "Copyright (C) 2024 Vladimir Golovnev <glassez@yandex.ru>", "Copyright (C) 2016 Eugene Shalygin"]
 SPDX-License-Identifier = "GPL-3.0-or-later"
@@ -323,7 +329,7 @@ SPDX-License-Identifier = "GPL-3.0-or-later"
 [[annotations]]
 path = ["src/remote/contentmodel.cpp"]
 precedence = "closest"
-SPDX-FileCopyrightText = ["Copyright (C) 2026 lo3612", "Copyright (C) 2026, 2006-2012 Vladimir Golovnev; Christophe Dumez (upstream)."]
+SPDX-FileCopyrightText = ["Copyright (C) 2026 lo3612", "Copyright (C) 2022-2026 Vladimir Golovnev <glassez@yandex.ru>", "Copyright (C) 2006-2012 Christophe Dumez <chris@qbittorrent.org>"]
 SPDX-License-Identifier = "GPL-3.0-or-later"
 
 [[annotations]]
@@ -366,7 +372,7 @@ SPDX-License-Identifier = "GPL-3.0-or-later AND LicenseRef-GNU-License-Document"
 path = ["third_party/qt/NOTICES.txt"]
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 lo3612", "The Qt Company Ltd.", "Third-party authors listed in this notice collection", "1989, 1991 Free Software Foundation, Inc.", "2007 Free Software Foundation, Inc."]
-SPDX-License-Identifier = "GPL-3.0-or-later AND LicenseRef-Qt-Notices AND LicenseRef-GNU-License-Document"
+SPDX-License-Identifier = "GPL-3.0-or-later AND LicenseRef-Qt-Notices AND LicenseRef-GNU-License-Document AND LGPL-3.0-only"
 
 [[annotations]]
 path = ["third_party/artwork/Oxygen-AUTHORS.txt", "third_party/artwork/Oxygen-unknown.svg.txt", "third_party/artwork/Oxygen-unknown.svgz"]
@@ -470,5 +476,23 @@ SPDX-License-Identifier = "GPL-3.0-or-later"
 [[annotations]]
 path = ["third_party/artwork/geometry-audit.json"]
 precedence = "override"
+SPDX-FileCopyrightText = ["2026 lo3612"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["cmake/build-info.json.in", "doc/changelog.md", "doc/development.md", "doc/upstream-parity.md", "doc/upstream-reference.md", "doc/usage.md", "UPSTREAM-MIGRATION-PLAN.md"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["2026 lo3612"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["tests/remote/fixtures/qbitra_de.ts", "tests/remote/fixtures/qbitra_en.ts", "tests/remote/fixtures/qbitra_fr-FR.ts", "tests/remote/fixtures/qbitra_fr.ts", "tests/remote/fixtures/qbitra_fr_CA.ts", "tests/remote/fixtures/qbitra_layout_long.ts", "tests/remote/fixtures/qbitra_sr.ts", "tests/remote/fixtures/qbitra_sr_Latn_RS.ts", "tests/remote/fixtures/qbitra_zh_CN.ts", "tests/remote/fixtures/qbitra_zh_Hant.ts", "tests/remote/fixtures/qtbase_fr-FR.ts", "tests/remote/fixtures/test_fr.ts", "tests/remote/restart.cmake"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 lo3612"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["tests/remote/add_checks.cpp", "tests/remote/add_layout_probe.cpp", "tests/remote/batch_checks.cpp", "tests/remote/cell_render_checks.cpp", "tests/remote/CMakeLists.txt", "tests/remote/content_model_checks.cpp", "tests/remote/desktop_checks.cpp", "tests/remote/download_queue_checks.cpp", "tests/remote/downloadfixture.h", "tests/remote/language_pack_checks.cpp", "tests/remote/language_restart_checks.cpp", "tests/remote/large_list_checks.cpp", "tests/remote/live_compatibility_probe.cpp", "tests/remote/live_transfer_performance_probe.cpp", "tests/remote/parity_network_checks.cpp", "tests/remote/parity_ui_checks.cpp", "tests/remote/preadd_rename_checks.cpp", "tests/remote/reconnect_checks.cpp", "tests/remote/resource_operations_checks.cpp", "tests/remote/restart_queue_checks.cpp", "tests/remote/rss_batch_checks.cpp", "tests/remote/rss_checks.cpp", "tests/remote/run_test.cmake.in", "tests/remote/search_checks.cpp", "tests/remote/server_admin_checks.cpp", "tests/remote/server_capabilities_checks.cpp", "tests/remote/shortcut_association_checks.cpp", "tests/remote/stats_checks.cpp", "tests/remote/theme_checks.cpp", "tests/remote/transfer_performance_probe.cpp"]
+precedence = "closest"
 SPDX-FileCopyrightText = ["2026 lo3612"]
 SPDX-License-Identifier = "GPL-3.0-or-later"

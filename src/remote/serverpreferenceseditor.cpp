@@ -180,6 +180,7 @@ Remote::ServerPreferencesEditor::ServerPreferencesEditor(QWidget *owner, Connect
         m_watchedModel = new QStandardItemModel(this);
         m_watchedModel->setHorizontalHeaderLabels({tr("Watched folder on server"), tr("Save destination")});
         m_watchedView->setModel(m_watchedModel);
+        m_watchedView->header()->setSectionResizeMode(QHeaderView::Stretch);
         m_watchedView->setEditTriggers(QAbstractItemView::NoEditTriggers);
         for (const auto &name : {u"addWatchedFolderButton"_s, u"editWatchedFolderButton"_s, u"removeWatchedFolderButton"_s})
             m_watchButtons.append(m_owner->findChild<QPushButton *>(name));
@@ -336,7 +337,12 @@ Remote::ServerPreferencesEditor::ServerPreferencesEditor(QWidget *owner, Connect
         u"spinUploadLimit"_s, u"spinDownloadLimit"_s, u"spinUploadLimitAlt"_s, u"spinDownloadLimitAlt"_s,
         u"checkWebUI"_s};
     if (auto *pages = m_owner->findChild<QStackedWidget *>(u"tabOption"_s))
-        for (int page = 1; page < pages->count(); ++page)
+        for (int page = 0; page < pages->count(); ++page)
+        {
+            const QString pageName = pages->widget(page)->objectName();
+            // Local client pages own no server preference bindings.
+            if ((pageName == u"tabAppearancePage"_s) || (pageName == u"tabBehaviorPage"_s))
+                continue;
             for (auto *widget : pages->widget(page)->findChildren<QWidget *>())
             {
                 if (managed.contains(widget) || existingControls.contains(widget->objectName()) || widget->objectName().startsWith(u"sharing")) continue;
@@ -355,6 +361,7 @@ Remote::ServerPreferencesEditor::ServerPreferencesEditor(QWidget *owner, Connect
                     widget->setToolTip(tr("This setting is unavailable on this server."));
                 }
             }
+        }
 }
 
 void Remote::ServerPreferencesEditor::rebuildWatchedFolders()

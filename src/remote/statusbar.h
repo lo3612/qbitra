@@ -21,6 +21,7 @@ namespace Remote
         explicit StatusBar(Connection *connection, QWidget *parent = nullptr);
         void setCommandReady(bool ready);
         void setInformationVisible(bool freeSpace, bool externalIP);
+        void refreshFormattedValues();
 
     private:
         void refresh();

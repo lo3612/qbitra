@@ -59,6 +59,7 @@ namespace Remote
         bool sequentialDownload = false;
         bool firstLastPiecePriority = false;
         bool seedMode = false;
+        std::optional<bool> rootFolder;
         bool addToTopOfQueue = false;
         bool forced = false;
         QList<int> filePriorities;
@@ -186,6 +187,7 @@ namespace Remote
         void sendTorrentAdd(quint64 requestID, const QString &endpoint, std::unique_ptr<QHttpMultiPart> multipart,
                             bool structured, bool legacyUpload, bool unreliableHTTP,
                             std::shared_ptr<TorrentUploads> remainingUploads = {});
+        void sendLegacyURLAdd(quint64 requestID, const QString &endpoint, const QMap<QString, QString> &parameters);
         quint64 rejectResource(const QString &message);
         quint64 dispatchResource(Operation operation, const QMap<QString, QString> &parameters,
                                  bool post, bool binary, std::unique_ptr<QHttpMultiPart> multipart = {});

@@ -18,6 +18,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
+#include <QProgressBar>
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QTableWidget>
@@ -25,6 +26,7 @@
 
 #include "connection.h"
 #include "addtorrentdialog.h"
+#include "localization.h"
 #include "resourceoperations.h"
 
 using namespace Qt::Literals::StringLiterals;
@@ -84,6 +86,7 @@ Remote::SearchWidget::SearchWidget(Connection *connection, QWidget *parent)
     , m_stop {new QPushButton(tr("Stop search"), this)}
     , m_delete {new QPushButton(tr("Delete search"), this)}
     , m_results {new QTableWidget(this)}
+    , m_progress {new QProgressBar(this)}
     , m_add {new QPushButton(tr("Add selected result on server"), this)}
     , m_previous {new QPushButton(tr("Previous page"), this)}
     , m_next {new QPushButton(tr("Next page"), this)}
@@ -91,6 +94,7 @@ Remote::SearchWidget::SearchWidget(Connection *connection, QWidget *parent)
     , m_feedback {new QLabel(this)}
     , m_pluginDialog {new QDialog(this)}
     , m_pluginTable {new QTableWidget(m_pluginDialog)}
+    , m_pluginProgress {new QProgressBar(m_pluginDialog)}
     , m_pluginSource {new QLineEdit(m_pluginDialog)}
     , m_installPlugin {new QPushButton(tr("Install"), m_pluginDialog)}
     , m_enablePlugin {new QPushButton(tr("Enable"), m_pluginDialog)}
@@ -103,10 +107,16 @@ Remote::SearchWidget::SearchWidget(Connection *connection, QWidget *parent)
     m_pattern->setObjectName(u"remoteSearchPattern"_s);
     m_history->setObjectName(u"remoteSearchHistory"_s);
     m_results->setObjectName(u"remoteSearchResults"_s);
+    m_progress->setObjectName(u"remoteSearchProgress"_s);
+    m_progress->setRange(0, 0);
+    m_progress->setTextVisible(false);
+    m_progress->setAccessibleName(tr("Search activity"));
+    m_progress->hide();
     m_history->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     m_history->setMinimumContentsLength(20);
     m_history->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     m_history->setPlaceholderText(tr("No searches"));
+    m_feedback->setObjectName(u"remoteSearchFeedback"_s);
     m_feedback->setTextFormat(Qt::PlainText);
     m_feedback->setWordWrap(true);
 
@@ -137,13 +147,20 @@ Remote::SearchWidget::SearchWidget(Connection *connection, QWidget *parent)
     layout->addLayout(historyBar);
     layout->addWidget(m_results, 1);
     layout->addLayout(resultsBar);
+    layout->addWidget(m_progress);
     layout->addWidget(m_feedback);
 
     m_pluginDialog->setWindowTitle(tr("Search plugins on the server"));
     m_pluginDialog->resize(680, 360);
     m_pluginSource->setPlaceholderText(tr("HTTP or HTTPS plugin URL"));
+    m_pluginFeedback->setObjectName(u"remoteSearchPluginFeedback"_s);
     m_pluginFeedback->setTextFormat(Qt::PlainText);
     m_pluginFeedback->setWordWrap(true);
+    m_pluginProgress->setObjectName(u"remoteSearchPluginProgress"_s);
+    m_pluginProgress->setRange(0, 0);
+    m_pluginProgress->setTextVisible(false);
+    m_pluginProgress->setAccessibleName(tr("Search plugin activity"));
+    m_pluginProgress->hide();
     setupTable(m_pluginTable, {tr("Name"), tr("Version"), tr("Status")});
     auto *sourceBar = new QHBoxLayout;
     addField(sourceBar, tr("&Plugin source"), m_pluginSource);
@@ -159,6 +176,7 @@ Remote::SearchWidget::SearchWidget(Connection *connection, QWidget *parent)
     pluginBar->addWidget(closePlugins);
     auto *pluginLayout = new QVBoxLayout(m_pluginDialog);
     pluginLayout->addWidget(m_pluginTable, 1);
+    pluginLayout->addWidget(m_pluginProgress);
     pluginLayout->addLayout(sourceBar);
     pluginLayout->addLayout(pluginBar);
     pluginLayout->addWidget(m_pluginFeedback);
@@ -266,6 +284,8 @@ Remote::SearchWidget::SearchWidget(Connection *connection, QWidget *parent)
         if (m_pluginRefreshes && !m_pluginsRequest && supports(Operation::SearchPlugins))
         {
             --m_pluginRefreshes;
+            ++m_pluginWaitAttempts;
+            updatePluginFeedback();
             readPlugins();
         }
     });
@@ -281,16 +301,70 @@ void Remote::SearchWidget::showEvent(QShowEvent *event)
 
 void Remote::SearchWidget::refresh()
 {
-    m_feedback->clear();
     readStatus();
     readPlugins();
     updateControls();
 }
 
+void Remote::SearchWidget::updatePluginFeedback()
+{
+    if (!m_pluginWaitLimit || (m_pluginWaitCommand == Operation {}))
+        return;
+    if (m_pluginWaitAttempts >= m_pluginWaitLimit)
+    {
+        m_pluginFeedback->setText(tr("The server accepted the plugin request, but the change could not be confirmed after %1 refreshes.")
+            .arg(m_pluginWaitLimit));
+        return;
+    }
+    m_pluginFeedback->setText(tr("Waiting for the server to refresh the plugin list (%1/%2)…")
+        .arg(m_pluginWaitAttempts).arg(m_pluginWaitLimit));
+}
+
+void Remote::SearchWidget::beginPluginWait(const QJsonArray &plugins)
+{
+    m_pluginWaitSnapshot = plugins;
+    m_pluginWaitAttempts = 0;
+    m_pluginWaitLimit = PLUGIN_REFRESH_COUNT;
+    m_pluginRefreshes = PLUGIN_REFRESH_COUNT;
+    updatePluginFeedback();
+}
+
+void Remote::SearchWidget::finishPluginWait(const bool confirmed)
+{
+    if (!m_pluginWaitLimit)
+        return;
+    m_pluginFeedback->setText(confirmed
+        ? tr("The server refreshed the plugin list and confirmed the change.")
+        : tr("The server accepted the plugin request, but the change could not be confirmed after %1 refreshes.")
+            .arg(m_pluginWaitLimit));
+    m_pluginRefreshes = 0;
+    m_pluginWaitAttempts = 0;
+    m_pluginWaitLimit = 0;
+    m_pluginWaitCommand = Operation {};
+    m_pluginWaitSnapshot = {};
+}
+
+bool Remote::SearchWidget::pluginChangeConfirmed() const
+{
+    return m_pluginWaitLimit && (m_plugins != m_pluginWaitSnapshot);
+}
+
+void Remote::SearchWidget::refreshFormattedValues()
+{
+    // Re-read the current page so cached result rows use the new locale.
+    if (m_resultsLoaded && currentJob())
+        selectPage(m_offset);
+    else
+        m_results->viewport()->update();
+}
+
 void Remote::SearchWidget::readStatus()
 {
     if (!m_statusRequest && !m_resultsRequest && supports(Operation::SearchStatus))
+    {
+        m_feedback->setText(tr("Reading search history…"));
         m_statusRequest = m_connection->readResource(Operation::SearchStatus);
+    }
 }
 
 void Remote::SearchWidget::readResults()
@@ -303,6 +377,7 @@ void Remote::SearchWidget::readResults()
     if ((rows >= PAGE_SIZE) || (m_resultsLoaded && ((m_offset + rows) >= job->total)))
         return;
 
+    m_feedback->setText(tr("Reading search results…"));
     m_resultsRequest = m_connection->readResource(Operation::SearchResults, {
         {u"id"_s, QString::number(job->id)}, {u"offset"_s, QString::number(m_offset + rows)},
         {u"limit"_s, QString::number(PAGE_SIZE - rows)}});
@@ -311,7 +386,11 @@ void Remote::SearchWidget::readResults()
 void Remote::SearchWidget::readPlugins()
 {
     if (!m_pluginsRequest && supports(Operation::SearchPlugins))
+    {
+        m_pluginFeedback->setText(m_pluginWaitLimit ? tr("Refreshing the server plugin list…")
+            : tr("Reading the server plugin list…"));
         m_pluginsRequest = m_connection->readResource(Operation::SearchPlugins);
+    }
 }
 
 void Remote::SearchWidget::receiveStatus(const QJsonValue &value)
@@ -387,7 +466,7 @@ void Remote::SearchWidget::receiveResults(const QJsonValue &value)
     job->running = state == u"Running";
     job->total = total;
     m_resultsLoaded = true;
-    const QLocale locale;
+    const QLocale locale = Remote::numberDateLocale();
     const auto countText = [&locale](const QJsonValue &count)
     {
         const qint64 number = count.toInteger(-1);
@@ -399,6 +478,8 @@ void Remote::SearchWidget::receiveResults(const QJsonValue &value)
         const int row = firstRow + index;
         const QJsonObject result = rows.at(index).toObject();
         const QString plugin = result.value(u"engineName"_s).toString();
+        const QString pluginDisplay = result.value(u"engineFullName"_s).toString().trimmed().isEmpty()
+            ? plugin : result.value(u"engineFullName"_s).toString();
         auto *name = new QTableWidgetItem(result.value(u"fileName"_s).toString());
         name->setToolTip(u"<span>%1</span>"_s.arg(name->text().toHtmlEscaped()));
         name->setData(Qt::UserRole, result.value(u"fileUrl"_s).toString());
@@ -408,7 +489,7 @@ void Remote::SearchWidget::receiveResults(const QJsonValue &value)
         m_results->setItem(row, 1, new QTableWidgetItem((size >= 0) ? locale.formattedDataSize(size) : u"—"_s));
         m_results->setItem(row, 2, new QTableWidgetItem(countText(result.value(u"nbSeeders"_s))));
         m_results->setItem(row, 3, new QTableWidgetItem(countText(result.value(u"nbLeechers"_s))));
-        m_results->setItem(row, 4, new QTableWidgetItem(plugin));
+        m_results->setItem(row, 4, new QTableWidgetItem(pluginDisplay));
         const qint64 published = result.value(u"pubDate"_s).toInteger();
         const QDateTime date = (published > 0) ? QDateTime::fromSecsSinceEpoch(published).toLocalTime() : QDateTime {};
         m_results->setItem(row, 5, new QTableWidgetItem(date.isValid() ? locale.toString(date, QLocale::ShortFormat) : u"—"_s));
@@ -425,10 +506,19 @@ void Remote::SearchWidget::receivePlugins(const QJsonValue &value)
 
     const bool wasLoaded = std::exchange(m_pluginsLoaded, true);
     const QJsonArray plugins = value.toArray();
-    if (wasLoaded && (m_plugins == plugins))
-        return;
-
+    const bool changed = !wasLoaded || (m_plugins != plugins);
+    const bool confirmed = m_pluginWaitLimit && (plugins != m_pluginWaitSnapshot);
     m_plugins = plugins;
+    if (m_pluginWaitLimit && changed && confirmed)
+        finishPluginWait(true);
+    else if (m_pluginWaitLimit && (m_pluginRefreshes == 0))
+        finishPluginWait(false);
+    if (wasLoaded && !changed)
+    {
+        updatePluginFeedback();
+        return;
+    }
+
     const auto *selected = selectedName(m_pluginTable);
     const QString selectedName = selected ? selected->data(Qt::UserRole).toString() : QString {};
     const QString filter = m_pluginFilter->currentData().toString();
@@ -515,7 +605,7 @@ void Remote::SearchWidget::startSearch()
     if (!m_start->isEnabled())
         return;
 
-    m_feedback->clear();
+    m_feedback->setText(tr("Starting search on the server…"));
     m_startRequest = m_connection->postResource(Operation::SearchStart, {
         {u"pattern"_s, m_pattern->text().trimmed()}, {u"category"_s, m_category->currentData().toString()},
         {u"plugins"_s, m_pluginFilter->currentData().toString()}});
@@ -547,7 +637,13 @@ void Remote::SearchWidget::submit(const Operation operation, const QMap<QString,
     if (m_commandRequest || !supports(operation))
         return;
 
-    (isPluginCommand(operation) ? m_pluginFeedback : m_feedback)->clear();
+    if (isPluginCommand(operation))
+    {
+        m_pluginFeedback->setText((operation == Operation::SearchInstallPlugin) ? tr("Submitting plugin installation…")
+            : (operation == Operation::SearchUpdatePlugins) ? tr("Submitting plugin update…") : tr("Submitting plugin change…"));
+    }
+    else
+        m_feedback->setText(tr("Waiting for the server to confirm the command…"));
     m_command = operation;
     m_commandRequest = m_connection->submit(operation, parameters);
     updateControls();
@@ -562,12 +658,15 @@ void Remote::SearchWidget::finishCommand(const quint64 id)
     if (isPluginCommand(m_command))
     {
         const bool asynchronous = (m_command == Operation::SearchInstallPlugin) || (m_command == Operation::SearchUpdatePlugins);
-        m_pluginFeedback->setText(asynchronous ? tr("Request accepted. The server may take time to update the plugin list.")
-            : tr("Plugin settings updated on the server."));
         if (m_command == Operation::SearchInstallPlugin)
             m_pluginSource->clear();
         if (asynchronous)
-            m_pluginRefreshes = PLUGIN_REFRESH_COUNT;
+        {
+            m_pluginWaitCommand = m_command;
+            beginPluginWait(m_plugins);
+        }
+        else
+            m_pluginFeedback->setText(tr("Plugin settings updated on the server."));
         m_pluginsLoaded = false;
         m_pluginsRequest = 0;
         readPlugins();
@@ -604,7 +703,14 @@ void Remote::SearchWidget::failRequest(const quint64 id, const QString &message)
     {
         m_commandRequest = 0;
         if (isPluginCommand(m_command))
+        {
             feedback = m_pluginFeedback;
+            m_pluginRefreshes = 0;
+            m_pluginWaitAttempts = 0;
+            m_pluginWaitLimit = 0;
+            m_pluginWaitCommand = Operation {};
+            m_pluginWaitSnapshot = {};
+        }
     }
     else
         return;
@@ -616,6 +722,11 @@ void Remote::SearchWidget::failRequest(const quint64 id, const QString &message)
 void Remote::SearchWidget::invalidateRequests()
 {
     m_statusRequest = m_resultsRequest = m_pluginsRequest = m_startRequest = m_commandRequest = 0;
+    m_pluginRefreshes = 0;
+    m_pluginWaitAttempts = 0;
+    m_pluginWaitLimit = 0;
+    m_pluginWaitCommand = Operation {};
+    m_pluginWaitSnapshot = {};
     m_statusLoaded = m_pluginsLoaded = false;
     m_preferredJobID = 0;
 }
@@ -624,6 +735,10 @@ void Remote::SearchWidget::resetSession()
 {
     invalidateRequests();
     m_pluginRefreshes = 0;
+    m_pluginWaitAttempts = 0;
+    m_pluginWaitLimit = 0;
+    m_pluginWaitCommand = Operation {};
+    m_pluginWaitSnapshot = {};
     m_jobs.clear();
     m_plugins = {};
     {
@@ -646,6 +761,9 @@ void Remote::SearchWidget::resetSession()
 void Remote::SearchWidget::updateControls()
 {
     const bool connected = m_connection->state() == Connection::State::Connected;
+    const bool busy = m_statusRequest || m_resultsRequest || m_pluginsRequest || m_startRequest || m_commandRequest;
+    m_progress->setVisible(busy && connected);
+    m_pluginProgress->setVisible((m_pluginsRequest || (m_commandRequest && isPluginCommand(m_command)) || m_pluginWaitLimit) && connected);
     const bool canReadStatus = supports(Operation::SearchStatus);
     const bool canReadPlugins = supports(Operation::SearchPlugins);
     const bool havePlugins = m_pluginsLoaded && (m_pluginFilter->count() > 0) && !m_plugins.isEmpty();
@@ -677,7 +795,7 @@ void Remote::SearchWidget::updateControls()
         m_pageInfo->setText(tr("Search is unavailable on this server."));
     else if (job)
     {
-        const QLocale locale;
+        const QLocale locale = Remote::numberDateLocale();
         const int shown = m_results->rowCount();
         const QString count = shown ? tr("%1–%2 of %3 results").arg(locale.toString(m_offset + 1),
             locale.toString(m_offset + shown), locale.toString(job->total)) : tr("%Ln result(s)", nullptr, job->total);
@@ -697,7 +815,7 @@ void Remote::SearchWidget::updateControls()
     m_enablePlugin->setText((plugin && plugin->data(PLUGIN_ENABLED_ROLE).toBool()) ? tr("Disable") : tr("Enable"));
     m_uninstallPlugin->setEnabled(m_pluginsLoaded && plugin && !m_commandRequest && supports(Operation::SearchUninstallPlugin));
     m_updatePlugins->setEnabled(!m_commandRequest && supports(Operation::SearchUpdatePlugins));
-    m_refreshPlugins->setEnabled(canReadPlugins);
+    m_refreshPlugins->setEnabled(canReadPlugins && !m_pluginWaitLimit);
 }
 
 bool Remote::SearchWidget::supports(const Operation operation) const

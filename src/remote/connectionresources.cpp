@@ -24,6 +24,17 @@
 
 using namespace Qt::Literals::StringLiterals;
 
+namespace
+{
+    QString metadataSourceParameter(const QString &source, const std::optional<Remote::APIProfile> &profile)
+    {
+        // qBittorrent 5.3.1 stopped decoding the source a second time after
+        // decoding the form body. Older servers retain the extra decode.
+        return profile && (profile->applicationVersion() >= QVersionNumber(5, 3, 1))
+            ? source : QString::fromLatin1(QUrl::toPercentEncoding(source));
+    }
+}
+
 quint64 Remote::Connection::rejectResource(const QString &message)
 {
     const quint64 id = ++m_nextCommandID;
@@ -54,7 +65,7 @@ quint64 Remote::Connection::readBinaryResource(const Operation operation, const 
     {
         auto encoded = parameters;
         if (encoded.contains(u"source"_s))
-            encoded[u"source"_s] = QString::fromLatin1(QUrl::toPercentEncoding(encoded.value(u"source"_s)));
+            encoded[u"source"_s] = metadataSourceParameter(encoded.value(u"source"_s), m_profile);
         return dispatchResource(operation, encoded, false, true);
     }
     return dispatchResource(operation, parameters, false, true);
@@ -294,8 +305,7 @@ void Remote::Connection::cancelFileDownload(const quint64 id)
 
 quint64 Remote::Connection::fetchTorrentMetadata(const QString &source, const QString &downloader)
 {
-    // The controller decodes the source again after decoding the form body.
-    QMap<QString, QString> parameters {{u"source"_s, QString::fromLatin1(QUrl::toPercentEncoding(source))}};
+    QMap<QString, QString> parameters {{u"source"_s, metadataSourceParameter(source, m_profile)}};
     if (!downloader.isEmpty())
         parameters.insert(u"downloader"_s, downloader);
     return postResource(Operation::FetchMetadata, parameters);

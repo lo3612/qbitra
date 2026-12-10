@@ -8,8 +8,8 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>779</width>
-    <height>591</height>
+    <width>1000</width>
+    <height>780</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -51,12 +51,22 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
       </property>
       <item>
        <property name="text">
+        <string>Appearance</string>
+       </property>
+      </item>
+      <item>
+       <property name="text">
         <string>Behavior</string>
        </property>
       </item>
       <item>
        <property name="text">
         <string>Downloads</string>
+       </property>
+      </item>
+      <item>
+       <property name="text">
+        <string>Automation</string>
        </property>
       </item>
       <item>
@@ -94,6 +104,426 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
       <property name="currentIndex">
        <number>0</number>
       </property>
+      <widget class="QWidget" name="tabAppearancePage">
+       <layout class="QVBoxLayout" name="appearancePageLayout">
+        <property name="leftMargin">
+         <number>0</number>
+        </property>
+        <property name="topMargin">
+         <number>0</number>
+        </property>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+        <item>
+         <widget class="QScrollArea" name="appearanceScrollArea">
+          <property name="widgetResizable">
+           <bool>true</bool>
+          </property>
+          <widget class="QWidget" name="appearancePageContents">
+           <property name="geometry">
+            <rect>
+             <x>0</x>
+             <y>0</y>
+             <width>600</width>
+             <height>600</height>
+            </rect>
+           </property>
+           <layout class="QVBoxLayout" name="appearanceContentLayout">
+            <property name="leftMargin">
+             <number>12</number>
+            </property>
+            <property name="topMargin">
+             <number>12</number>
+            </property>
+            <property name="rightMargin">
+             <number>12</number>
+            </property>
+            <property name="bottomMargin">
+             <number>12</number>
+            </property>
+            <property name="spacing">
+             <number>10</number>
+            </property>
+            <item>
+             <widget class="QGroupBox" name="UISettingsBox">
+              <property name="title">
+               <string>Interface</string>
+              </property>
+              <layout class="QVBoxLayout" name="UISettingsBoxLayout">
+               <item>
+                <widget class="QLabel" name="labelRestartRequired">
+                 <property name="font">
+                  <font>
+                   <italic>true</italic>
+                  </font>
+                 </property>
+                 <property name="text">
+                  <string>The language selection is saved immediately, but the interface and its number and date formats change only after Qbitra restarts.</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <layout class="QHBoxLayout" name="layoutLanguage">
+                 <item>
+                  <widget class="QLabel" name="labelLanguage">
+                   <property name="text">
+                    <string>Language:</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QComboBox" name="comboLanguage" />
+                 </item>
+                 <item>
+                  <spacer name="spacerLanguage">
+                   <property name="orientation">
+                    <enum>Qt::Orientation::Horizontal</enum>
+                   </property>
+                   <property name="sizeHint" stdset="0">
+                    <size>
+                     <width>200</width>
+                     <height>20</height>
+                    </size>
+                   </property>
+                  </spacer>
+                 </item>
+                </layout>
+               </item>
+               <item>
+                <layout class="QHBoxLayout" name="layoutNumberDateFormat">
+                 <item>
+                  <widget class="QLabel" name="labelNumberDateFormat">
+                   <property name="text">
+                    <string>Number and date format:</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QComboBox" name="comboNumberDateFormat" />
+                 </item>
+                 <item>
+                  <spacer name="spacerNumberDateFormat">
+                   <property name="orientation">
+                    <enum>Qt::Orientation::Horizontal</enum>
+                   </property>
+                   <property name="sizeHint" stdset="0">
+                    <size>
+                     <width>200</width>
+                     <height>20</height>
+                    </size>
+                   </property>
+                  </spacer>
+                 </item>
+                </layout>
+               </item>
+               <item>
+                <layout class="QGridLayout" name="layoutStyle">
+                 <item row="0" column="0">
+                  <widget class="QLabel" name="labelStyle">
+                   <property name="text">
+                    <string>Style:</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item row="0" column="1">
+                  <widget class="QComboBox" name="comboStyle" />
+                 </item>
+                 <item row="0" column="2">
+                  <widget class="QLabel" name="labelStyleHint">
+                   <property name="font">
+                    <font>
+                     <italic>true</italic>
+                    </font>
+                   </property>
+                  </widget>
+                 </item>
+                 <item row="1" column="0">
+                  <widget class="QLabel" name="labelColorScheme">
+                   <property name="text">
+                    <string>Color scheme:</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item row="1" column="1">
+                  <widget class="QComboBox" name="comboColorScheme" />
+                 </item>
+                 <item row="1" column="2">
+                  <spacer name="spacerColorScheme">
+                   <property name="orientation">
+                    <enum>Qt::Orientation::Horizontal</enum>
+                   </property>
+                   <property name="sizeHint" stdset="0">
+                    <size>
+                     <width>40</width>
+                     <height>20</height>
+                    </size>
+                   </property>
+                  </spacer>
+                 </item>
+                </layout>
+               </item>
+               <item>
+                <widget class="QGroupBox" name="checkUseCustomTheme">
+                 <property name="title">
+                  <string>Use custom UI Theme</string>
+                 </property>
+                 <property name="checkable">
+                  <bool>true</bool>
+                 </property>
+                 <layout class="QHBoxLayout" name="horizontalLayout_18">
+                  <item>
+                   <widget class="QLabel" name="label_16">
+                    <property name="text">
+                     <string>UI Theme file:</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="FileSystemPathLineEdit" name="customThemeFilePath" native="true" />
+                  </item>
+                  <property name="spacing">
+                   <number>8</number>
+                  </property>
+                 </layout>
+                </widget>
+               </item>
+               <item>
+                <widget class="QCheckBox" name="checkUseSystemIcon">
+                 <property name="text">
+                  <string>Use icons from system theme</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QPushButton" name="buttonCustomizeUITheme">
+                 <property name="sizePolicy">
+                  <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                   <horstretch>0</horstretch>
+                   <verstretch>0</verstretch>
+                  </sizepolicy>
+                 </property>
+                 <property name="text">
+                  <string>Customize UI Theme...</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QLabel" name="defaultThemeDraftStatus">
+                 <property name="text">
+                  <string />
+                 </property>
+                 <property name="wordWrap">
+                  <bool>true</bool>
+                 </property>
+                </widget>
+               </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="connectionBarGroup">
+              <property name="title">
+               <string>Connection bar</string>
+              </property>
+              <layout class="QGridLayout" name="connectionBarLayout">
+               <item row="0" column="0">
+                <widget class="QLabel" name="connectionBarVisibilityLabel">
+                 <property name="text">
+                  <string>Visibility:</string>
+                 </property>
+                 <property name="buddy">
+                  <cstring>connectionBarVisibility</cstring>
+                 </property>
+                </widget>
+               </item>
+               <item row="0" column="1">
+                <widget class="QComboBox" name="connectionBarVisibility">
+                 <item>
+                  <property name="text">
+                   <string>Always visible</string>
+                  </property>
+                 </item>
+                 <item>
+                  <property name="text">
+                   <string>Only when disconnected or reconnecting</string>
+                  </property>
+                 </item>
+                 <item>
+                  <property name="text">
+                   <string>Hidden</string>
+                  </property>
+                 </item>
+                </widget>
+               </item>
+               <item row="1" column="0" colspan="2">
+                <widget class="QLabel" name="connectionBarFieldsLabel">
+                 <property name="text">
+                  <string>Visible fields (drag to reorder):</string>
+                 </property>
+                 <property name="buddy">
+                  <cstring>connectionBarFields</cstring>
+                 </property>
+                </widget>
+               </item>
+               <item row="2" column="0">
+                <widget class="QListWidget" name="connectionBarFields">
+                 <property name="minimumSize">
+                  <size>
+                   <width>0</width>
+                   <height>110</height>
+                  </size>
+                 </property>
+                 <property name="maximumSize">
+                  <size>
+                   <width>16777215</width>
+                   <height>130</height>
+                  </size>
+                 </property>
+                 <property name="dragDropMode">
+                  <enum>QAbstractItemView::InternalMove</enum>
+                 </property>
+                 <property name="defaultDropAction">
+                  <enum>Qt::MoveAction</enum>
+                 </property>
+                </widget>
+               </item>
+               <item row="2" column="1">
+                <layout class="QVBoxLayout" name="connectionBarOrderButtons">
+                 <item>
+                  <widget class="QPushButton" name="connectionBarMoveUp">
+                   <property name="text">
+                    <string>Move up</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="connectionBarMoveDown">
+                   <property name="text">
+                    <string>Move down</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <spacer name="connectionBarOrderSpacer">
+                   <property name="orientation">
+                    <enum>Qt::Vertical</enum>
+                   </property>
+                   <property name="sizeHint" stdset="0">
+                    <size>
+                     <width>0</width>
+                     <height>0</height>
+                    </size>
+                   </property>
+                  </spacer>
+                 </item>
+                </layout>
+               </item>
+               <item row="3" column="0">
+                <widget class="QLabel" name="connectionBarAddressLabel">
+                 <property name="text">
+                  <string>Address:</string>
+                 </property>
+                 <property name="buddy">
+                  <cstring>connectionBarAddressFormat</cstring>
+                 </property>
+                </widget>
+               </item>
+               <item row="3" column="1">
+                <widget class="QComboBox" name="connectionBarAddressFormat">
+                 <item>
+                  <property name="text">
+                   <string>Full URL</string>
+                  </property>
+                 </item>
+                 <item>
+                  <property name="text">
+                   <string>Host and port</string>
+                  </property>
+                 </item>
+                </widget>
+               </item>
+               <item row="4" column="0" colspan="2">
+                <widget class="QCheckBox" name="connectionBarDetailedTitle">
+                 <property name="text">
+                  <string>Show address, version and status in the window title</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="5" column="0" colspan="2">
+                <widget class="QCheckBox" name="connectionBarCompact">
+                 <property name="text">
+                  <string>Compact spacing</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="6" column="0" colspan="2">
+                <widget class="QPushButton" name="connectionBarReset">
+                 <property name="text">
+                  <string>Restore connection bar defaults</string>
+                 </property>
+                </widget>
+               </item>
+               <property name="horizontalSpacing">
+                <number>8</number>
+               </property>
+               <property name="verticalSpacing">
+                <number>8</number>
+               </property>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="statusBarGroup">
+              <property name="title">
+               <string>Status Bar</string>
+              </property>
+              <layout class="QVBoxLayout" name="statusBarGroupLayout">
+               <item>
+                <widget class="QCheckBox" name="checkBoxFreeDiskSpaceStatusBar">
+                 <property name="text">
+                  <string>Show free disk space</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QCheckBox" name="checkBoxExternalIPStatusBar">
+                 <property name="text">
+                  <string>Show external IP</string>
+                 </property>
+                </widget>
+               </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <spacer name="appearanceVerticalSpacer">
+              <property name="orientation">
+               <enum>Qt::Orientation::Vertical</enum>
+              </property>
+              <property name="sizeHint" stdset="0">
+               <size>
+                <width>20</width>
+                <height>40</height>
+               </size>
+              </property>
+             </spacer>
+            </item>
+           </layout>
+          </widget>
+         </widget>
+        </item>
+       </layout>
+      </widget>
       <widget class="QWidget" name="tabBehaviorPage">
        <layout class="QVBoxLayout" name="verticalLayout_10">
         <property name="leftMargin">
@@ -130,209 +560,7 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
            </property>
            <layout class="QVBoxLayout" name="verticalLayout_9">
             <item>
-             <widget class="QGroupBox" name="UISettingsBox">
-              <property name="title">
-               <string>Interface</string>
-              </property>
-              <layout class="QVBoxLayout" name="UISettingsBoxLayout">
-               <item>
-                <widget class="QLabel" name="labelRestartRequired">
-                 <property name="font">
-                  <font>
-                   <italic>true</italic>
-                  </font>
-                 </property>
-                 <property name="text">
-                  <string>Changing Interface settings requires application restart</string>
-                 </property>
-                </widget>
-               </item>
-               <item>
-                <layout class="QHBoxLayout" name="layoutLanguage">
-                 <item>
-                  <widget class="QLabel" name="labelLanguage">
-                   <property name="text">
-                    <string>Language:</string>
-                   </property>
-                  </widget>
-                 </item>
-                 <item>
-                  <widget class="QComboBox" name="comboLanguage"/>
-                 </item>
-                 <item>
-                  <spacer name="spacerLanguage">
-                   <property name="orientation">
-                    <enum>Qt::Orientation::Horizontal</enum>
-                   </property>
-                   <property name="sizeHint" stdset="0">
-                    <size>
-                     <width>200</width>
-                     <height>20</height>
-                    </size>
-                   </property>
-                  </spacer>
-                 </item>
-                </layout>
-               </item>
-               <item>
-                <layout class="QGridLayout" name="layoutStyle">
-                 <item row="0" column="0">
-                  <widget class="QLabel" name="labelStyle">
-                   <property name="text">
-                    <string>Style:</string>
-                   </property>
-                  </widget>
-                 </item>
-                 <item row="0" column="1">
-                  <widget class="QComboBox" name="comboStyle"/>
-                 </item>
-                 <item row="0" column="2">
-                  <widget class="QLabel" name="labelStyleHint">
-                   <property name="font">
-                    <font>
-                     <italic>true</italic>
-                    </font>
-                   </property>
-                  </widget>
-                 </item>
-                 <item row="1" column="0">
-                  <widget class="QLabel" name="labelColorScheme">
-                   <property name="text">
-                    <string>Color scheme:</string>
-                   </property>
-                  </widget>
-                 </item>
-                 <item row="1" column="1">
-                  <widget class="QComboBox" name="comboColorScheme"/>
-                 </item>
-                 <item row="1" column="2">
-                  <spacer name="spacerColorScheme">
-                   <property name="orientation">
-                    <enum>Qt::Orientation::Horizontal</enum>
-                   </property>
-                   <property name="sizeHint" stdset="0">
-                    <size>
-                     <width>40</width>
-                     <height>20</height>
-                    </size>
-                   </property>
-                  </spacer>
-                 </item>
-                </layout>
-               </item>
-               <item>
-                <widget class="QGroupBox" name="checkUseCustomTheme">
-                 <property name="title">
-                  <string>Use custom UI Theme</string>
-                 </property>
-                 <property name="checkable">
-                  <bool>true</bool>
-                 </property>
-                 <layout class="QHBoxLayout" name="horizontalLayout_18">
-                  <item>
-                   <widget class="QLabel" name="label_16">
-                    <property name="text">
-                     <string>UI Theme file:</string>
-                    </property>
-                   </widget>
-                  </item>
-                  <item>
-                   <widget class="FileSystemPathLineEdit" name="customThemeFilePath" native="true"/>
-                  </item>
-                 </layout>
-                </widget>
-               </item>
-               <item>
-                <widget class="QCheckBox" name="checkUseSystemIcon">
-                 <property name="text">
-                  <string>Use icons from system theme</string>
-                 </property>
-                </widget>
-               </item>
-               <item>
-                <widget class="QPushButton" name="buttonCustomizeUITheme">
-                 <property name="sizePolicy">
-                  <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
-                   <horstretch>0</horstretch>
-                   <verstretch>0</verstretch>
-                  </sizepolicy>
-                 </property>
-                 <property name="text">
-                  <string>Customize UI Theme...</string>
-                 </property>
-                </widget>
-               </item>
-              </layout>
-             </widget>
-            </item>
-            <item>
-             <widget class="QGroupBox" name="connectionBarGroup">
-              <property name="title">
-               <string>Connection bar</string>
-              </property>
-              <layout class="QGridLayout" name="connectionBarLayout">
-               <item row="0" column="0">
-                <widget class="QLabel" name="connectionBarVisibilityLabel">
-                 <property name="text"><string>Visibility:</string></property>
-                 <property name="buddy"><cstring>connectionBarVisibility</cstring></property>
-                </widget>
-               </item>
-               <item row="0" column="1">
-                <widget class="QComboBox" name="connectionBarVisibility">
-                 <item><property name="text"><string>Always visible</string></property></item>
-                 <item><property name="text"><string>Only when disconnected or reconnecting</string></property></item>
-                 <item><property name="text"><string>Hidden</string></property></item>
-                </widget>
-               </item>
-               <item row="1" column="0" colspan="2">
-                <widget class="QLabel" name="connectionBarFieldsLabel">
-                 <property name="text"><string>Visible fields (drag to reorder):</string></property>
-                 <property name="buddy"><cstring>connectionBarFields</cstring></property>
-                </widget>
-               </item>
-               <item row="2" column="0">
-                <widget class="QListWidget" name="connectionBarFields">
-                 <property name="minimumSize"><size><width>0</width><height>110</height></size></property>
-                 <property name="maximumSize"><size><width>16777215</width><height>130</height></size></property>
-                 <property name="dragDropMode"><enum>QAbstractItemView::InternalMove</enum></property>
-                 <property name="defaultDropAction"><enum>Qt::MoveAction</enum></property>
-                </widget>
-               </item>
-               <item row="2" column="1">
-                <layout class="QVBoxLayout" name="connectionBarOrderButtons">
-                 <item><widget class="QPushButton" name="connectionBarMoveUp"><property name="text"><string>Move up</string></property></widget></item>
-                 <item><widget class="QPushButton" name="connectionBarMoveDown"><property name="text"><string>Move down</string></property></widget></item>
-                 <item><spacer name="connectionBarOrderSpacer"><property name="orientation"><enum>Qt::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>0</width><height>0</height></size></property></spacer></item>
-                </layout>
-               </item>
-               <item row="3" column="0">
-                <widget class="QLabel" name="connectionBarAddressLabel">
-                 <property name="text"><string>Address:</string></property>
-                 <property name="buddy"><cstring>connectionBarAddressFormat</cstring></property>
-                </widget>
-               </item>
-               <item row="3" column="1">
-                <widget class="QComboBox" name="connectionBarAddressFormat">
-                 <item><property name="text"><string>Full URL</string></property></item>
-                 <item><property name="text"><string>Host and port</string></property></item>
-                </widget>
-               </item>
-               <item row="4" column="0" colspan="2">
-                <widget class="QCheckBox" name="connectionBarDetailedTitle">
-                 <property name="text"><string>Show address, version and status in the window title</string></property>
-                </widget>
-               </item>
-               <item row="5" column="0" colspan="2">
-                <widget class="QCheckBox" name="connectionBarCompact"><property name="text"><string>Compact spacing</string></property></widget>
-               </item>
-               <item row="6" column="0" colspan="2">
-                <widget class="QPushButton" name="connectionBarReset"><property name="text"><string>Restore connection bar defaults</string></property></widget>
-               </item>
-              </layout>
-             </widget>
-            </item>
-            <item>
-             <widget class="QGroupBox" name="groupBox_4">
+             <widget class="QGroupBox" name="transferListGroupBox">
               <property name="title">
                <string>Transfer List</string>
               </property>
@@ -416,7 +644,7 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
                 </layout>
                </item>
                <item>
-                <widget class="QGroupBox" name="groupBox_7">
+                <widget class="QGroupBox" name="doubleClickGroupBox">
                  <property name="title">
                   <string>Action on double-click</string>
                  </property>
@@ -509,6 +737,12 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
                     </item>
                    </widget>
                   </item>
+                  <property name="horizontalSpacing">
+                   <number>8</number>
+                  </property>
+                  <property name="verticalSpacing">
+                   <number>8</number>
+                  </property>
                  </layout>
                 </widget>
                </item>
@@ -522,55 +756,16 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
                <item>
                 <widget class="QCheckBox" name="checkBoxUseSeparateTrackerStatusFilter">
                  <property name="toolTip">
-                  <string>Use separate &quot;Tracker status&quot; filter. Otherwise it gets merged with &quot;Trackers&quot; filter.</string>
+                  <string>Use separate "Tracker status" filter. Otherwise it gets merged with "Trackers" filter.</string>
                  </property>
                  <property name="text">
-                  <string>Use separate &quot;Tracker status&quot; filter</string>
+                  <string>Use separate "Tracker status" filter</string>
                  </property>
                 </widget>
                </item>
-              </layout>
-             </widget>
-            </item>
-            <item>
-             <widget class="QGroupBox" name="boxTorrentContent">
-              <property name="title">
-               <string>Torrent Content View</string>
-              </property>
-              <layout class="QVBoxLayout" name="layoutTorrentContent">
-               <item>
-                <widget class="QCheckBox" name="checkTorrentContentDrag">
-                 <property name="toolTip">
-                  <string>Replaces multi-selection (hold Alt key to invert)</string>
-                 </property>
-                 <property name="text">
-                  <string>Drag content from qBittorrent</string>
-                 </property>
-                </widget>
-               </item>
-              </layout>
-             </widget>
-            </item>
-            <item>
-             <widget class="QGroupBox" name="statusBarGroup">
-              <property name="title">
-               <string>Status Bar</string>
-              </property>
-              <layout class="QVBoxLayout" name="statusBarGroupLayout">
-               <item>
-                <widget class="QCheckBox" name="checkBoxFreeDiskSpaceStatusBar">
-                 <property name="text">
-                  <string>Show free disk space</string>
-                 </property>
-                </widget>
-               </item>
-               <item>
-                <widget class="QCheckBox" name="checkBoxExternalIPStatusBar">
-                 <property name="text">
-                  <string>Show external IP</string>
-                 </property>
-                </widget>
-               </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -721,6 +916,9 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
                     </item>
                    </layout>
                   </item>
+                  <property name="spacing">
+                   <number>8</number>
+                  </property>
                  </layout>
                 </widget>
                </item>
@@ -803,6 +1001,9 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
                     </layout>
                    </widget>
                   </item>
+                  <property name="spacing">
+                   <number>8</number>
+                  </property>
                  </layout>
                 </widget>
                </item>
@@ -827,11 +1028,36 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
                  </property>
                 </widget>
                </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
             <item>
-             <widget class="QGroupBox" name="groupBox">
+             <widget class="QGroupBox" name="boxTorrentContent">
+              <property name="title">
+               <string>Torrent Content View</string>
+              </property>
+              <layout class="QVBoxLayout" name="layoutTorrentContent">
+               <item>
+                <widget class="QCheckBox" name="checkTorrentContentDrag">
+                 <property name="toolTip">
+                  <string>Replaces multi-selection (hold Alt key to invert)</string>
+                 </property>
+                 <property name="text">
+                  <string>Drag content from qBittorrent</string>
+                 </property>
+                </widget>
+               </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="powerManagementGroupBox">
               <property name="title">
                <string>Power Management</string>
               </property>
@@ -850,6 +1076,9 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
                  </property>
                 </widget>
                </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -881,7 +1110,7 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
                   </widget>
                  </item>
                  <item>
-                  <widget class="FileSystemPathLineEdit" name="textFileLogPath" native="true"/>
+                  <widget class="FileSystemPathLineEdit" name="textFileLogPath" native="true" />
                  </item>
                 </layout>
                </item>
@@ -987,6 +1216,9 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
                  </item>
                 </layout>
                </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -1010,6 +1242,21 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
               </property>
              </spacer>
             </item>
+            <property name="leftMargin">
+             <number>12</number>
+            </property>
+            <property name="topMargin">
+             <number>12</number>
+            </property>
+            <property name="rightMargin">
+             <number>12</number>
+            </property>
+            <property name="bottomMargin">
+             <number>12</number>
+            </property>
+            <property name="spacing">
+             <number>10</number>
+            </property>
            </layout>
           </widget>
          </widget>
@@ -1070,6 +1317,9 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
                     </property>
                    </widget>
                   </item>
+                  <property name="spacing">
+                   <number>8</number>
+                  </property>
                  </layout>
                 </widget>
                </item>
@@ -1211,6 +1461,9 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
                     </property>
                    </widget>
                   </item>
+                  <property name="spacing">
+                   <number>8</number>
+                  </property>
                  </layout>
                 </widget>
                </item>
@@ -1228,7 +1481,7 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
                    </widget>
                   </item>
                   <item row="0" column="1">
-                   <widget class="FileSystemPathLineEdit" name="backupDirPathEdit" native="true"/>
+                   <widget class="FileSystemPathLineEdit" name="backupDirPathEdit" native="true" />
                   </item>
                   <item row="1" column="0">
                    <widget class="QCheckBox" name="finishedBackupDirCheckBox">
@@ -1238,7 +1491,7 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
                    </widget>
                   </item>
                   <item row="1" column="1">
-                   <widget class="FileSystemPathLineEdit" name="finishedBackupDirPathEdit" native="true"/>
+                   <widget class="FileSystemPathLineEdit" name="finishedBackupDirPathEdit" native="true" />
                   </item>
                   <item row="2" column="0" colspan="2">
                    <widget class="QCheckBox" name="removeBackupTorrentFileCheckBox">
@@ -1247,6 +1500,12 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
                     </property>
                    </widget>
                   </item>
+                  <property name="horizontalSpacing">
+                   <number>8</number>
+                  </property>
+                  <property name="verticalSpacing">
+                   <number>8</number>
+                  </property>
                  </layout>
                 </widget>
                </item>
@@ -1256,7 +1515,7 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
                   <string>Whether the .torrent file should be deleted after adding it</string>
                  </property>
                  <property name="title">
-                  <string>De&amp;lete .torrent file afterwards </string>
+                  <string>De&amp;lete .torrent file afterwards</string>
                  </property>
                  <property name="checkable">
                   <bool>true</bool>
@@ -1299,44 +1558,16 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
                     </item>
                    </layout>
                   </item>
+                  <property name="spacing">
+                   <number>8</number>
+                  </property>
                  </layout>
                 </widget>
                </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
               </layout>
-             </widget>
-            </item>
-            <item>
-             <widget class="QCheckBox" name="checkPreallocateAll">
-              <property name="toolTip">
-               <string>Allocate full file sizes on disk before starting downloads, to minimize fragmentation. Only useful for HDDs.</string>
-              </property>
-              <property name="text">
-               <string>Pre-allocate disk space for all files</string>
-              </property>
-             </widget>
-            </item>
-            <item>
-             <widget class="QCheckBox" name="checkAppendqB">
-              <property name="text">
-               <string>Append .!qB extension to incomplete files</string>
-              </property>
-             </widget>
-            </item>
-            <item>
-             <widget class="QCheckBox" name="checkUnwantedFolder">
-              <property name="text">
-               <string>Keep unselected files in &quot;.unwanted&quot; folder</string>
-              </property>
-             </widget>
-            </item>
-            <item>
-             <widget class="QCheckBox" name="checkRecursiveDownload">
-              <property name="toolTip">
-               <string>When a torrent is downloaded, offer to add torrents from any .torrent files found inside it</string>
-              </property>
-              <property name="text">
-               <string>Enable recursive download dialog</string>
-              </property>
              </widget>
             </item>
             <item>
@@ -1534,7 +1765,7 @@ Manual: Various torrent properties (e.g. save path) must be assigned manually</s
                   </widget>
                  </item>
                  <item row="0" column="1">
-                  <widget class="FileSystemPathLineEdit" name="textSavePath" native="true"/>
+                  <widget class="FileSystemPathLineEdit" name="textSavePath" native="true" />
                  </item>
                  <item row="1" column="0">
                   <widget class="QCheckBox" name="checkUseDownloadPath">
@@ -1544,15 +1775,142 @@ Manual: Various torrent properties (e.g. save path) must be assigned manually</s
                   </widget>
                  </item>
                  <item row="1" column="1">
-                  <widget class="FileSystemPathLineEdit" name="textDownloadPath" native="true"/>
+                  <widget class="FileSystemPathLineEdit" name="textDownloadPath" native="true" />
                  </item>
                 </layout>
+               </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="storageGroupBox">
+              <property name="title">
+               <string>Storage</string>
+              </property>
+              <layout class="QVBoxLayout" name="storageGroupLayout">
+               <property name="spacing">
+                <number>8</number>
+               </property>
+               <item>
+                <widget class="QCheckBox" name="checkPreallocateAll">
+                 <property name="toolTip">
+                  <string>Allocate full file sizes on disk before starting downloads, to minimize fragmentation. Only useful for HDDs.</string>
+                 </property>
+                 <property name="text">
+                  <string>Pre-allocate disk space for all files</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QCheckBox" name="checkAppendqB">
+                 <property name="text">
+                  <string>Append .!qB extension to incomplete files</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QCheckBox" name="checkUnwantedFolder">
+                 <property name="text">
+                  <string>Keep unselected files in ".unwanted" folder</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QCheckBox" name="checkRecursiveDownload">
+                 <property name="toolTip">
+                  <string>When a torrent is downloaded, offer to add torrents from any .torrent files found inside it</string>
+                 </property>
+                 <property name="text">
+                  <string>Enable recursive download dialog</string>
+                 </property>
+                </widget>
                </item>
               </layout>
              </widget>
             </item>
             <item>
-             <widget class="QGroupBox" name="groupBox_2">
+             <spacer name="downloadsVerticalSpacer">
+              <property name="orientation">
+               <enum>Qt::Orientation::Vertical</enum>
+              </property>
+              <property name="sizeHint" stdset="0">
+               <size>
+                <width>20</width>
+                <height>40</height>
+               </size>
+              </property>
+             </spacer>
+            </item>
+            <property name="leftMargin">
+             <number>12</number>
+            </property>
+            <property name="topMargin">
+             <number>12</number>
+            </property>
+            <property name="rightMargin">
+             <number>12</number>
+            </property>
+            <property name="bottomMargin">
+             <number>12</number>
+            </property>
+            <property name="spacing">
+             <number>10</number>
+            </property>
+           </layout>
+          </widget>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tabAutomationPage">
+       <layout class="QVBoxLayout" name="automationPageLayout">
+        <property name="leftMargin">
+         <number>0</number>
+        </property>
+        <property name="topMargin">
+         <number>0</number>
+        </property>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+        <item>
+         <widget class="QScrollArea" name="automationScrollArea">
+          <property name="widgetResizable">
+           <bool>true</bool>
+          </property>
+          <widget class="QWidget" name="automationPageContents">
+           <property name="geometry">
+            <rect>
+             <x>0</x>
+             <y>0</y>
+             <width>600</width>
+             <height>600</height>
+            </rect>
+           </property>
+           <layout class="QVBoxLayout" name="automationContentLayout">
+            <property name="leftMargin">
+             <number>12</number>
+            </property>
+            <property name="topMargin">
+             <number>12</number>
+            </property>
+            <property name="rightMargin">
+             <number>12</number>
+            </property>
+            <property name="bottomMargin">
+             <number>12</number>
+            </property>
+            <property name="spacing">
+             <number>10</number>
+            </property>
+            <item>
+             <widget class="QGroupBox" name="watchedFoldersGroupBox">
               <property name="title">
                <string>Automatically add torrents from:</string>
               </property>
@@ -1642,6 +2000,9 @@ Manual: Various torrent properties (e.g. save path) must be assigned manually</s
                  </item>
                 </layout>
                </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -1661,7 +2022,7 @@ Manual: Various torrent properties (e.g. save path) must be assigned manually</s
                 <widget class="QPlainTextEdit" name="textExcludedFileNames">
                  <property name="toolTip">
                   <string>Blacklist filtered file names from being downloaded from torrent(s).
-Files matching any of the filters in this list will have their priority automatically set to &quot;Do not download&quot;.
+Files matching any of the filters in this list will have their priority automatically set to "Do not download".
 
 Use newlines to separate multiple entries. Can use wildcards as outlined below.
 *: matches zero or more of any characters.
@@ -1682,6 +2043,77 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                  </property>
                 </widget>
                </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="autoRunBox">
+              <property name="title">
+               <string>Run external program</string>
+              </property>
+              <layout class="QVBoxLayout" name="verticalLayout_19">
+               <item>
+                <widget class="QGroupBox" name="groupBoxRunOnAdded">
+                 <property name="title">
+                  <string>Run on torrent added:</string>
+                 </property>
+                 <property name="checkable">
+                  <bool>true</bool>
+                 </property>
+                 <property name="checked">
+                  <bool>false</bool>
+                 </property>
+                 <layout class="QVBoxLayout" name="verticalLayout_39">
+                  <item>
+                   <widget class="QLineEdit" name="lineEditRunOnAdded" />
+                  </item>
+                  <property name="spacing">
+                   <number>8</number>
+                  </property>
+                 </layout>
+                </widget>
+               </item>
+               <item>
+                <widget class="QGroupBox" name="groupBoxRunOnFinished">
+                 <property name="title">
+                  <string>Run on torrent finished:</string>
+                 </property>
+                 <property name="checkable">
+                  <bool>true</bool>
+                 </property>
+                 <property name="checked">
+                  <bool>false</bool>
+                 </property>
+                 <layout class="QVBoxLayout" name="verticalLayout_36">
+                  <item>
+                   <widget class="QLineEdit" name="lineEditRunOnFinished" />
+                  </item>
+                  <property name="spacing">
+                   <number>8</number>
+                  </property>
+                 </layout>
+                </widget>
+               </item>
+               <item>
+                <widget class="QCheckBox" name="autoRunConsole">
+                 <property name="text">
+                  <string>Show console window</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QLabel" name="labelAutoRunParam">
+                 <property name="wordWrap">
+                  <bool>true</bool>
+                 </property>
+                </widget>
+               </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -1727,7 +2159,7 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                   </widget>
                  </item>
                  <item row="1" column="1">
-                  <widget class="QLineEdit" name="lineEditDestEmail"/>
+                  <widget class="QLineEdit" name="lineEditDestEmail" />
                  </item>
                  <item row="2" column="0">
                   <widget class="QLabel" name="label_3">
@@ -1753,7 +2185,7 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                  <item row="3" column="1">
                   <layout class="QHBoxLayout" name="layoutSMTPEncryption">
                    <item>
-                    <widget class="QComboBox" name="comboSMTPEncryption"/>
+                    <widget class="QComboBox" name="comboSMTPEncryption" />
                    </item>
                    <item>
                     <widget class="QLabel" name="labelSMTPEncryptionPortInfo">
@@ -1799,7 +2231,7 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                    </widget>
                   </item>
                   <item row="0" column="1">
-                   <widget class="QLineEdit" name="mailNotifUsername"/>
+                   <widget class="QLineEdit" name="mailNotifUsername" />
                   </item>
                   <item row="1" column="0">
                    <widget class="QLabel" name="label_8">
@@ -1815,6 +2247,9 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                     </property>
                    </widget>
                   </item>
+                  <property name="spacing">
+                   <number>8</number>
+                  </property>
                  </layout>
                 </widget>
                </item>
@@ -1831,67 +2266,24 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                  </property>
                 </widget>
                </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
             <item>
-             <widget class="QGroupBox" name="autoRunBox">
-              <property name="title">
-               <string>Run external program</string>
+             <spacer name="automationVerticalSpacer">
+              <property name="orientation">
+               <enum>Qt::Orientation::Vertical</enum>
               </property>
-              <layout class="QVBoxLayout" name="verticalLayout_19">
-               <item>
-                <widget class="QGroupBox" name="groupBoxRunOnAdded">
-                 <property name="title">
-                  <string>Run on torrent added:</string>
-                 </property>
-                 <property name="checkable">
-                  <bool>true</bool>
-                 </property>
-                 <property name="checked">
-                  <bool>false</bool>
-                 </property>
-                 <layout class="QVBoxLayout" name="verticalLayout_39">
-                  <item>
-                   <widget class="QLineEdit" name="lineEditRunOnAdded"/>
-                  </item>
-                 </layout>
-                </widget>
-               </item>
-               <item>
-                <widget class="QGroupBox" name="groupBoxRunOnFinished">
-                 <property name="title">
-                  <string>Run on torrent finished:</string>
-                 </property>
-                 <property name="checkable">
-                  <bool>true</bool>
-                 </property>
-                 <property name="checked">
-                  <bool>false</bool>
-                 </property>
-                 <layout class="QVBoxLayout" name="verticalLayout_36">
-                  <item>
-                   <widget class="QLineEdit" name="lineEditRunOnFinished"/>
-                  </item>
-                 </layout>
-                </widget>
-               </item>
-               <item>
-                <widget class="QCheckBox" name="autoRunConsole">
-                 <property name="text">
-                  <string>Show console window</string>
-                 </property>
-                </widget>
-               </item>
-               <item>
-                <widget class="QLabel" name="labelAutoRunParam">
-                 <property name="wordWrap">
-                  <bool>true</bool>
-                 </property>
-                </widget>
-               </item>
-              </layout>
-             </widget>
+              <property name="sizeHint" stdset="0">
+               <size>
+                <width>20</width>
+                <height>40</height>
+               </size>
+              </property>
+             </spacer>
             </item>
            </layout>
           </widget>
@@ -2031,6 +2423,9 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                  </property>
                 </widget>
                </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -2136,6 +2531,12 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                  </property>
                 </widget>
                </item>
+               <property name="horizontalSpacing">
+                <number>8</number>
+               </property>
+               <property name="verticalSpacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -2161,7 +2562,7 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                   </widget>
                  </item>
                  <item>
-                  <widget class="QLineEdit" name="textI2PHost"/>
+                  <widget class="QLineEdit" name="textI2PHost" />
                  </item>
                  <item>
                   <widget class="QLabel" name="labelI2PPort">
@@ -2201,7 +2602,7 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                <item>
                 <widget class="QCheckBox" name="checkI2PMixed">
                  <property name="toolTip">
-                  <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;If &quot;mixed mode&quot; is enabled I2P torrents are allowed to also get peers from other sources than the tracker, and connect to regular IPs, not providing any anonymization. This may be useful if the user is not interested in the anonymization of I2P, but still wants to be able to connect to I2P peers.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+                  <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;If "mixed mode" is enabled I2P torrents are allowed to also get peers from other sources than the tracker, and connect to regular IPs, not providing any anonymization. This may be useful if the user is not interested in the anonymization of I2P, but still wants to be able to connect to I2P peers.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                  </property>
                  <property name="text">
                   <string>Mixed mode</string>
@@ -2215,6 +2616,9 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                  </property>
                 </widget>
                </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -2237,7 +2641,7 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                   </widget>
                  </item>
                  <item>
-                  <widget class="QComboBox" name="comboProxyType"/>
+                  <widget class="QComboBox" name="comboProxyType" />
                  </item>
                  <item>
                   <widget class="QLabel" name="lblProxyIP">
@@ -2247,7 +2651,7 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                   </widget>
                  </item>
                  <item>
-                  <widget class="QLineEdit" name="textProxyIP"/>
+                  <widget class="QLineEdit" name="textProxyIP" />
                  </item>
                  <item>
                   <widget class="QLabel" name="lblProxyPort">
@@ -2331,7 +2735,7 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                      </widget>
                     </item>
                     <item row="0" column="1">
-                     <widget class="QLineEdit" name="textProxyUsername"/>
+                     <widget class="QLineEdit" name="textProxyUsername" />
                     </item>
                     <item row="1" column="0">
                      <widget class="QLabel" name="lblProxyPassword">
@@ -2356,6 +2760,9 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                     </property>
                    </widget>
                   </item>
+                  <property name="spacing">
+                   <number>8</number>
+                  </property>
                  </layout>
                 </widget>
                </item>
@@ -2381,6 +2788,9 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                     </property>
                    </widget>
                   </item>
+                  <property name="spacing">
+                   <number>8</number>
+                  </property>
                  </layout>
                 </widget>
                </item>
@@ -2410,6 +2820,9 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                  </property>
                 </widget>
                </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -2429,7 +2842,7 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                   </widget>
                  </item>
                  <item>
-                  <widget class="FileSystemPathLineEdit" name="textFilterPath" native="true"/>
+                  <widget class="FileSystemPathLineEdit" name="textFilterPath" native="true" />
                  </item>
                  <item>
                   <widget class="QToolButton" name="IpFilterRefreshBtn">
@@ -2460,6 +2873,9 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                  </property>
                 </widget>
                </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -2476,6 +2892,21 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
               </property>
              </spacer>
             </item>
+            <property name="leftMargin">
+             <number>12</number>
+            </property>
+            <property name="topMargin">
+             <number>12</number>
+            </property>
+            <property name="rightMargin">
+             <number>12</number>
+            </property>
+            <property name="bottomMargin">
+             <number>12</number>
+            </property>
+            <property name="spacing">
+             <number>10</number>
+            </property>
            </layout>
           </widget>
          </widget>
@@ -2518,7 +2949,7 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
               </property>
               <layout class="QGridLayout" name="rateLimitBoxLayout">
                <item row="0" column="0" rowspan="2">
-                <widget class="QLabel" name="labelGlobalRate"/>
+                <widget class="QLabel" name="labelGlobalRate" />
                </item>
                <item row="0" column="1">
                 <widget class="QLabel" name="label_10">
@@ -2585,6 +3016,12 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                  </property>
                 </widget>
                </item>
+               <property name="horizontalSpacing">
+                <number>8</number>
+               </property>
+               <property name="verticalSpacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -2595,7 +3032,7 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
               </property>
               <layout class="QGridLayout" name="gridLayout_6">
                <item row="0" column="0" rowspan="2">
-                <widget class="QLabel" name="labelAltRate"/>
+                <widget class="QLabel" name="labelAltRate" />
                </item>
                <item row="0" column="1">
                 <widget class="QLabel" name="label_13">
@@ -2776,9 +3213,21 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                     </item>
                    </widget>
                   </item>
+                  <property name="horizontalSpacing">
+                   <number>8</number>
+                  </property>
+                  <property name="verticalSpacing">
+                   <number>8</number>
+                  </property>
                  </layout>
                 </widget>
                </item>
+               <property name="horizontalSpacing">
+                <number>8</number>
+               </property>
+               <property name="verticalSpacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -2809,6 +3258,9 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
                  </property>
                 </widget>
                </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -2825,6 +3277,21 @@ readme[0-9].txt: filter 'readme1.txt', 'readme2.txt' but not 'readme10.txt'.</st
               </property>
              </spacer>
             </item>
+            <property name="leftMargin">
+             <number>12</number>
+            </property>
+            <property name="topMargin">
+             <number>12</number>
+            </property>
+            <property name="rightMargin">
+             <number>12</number>
+            </property>
+            <property name="bottomMargin">
+             <number>12</number>
+            </property>
+            <property name="spacing">
+             <number>10</number>
+            </property>
            </layout>
           </widget>
          </widget>
@@ -2968,7 +3435,7 @@ Disable encryption: Only connect to peers without protocol encryption</string>
                  <item>
                   <widget class="QLabel" name="label_anonymous">
                    <property name="text">
-                    <string>(&lt;a href=&quot;https://github.com/qbittorrent/qBittorrent/wiki/Anonymous-Mode&quot;&gt;More information&lt;/a&gt;)</string>
+                    <string>(&lt;a href="https://github.com/qbittorrent/qBittorrent/wiki/Anonymous-Mode"&gt;More information&lt;/a&gt;)</string>
                    </property>
                    <property name="openExternalLinks">
                     <bool>true</bool>
@@ -2993,45 +3460,60 @@ Disable encryption: Only connect to peers without protocol encryption</string>
                  </item>
                 </layout>
                </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
             <item>
-             <layout class="QHBoxLayout" name="horizontalLayout_20">
-              <item>
-               <widget class="QLabel" name="labelMaxActiveCheckingTorrents">
-                <property name="text">
-                 <string>Maximum active checking torrents:</string>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <widget class="QSpinBox" name="spinBoxMaxActiveCheckingTorrents">
-                <property name="specialValueText">
-                 <string notr="true">∞</string>
-                </property>
-                <property name="minimum">
-                 <number>-1</number>
-                </property>
-                <property name="maximum">
-                 <number>2147483647</number>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <spacer name="horizontalSpacer_21">
-                <property name="orientation">
-                 <enum>Qt::Orientation::Horizontal</enum>
-                </property>
-                <property name="sizeHint" stdset="0">
-                 <size>
-                  <width>40</width>
-                  <height>20</height>
-                 </size>
-                </property>
-               </spacer>
-              </item>
-             </layout>
+             <widget class="QGroupBox" name="checkingGroupBox">
+              <property name="title">
+               <string>Torrent checking</string>
+              </property>
+              <layout class="QVBoxLayout" name="checkingGroupLayout">
+               <property name="spacing">
+                <number>8</number>
+               </property>
+               <item>
+                <layout class="QHBoxLayout" name="horizontalLayout_20">
+                 <item>
+                  <widget class="QLabel" name="labelMaxActiveCheckingTorrents">
+                   <property name="text">
+                    <string>Maximum active checking torrents:</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QSpinBox" name="spinBoxMaxActiveCheckingTorrents">
+                   <property name="specialValueText">
+                    <string notr="true">∞</string>
+                   </property>
+                   <property name="minimum">
+                    <number>-1</number>
+                   </property>
+                   <property name="maximum">
+                    <number>2147483647</number>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <spacer name="horizontalSpacer_21">
+                   <property name="orientation">
+                    <enum>Qt::Orientation::Horizontal</enum>
+                   </property>
+                   <property name="sizeHint" stdset="0">
+                    <size>
+                     <width>40</width>
+                     <height>20</height>
+                    </size>
+                   </property>
+                  </spacer>
+                 </item>
+                </layout>
+               </item>
+              </layout>
+             </widget>
             </item>
             <item>
              <widget class="QGroupBox" name="checkEnableQueueing">
@@ -3212,9 +3694,21 @@ Disable encryption: Only connect to peers without protocol encryption</string>
                     </property>
                    </widget>
                   </item>
+                  <property name="horizontalSpacing">
+                   <number>8</number>
+                  </property>
+                  <property name="verticalSpacing">
+                   <number>8</number>
+                  </property>
                  </layout>
                 </widget>
                </item>
+               <property name="horizontalSpacing">
+                <number>8</number>
+               </property>
+               <property name="verticalSpacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -3374,6 +3868,12 @@ Disable encryption: Only connect to peers without protocol encryption</string>
                  </item>
                 </widget>
                </item>
+               <property name="horizontalSpacing">
+                <number>8</number>
+               </property>
+               <property name="verticalSpacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -3396,6 +3896,12 @@ Disable encryption: Only connect to peers without protocol encryption</string>
                  </property>
                 </widget>
                </item>
+               <property name="horizontalSpacing">
+                <number>8</number>
+               </property>
+               <property name="verticalSpacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -3421,7 +3927,7 @@ Disable encryption: Only connect to peers without protocol encryption</string>
                   </widget>
                  </item>
                  <item>
-                  <widget class="QLineEdit" name="textTrackersURL"/>
+                  <widget class="QLineEdit" name="textTrackersURL" />
                  </item>
                 </layout>
                </item>
@@ -3439,6 +3945,9 @@ Disable encryption: Only connect to peers without protocol encryption</string>
                  </property>
                 </widget>
                </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -3455,6 +3964,21 @@ Disable encryption: Only connect to peers without protocol encryption</string>
               </property>
              </spacer>
             </item>
+            <property name="leftMargin">
+             <number>12</number>
+            </property>
+            <property name="topMargin">
+             <number>12</number>
+            </property>
+            <property name="rightMargin">
+             <number>12</number>
+            </property>
+            <property name="bottomMargin">
+             <number>12</number>
+            </property>
+            <property name="spacing">
+             <number>10</number>
+            </property>
            </layout>
           </widget>
          </widget>
@@ -3580,6 +4104,9 @@ Disable encryption: Only connect to peers without protocol encryption</string>
                  </item>
                 </layout>
                </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -3603,6 +4130,9 @@ Disable encryption: Only connect to peers without protocol encryption</string>
                  </property>
                 </widget>
                </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -3633,6 +4163,9 @@ Disable encryption: Only connect to peers without protocol encryption</string>
                  </property>
                 </widget>
                </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -3649,6 +4182,21 @@ Disable encryption: Only connect to peers without protocol encryption</string>
               </property>
              </spacer>
             </item>
+            <property name="leftMargin">
+             <number>12</number>
+            </property>
+            <property name="topMargin">
+             <number>12</number>
+            </property>
+            <property name="rightMargin">
+             <number>12</number>
+            </property>
+            <property name="bottomMargin">
+             <number>12</number>
+            </property>
+            <property name="spacing">
+             <number>10</number>
+            </property>
            </layout>
           </widget>
          </widget>
@@ -3704,7 +4252,7 @@ Disable encryption: Only connect to peers without protocol encryption</string>
                   </font>
                  </property>
                  <property name="text">
-                  <string/>
+                  <string />
                  </property>
                 </widget>
                </item>
@@ -3721,8 +4269,8 @@ Disable encryption: Only connect to peers without protocol encryption</string>
                   <widget class="QLineEdit" name="textWebUIAddress">
                    <property name="toolTip">
                     <string>IP address that the Web UI will bind to.
-Specify an IPv4 or IPv6 address. You can specify &quot;0.0.0.0&quot; for any IPv4 address,
-&quot;::&quot; for any IPv6 address, or &quot;*&quot; for both IPv4 and IPv6.</string>
+Specify an IPv4 or IPv6 address. You can specify "0.0.0.0" for any IPv4 address,
+"::" for any IPv6 address, or "*" for both IPv4 and IPv6.</string>
                    </property>
                   </widget>
                  </item>
@@ -3771,7 +4319,7 @@ Specify an IPv4 or IPv6 address. You can specify &quot;0.0.0.0&quot; for any IPv
                  </property>
                  <layout class="QGridLayout" name="gridLayout_11">
                   <item row="0" column="0">
-                   <widget class="QLabel" name="lblSslCertStatus"/>
+                   <widget class="QLabel" name="lblSslCertStatus" />
                   </item>
                   <item row="0" column="1">
                    <widget class="QLabel" name="lblWebUICrt">
@@ -3781,10 +4329,10 @@ Specify an IPv4 or IPv6 address. You can specify &quot;0.0.0.0&quot; for any IPv
                    </widget>
                   </item>
                   <item row="0" column="2">
-                   <widget class="FileSystemPathLineEdit" name="textWebUIHttpsCert" native="true"/>
+                   <widget class="FileSystemPathLineEdit" name="textWebUIHttpsCert" native="true" />
                   </item>
                   <item row="1" column="0">
-                   <widget class="QLabel" name="lblSslKeyStatus"/>
+                   <widget class="QLabel" name="lblSslKeyStatus" />
                   </item>
                   <item row="1" column="1">
                    <widget class="QLabel" name="lblWebUIKey">
@@ -3794,7 +4342,7 @@ Specify an IPv4 or IPv6 address. You can specify &quot;0.0.0.0&quot; for any IPv
                    </widget>
                   </item>
                   <item row="1" column="2">
-                   <widget class="FileSystemPathLineEdit" name="textWebUIHttpsKey" native="true"/>
+                   <widget class="FileSystemPathLineEdit" name="textWebUIHttpsKey" native="true" />
                   </item>
                   <item row="2" column="0" colspan="3">
                    <widget class="QLabel" name="lblWebUICertInfo">
@@ -3809,6 +4357,12 @@ Specify an IPv4 or IPv6 address. You can specify &quot;0.0.0.0&quot; for any IPv
                     </property>
                    </widget>
                   </item>
+                  <property name="horizontalSpacing">
+                   <number>8</number>
+                  </property>
+                  <property name="verticalSpacing">
+                   <number>8</number>
+                  </property>
                  </layout>
                 </widget>
                </item>
@@ -3832,7 +4386,7 @@ Specify an IPv4 or IPv6 address. You can specify &quot;0.0.0.0&quot; for any IPv
                       </widget>
                      </item>
                      <item row="0" column="1">
-                      <widget class="QLineEdit" name="textWebUIUsername"/>
+                      <widget class="QLineEdit" name="textWebUIUsername" />
                      </item>
                      <item row="1" column="0">
                       <widget class="QLabel" name="lblWebUIPassword">
@@ -3851,6 +4405,12 @@ Specify an IPv4 or IPv6 address. You can specify &quot;0.0.0.0&quot; for any IPv
                        </property>
                       </widget>
                      </item>
+                     <property name="horizontalSpacing">
+                      <number>8</number>
+                     </property>
+                     <property name="verticalSpacing">
+                      <number>8</number>
+                     </property>
                     </layout>
                    </widget>
                   </item>
@@ -3917,6 +4477,12 @@ Specify an IPv4 or IPv6 address. You can specify &quot;0.0.0.0&quot; for any IPv
                        </item>
                       </layout>
                      </item>
+                     <property name="horizontalSpacing">
+                      <number>8</number>
+                     </property>
+                     <property name="verticalSpacing">
+                      <number>8</number>
+                     </property>
                     </layout>
                    </widget>
                   </item>
@@ -4075,53 +4641,14 @@ Specify an IPv4 or IPv6 address. You can specify &quot;0.0.0.0&quot; for any IPv
                     </item>
                    </layout>
                   </item>
+                  <property name="spacing">
+                   <number>8</number>
+                  </property>
                  </layout>
                 </widget>
                </item>
                <item>
-                <widget class="QGroupBox" name="groupAltWebUI">
-                 <property name="title">
-                  <string>Use alternative WebUI</string>
-                 </property>
-                 <property name="checkable">
-                  <bool>true</bool>
-                 </property>
-                 <property name="checked">
-                  <bool>false</bool>
-                 </property>
-                 <layout class="QVBoxLayout" name="verticalLayout_41">
-                  <item>
-                   <layout class="QHBoxLayout" name="horizontalLayout_5">
-                    <item>
-                     <widget class="QLabel" name="labelWebUIRootFolder">
-                      <property name="text">
-                       <string>Files location:</string>
-                      </property>
-                     </widget>
-                    </item>
-                    <item>
-                     <widget class="FileSystemPathLineEdit" name="textWebUIRootFolder" native="true"/>
-                    </item>
-                   </layout>
-                  </item>
-                  <item>
-                   <widget class="QLabel" name="lblAltWebUIList">
-                    <property name="text">
-                     <string>&lt;a href=&quot;https://github.com/qbittorrent/qBittorrent/wiki/List-of-known-alternate-WebUIs&quot;&gt;List of alternative WebUI&lt;/a&gt;</string>
-                    </property>
-                    <property name="openExternalLinks">
-                     <bool>true</bool>
-                    </property>
-                    <property name="textInteractionFlags">
-                     <set>Qt::TextInteractionFlag::LinksAccessibleByKeyboard|Qt::TextInteractionFlag::LinksAccessibleByMouse</set>
-                    </property>
-                   </widget>
-                  </item>
-                 </layout>
-                </widget>
-               </item>
-               <item>
-                <widget class="QGroupBox" name="groupBox_3">
+                <widget class="QGroupBox" name="webUISecurityGroupBox">
                  <property name="title">
                   <string>Security</string>
                  </property>
@@ -4178,9 +4705,60 @@ Use ';' to split multiple entries. Can use wildcard '*'.</string>
                        </item>
                       </layout>
                      </item>
+                     <property name="spacing">
+                      <number>8</number>
+                     </property>
                     </layout>
                    </widget>
                   </item>
+                  <property name="spacing">
+                   <number>8</number>
+                  </property>
+                 </layout>
+                </widget>
+               </item>
+               <item>
+                <widget class="QGroupBox" name="groupAltWebUI">
+                 <property name="title">
+                  <string>Use alternative WebUI</string>
+                 </property>
+                 <property name="checkable">
+                  <bool>true</bool>
+                 </property>
+                 <property name="checked">
+                  <bool>false</bool>
+                 </property>
+                 <layout class="QVBoxLayout" name="verticalLayout_41">
+                  <item>
+                   <layout class="QHBoxLayout" name="horizontalLayout_5">
+                    <item>
+                     <widget class="QLabel" name="labelWebUIRootFolder">
+                      <property name="text">
+                       <string>Files location:</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="FileSystemPathLineEdit" name="textWebUIRootFolder" native="true" />
+                    </item>
+                   </layout>
+                  </item>
+                  <item>
+                   <widget class="QLabel" name="lblAltWebUIList">
+                    <property name="text">
+                     <string>&lt;a href="https://github.com/qbittorrent/qBittorrent/wiki/List-of-known-alternate-WebUIs"&gt;List of alternative WebUI&lt;/a&gt;</string>
+                    </property>
+                    <property name="openExternalLinks">
+                     <bool>true</bool>
+                    </property>
+                    <property name="textInteractionFlags">
+                     <set>Qt::TextInteractionFlag::LinksAccessibleByKeyboard|Qt::TextInteractionFlag::LinksAccessibleByMouse</set>
+                    </property>
+                   </widget>
+                  </item>
+                  <property name="spacing">
+                   <number>8</number>
+                  </property>
                  </layout>
                 </widget>
                </item>
@@ -4206,6 +4784,9 @@ Use ';' to split multiple entries. Can use wildcard '*'.</string>
                     </property>
                    </widget>
                   </item>
+                  <property name="spacing">
+                   <number>8</number>
+                  </property>
                  </layout>
                 </widget>
                </item>
@@ -4249,6 +4830,9 @@ Use ';' to split multiple entries. Can use wildcard '*'.</string>
                     </property>
                    </widget>
                   </item>
+                  <property name="spacing">
+                   <number>8</number>
+                  </property>
                  </layout>
                 </widget>
                </item>
@@ -4318,7 +4902,7 @@ Use ';' to split multiple entries. Can use wildcard '*'.</string>
                    </widget>
                   </item>
                   <item row="2" column="1">
-                   <widget class="QLineEdit" name="DNSUsernameTxt"/>
+                   <widget class="QLineEdit" name="DNSUsernameTxt" />
                   </item>
                   <item row="3" column="0">
                    <widget class="QLabel" name="label_22">
@@ -4334,9 +4918,15 @@ Use ';' to split multiple entries. Can use wildcard '*'.</string>
                     </property>
                    </widget>
                   </item>
+                  <property name="spacing">
+                   <number>8</number>
+                  </property>
                  </layout>
                 </widget>
                </item>
+               <property name="spacing">
+                <number>8</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -4353,6 +4943,21 @@ Use ';' to split multiple entries. Can use wildcard '*'.</string>
               </property>
              </spacer>
             </item>
+            <property name="leftMargin">
+             <number>12</number>
+            </property>
+            <property name="topMargin">
+             <number>12</number>
+            </property>
+            <property name="rightMargin">
+             <number>12</number>
+            </property>
+            <property name="bottomMargin">
+             <number>12</number>
+            </property>
+            <property name="spacing">
+             <number>10</number>
+            </property>
            </layout>
           </widget>
          </widget>
@@ -4395,6 +5000,6 @@ Use ';' to split multiple entries. Can use wildcard '*'.</string>
    <container>1</container>
   </customwidget>
  </customwidgets>
- <resources/>
- <connections/>
+ <resources />
+ <connections />
 </ui>

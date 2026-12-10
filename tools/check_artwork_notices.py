@@ -118,6 +118,18 @@ def check(manifest, flag_archive=None):
                 raise ValueError("flag-icons license differs from source archive")
 
 
+def sync_notices(manifest, write=False):
+    """Keep both distributed copies byte-identical to the sole renderer."""
+    expected = render(manifest)
+    notices = (DIRECTORY / "ARTWORK_NOTICES.txt",
+               ROOT / "LICENSES/LicenseRef-Artwork-Notices.txt")
+    for notice in notices:
+        if write:
+            notice.write_bytes(expected)
+        elif notice.read_bytes() != expected:
+            raise ValueError(f"{notice.relative_to(ROOT).as_posix()} does not match the reviewed inputs")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write-notices", action="store_true", help="Render notices after checking reviewed inputs")
@@ -126,12 +138,7 @@ def main():
     manifest = json.loads((DIRECTORY / "artwork-manifest.json").read_text(encoding="utf-8"))
     try:
         check(manifest, args.flag_archive)
-        expected = render(manifest)
-        notice = DIRECTORY / "ARTWORK_NOTICES.txt"
-        if args.write_notices:
-            notice.write_bytes(expected)
-        elif notice.read_bytes() != expected:
-            raise ValueError("ARTWORK_NOTICES.txt does not match the reviewed inputs")
+        sync_notices(manifest, write=args.write_notices)
     except (OSError, ValueError, KeyError, ET.ParseError, tarfile.TarError) as error:
         parser.exit(1, str(error) + "\n")
     print(f"Artwork snapshot matches: {len(manifest['files'])} files; "

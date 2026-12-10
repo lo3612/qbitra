@@ -33,6 +33,7 @@ namespace Remote
         void bindConnection(Connection *connection);
         void setTorrentID(const QString &id);
         bool applySnapshot(const QJsonArray &files);
+        void refreshFormattedValues();
         void setFilterPattern(const QString &pattern, FilterPatternFormat format);
         void checkAll();
         void checkNone();

@@ -84,11 +84,14 @@ if (REMOTE_CONNECTION_UI)
         "${CMAKE_CURRENT_SOURCE_DIR}/../gui/properties/propertieswidget.ui")
     add_library(qbt_remote_widgets STATIC
         aboutdialog.cpp aboutdialog.h
+        apicompatibilitycatalog.cpp apicompatibilitycatalog.h
+        webapisupportwidget.cpp webapisupportwidget.h
         addtorrentdialog.cpp addtorrentdialog.h
         tagselector.cpp tagselector.h
         torrentoptionlabels.cpp torrentoptionlabels.h
         branding.cpp branding.h
         appearance.cpp appearance.h
+        defaultthemestore.cpp defaultthemestore.h
         uitememanager.cpp uitememanager.h
         uithemedialog.cpp uithemedialog.h
         localization.cpp localization.h
@@ -149,7 +152,8 @@ if (REMOTE_CONNECTION_UI)
         ../gui/transferlistfilterswidgetitem.cpp ../gui/transferlistfilterswidgetitem.h
         ${REMOTE_UI_HEADERS}
     )
-    target_include_directories(qbt_remote_widgets PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+    target_include_directories(qbt_remote_widgets PRIVATE
+        "${CMAKE_CURRENT_BINARY_DIR}" "${PROJECT_BINARY_DIR}/generated")
     add_dependencies(qbt_remote_widgets qbitra_translations)
     target_compile_definitions(qbt_remote_widgets PRIVATE
         "QBITRA_VERSION=\"${QBITRA_VERSION}\"" "QBITRA_BUILD_TYPE=\"$<CONFIG>\""

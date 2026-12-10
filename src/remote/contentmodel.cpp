@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 lo3612
-// SPDX-FileCopyrightText: Copyright (C) 2026, 2006-2012 Vladimir Golovnev; Christophe Dumez (upstream).
+// SPDX-FileCopyrightText: Copyright (C) 2022-2026 Vladimir Golovnev <glassez@yandex.ru>
+// SPDX-FileCopyrightText: Copyright (C) 2006-2012 Christophe Dumez <chris@qbittorrent.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 lo3612
 // The retained qBittorrent OpenSSL linking exception applies; see COPYING.
 // Folder aggregation follows the upstream TorrentContentModelFolder behavior.
-// Copyright (C) 2026 Vladimir Golovnev; 2006-2012 Christophe Dumez (upstream).
+// Copyright (C) 2022-2026 Vladimir Golovnev; 2006-2012 Christophe Dumez (upstream).
 
 #include "contentmodel.h"
 
@@ -18,6 +19,7 @@
 #include <QSet>
 
 #include "transferlistmodel.h"
+#include "localization.h"
 #include "uitememanager.h"
 
 using namespace Qt::Literals::StringLiterals;
@@ -202,6 +204,12 @@ Remote::ContentModel::Statistics Remote::ContentModel::render(QStandardItem *nam
     return statistics;
 }
 
+void Remote::ContentModel::refreshFormattedValues()
+{
+    for (int row = 0; row < rowCount(); ++row)
+        render(item(row));
+}
+
 void Remote::ContentModel::renderRow(QStandardItem *name, const QJsonObject &values, const bool hasIgnored)
 {
     name->setIcon(name->data(FolderRole).toBool() ? m_folderIcon : m_fileIcon);
@@ -229,8 +237,8 @@ void Remote::ContentModel::renderRow(QStandardItem *name, const QJsonObject &val
             underlying = value.toDouble() * ((column == COL_PROGRESS) ? 100 : 1);
             if ((column == COL_SIZE) || (column == COL_REMAINING)) text = TransferListModel::friendlyUnit(value.toDouble());
             else if (column == COL_PROGRESS)
-                text = (value.toDouble() >= 1) ? u"100%"_s : QString(QLocale().toString(value.toDouble() * 100, 'f', 1) + u'%');
-            else text = QLocale().toString(value.toDouble(), 'f', 3);
+                text = (value.toDouble() >= 1) ? u"100%"_s : QString(Remote::numberDateLocale().toString(value.toDouble() * 100, 'f', 1) + u'%');
+            else text = Remote::numberDateLocale().toString(value.toDouble(), 'f', 3);
         }
         cell->setText(text);
         cell->setData(underlying, UnderlyingDataRole);

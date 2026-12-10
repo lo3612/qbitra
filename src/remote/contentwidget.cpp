@@ -232,6 +232,11 @@ void Remote::ContentWidget::setTorrentID(const QString &id)
     updateWritable();
 }
 
+void Remote::ContentWidget::refreshFormattedValues()
+{
+    m_model->refreshFormattedValues();
+}
+
 bool Remote::ContentWidget::applySnapshot(const QJsonArray &files)
 {
     const bool indexed = m_connection && m_connection->profile() && m_connection->profile()->supports(Feature::FileIndexes);

@@ -22,6 +22,7 @@
 #include <QVBoxLayout>
 
 #include "connection.h"
+#include "localization.h"
 
 using namespace Qt::Literals::StringLiterals;
 
@@ -197,7 +198,7 @@ void Remote::ServerCookiesDialog::rebuild(const int selectedRow)
         const auto cookie = m_cookies.at(row).toObject();
         const auto expiration = cookie.value(KEY_COOKIE_EXPIRATION);
         const QString displayedExpiration = expiration.isUndefined() ? tr("Session")
-            : QLocale().toString(QDateTime::fromSecsSinceEpoch(expiration.toInteger()), QLocale::ShortFormat);
+            : Remote::numberDateLocale().toString(QDateTime::fromSecsSinceEpoch(expiration.toInteger()), QLocale::ShortFormat);
         auto *item = new QTreeWidgetItem(m_tree, {cookie.value(KEY_COOKIE_DOMAIN).toString(), cookie.value(KEY_COOKIE_PATH).toString(),
             cookie.value(KEY_COOKIE_NAME).toString(), displayedExpiration});
         if (!m_writableValues.at(row))

@@ -5,6 +5,7 @@
 
 #include "resourceoperations.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -82,11 +83,23 @@ namespace
         return true;
     }
 
-    bool webURL(const QString &value)
+    bool webURL(const QString &value, const bool allowCredentials = false)
     {
         const QUrl url(value, QUrl::StrictMode);
-        return text(value) && url.isValid() && !url.host().isEmpty() && url.userInfo().isEmpty()
+        return text(value) && url.isValid() && !url.host().isEmpty()
+            && (allowCredentials || url.userInfo().isEmpty())
             && ((url.scheme() == u"http") || (url.scheme() == u"https"));
+    }
+
+    bool webURLList(const QString &value, const bool allowCredentials = false)
+    {
+        if (!text(value))
+            return false;
+        const QStringList urls = value.split(u'|', Qt::KeepEmptyParts);
+        return !urls.isEmpty() && std::all_of(urls.cbegin(), urls.cend(), [allowCredentials](const QString &url)
+        {
+            return webURL(url, allowCredentials);
+        });
     }
 
     bool itemPath(const QString &value, const bool allowRoot = false)
@@ -287,13 +300,15 @@ bool Remote::validResourceParameters(const Operation operation, const Parameters
             && (!parameters.contains(u"urls"_s) || ((profile.apiVersion() >= QVersionNumber(2, 16, 2))
                 && text(parameters.value(u"urls"_s))));
     case Operation::AddWebSeeds:
+        return fields(parameters, {u"hash"_s, u"urls"_s})
+            && text(parameters.value(u"hash"_s)) && webURLList(parameters.value(u"urls"_s));
     case Operation::RemoveWebSeeds:
         return fields(parameters, {u"hash"_s, u"urls"_s})
-            && text(parameters.value(u"hash"_s)) && text(parameters.value(u"urls"_s));
+            && text(parameters.value(u"hash"_s)) && webURLList(parameters.value(u"urls"_s), true);
     case Operation::EditWebSeed:
         return fields(parameters, {u"hash"_s, u"origUrl"_s, u"newUrl"_s})
-            && text(parameters.value(u"hash"_s)) && text(parameters.value(u"origUrl"_s))
-            && text(parameters.value(u"newUrl"_s));
+            && text(parameters.value(u"hash"_s)) && webURL(parameters.value(u"origUrl"_s), true)
+            && webURL(parameters.value(u"newUrl"_s));
     case Operation::RSSMoveItem:
         return fields(parameters, {u"itemPath"_s, u"destPath"_s})
             && text(parameters.value(u"itemPath"_s)) && text(parameters.value(u"destPath"_s))

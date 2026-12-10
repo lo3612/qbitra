@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Vladimir Golovnev <glassez@yandex.ru>
 // SPDX-FileCopyrightText: 2006 Christophe Dumez <chris@qbittorrent.org>
 // SPDX-FileCopyrightText: 2026 lo3612
-// Upstream authorship retained from src/gui/aboutdialog.cpp:
+// Upstream authorship verified against src/gui/aboutdialog.cpp at
+// 9213075dd5f7b352208361c6a84c1c115efc898e (original grant: GPL-2.0-or-later):
 // Copyright (C) 2026  Vladimir Golovnev <glassez@yandex.ru>
 // Copyright (C) 2006  Christophe Dumez <chris@qbittorrent.org>
 // Changes copyright (C) 2026 lo3612 (Qbitra remote client rewrite)
@@ -15,6 +16,7 @@
 
 #include <QDialog>
 
+class QTextBrowser;
 class QUrl;
 
 namespace Ui
@@ -46,7 +48,7 @@ namespace Remote
     private:
         QString buildInformation() const;
         void copyVersionsToClipboard() const;
-        void openDocumentLink(const QUrl &url);
+        void openDocumentLink(QTextBrowser *browser, const QUrl &url);
 
         std::unique_ptr<Ui::AboutDialog> m_ui;
     };

@@ -1,4 +1,5 @@
-// SPDX-FileCopyrightText: Copyright (C) 2026, 2006-2012 Vladimir Golovnev; Christophe Dumez.
+// SPDX-FileCopyrightText: Copyright (C) 2026 Vladimir Golovnev <glassez@yandex.ru>
+// SPDX-FileCopyrightText: Copyright (C) 2006-2012 Christophe Dumez <chris@qbittorrent.org>
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Column contract extracted from TorrentContentModelItem.
 // Copyright (C) 2026 Vladimir Golovnev; 2006-2012 Christophe Dumez.
