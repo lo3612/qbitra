@@ -4565,6 +4565,14 @@ Choose Add to set up your qBittorrent WebAPI server.</source>
             <translation>取消连接</translation>
         </message>
         <message>
+            <source>Re-authenticate</source>
+            <translation>重新认证</translation>
+        </message>
+        <message>
+            <source>Authentication failed.</source>
+            <translation>认证失败。</translation>
+        </message>
+        <message>
             <source>Reconnect</source>
             <translation>重新连接</translation>
         </message>

@@ -49,7 +49,7 @@ namespace Remote
         void editProfile();
         void removeProfile();
         void setDefaultProfile();
-        void connectProfile();
+        void connectProfile(bool reauthenticate = false);
         void disconnectProfile();
         void updateSelection();
         void updateConnectionState(Connection::State state);
@@ -60,7 +60,7 @@ namespace Remote
         QModelIndex selectedProfileIndex() const;
         const ServerProfile *selectedProfile() const;
         bool connectionOptions(const ServerProfile &profile, ConnectionOptions &options, QString &error,
-            std::optional<StoredCredential> &enteredCredential);
+            std::optional<StoredCredential> &enteredCredential, bool reauthenticate, bool &usedSavedCredential);
         void showError(const QString &message);
 
         Connection *m_connection;
@@ -82,6 +82,7 @@ namespace Remote
         QPushButton *m_retryRead = nullptr;
         QProgressDialog *m_connectionProgress = nullptr;
         QHash<QString, StoredCredential> m_sessionCredentials;
+        QHash<QString, QString> m_reauthenticationErrors;
         std::optional<StoredCredential> m_enteredCredential = std::nullopt;
         std::optional<ServerProfile> m_connectingProfile = std::nullopt;
         std::optional<ServerProfile> m_activeProfile = std::nullopt;
@@ -94,5 +95,6 @@ namespace Remote
         bool m_startupAutoConnectPending = false;
         bool m_waitingForSync = false;
         bool m_switchingProfile = false;
+        bool m_reauthenticateOnCredentialRejection = false;
     };
 }
