@@ -43,6 +43,7 @@ namespace Remote
 
     private:
         bool reloadProfiles(QString preferredId = {});
+        void showProfileLoadError();
         void filterProfiles();
         void addProfile();
         void editProfile();
@@ -78,6 +79,7 @@ namespace Remote
         QAction *m_default = nullptr;
         QPushButton *m_add = nullptr;
         QPushButton *m_more = nullptr;
+        QPushButton *m_retryRead = nullptr;
         QProgressDialog *m_connectionProgress = nullptr;
         QHash<QString, StoredCredential> m_sessionCredentials;
         std::optional<StoredCredential> m_enteredCredential = std::nullopt;
@@ -88,6 +90,7 @@ namespace Remote
         QString m_profileRequiringReconnect;
         QString m_connectionStatus;
         QString m_operationStatus;
+        bool m_noFilterMatches = false;
         bool m_startupAutoConnectPending = false;
         bool m_waitingForSync = false;
     };

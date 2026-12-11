@@ -51,6 +51,14 @@ namespace
         return nullptr;
     }
 
+    bool showsMessage(const QWidget &window, const QStringView text)
+    {
+        for (const auto *label : window.findChildren<QLabel *>())
+            if (label->isVisible() && label->text().startsWith(text))
+                return true;
+        return false;
+    }
+
     QLineEdit *textFieldLabeled(const QWidget &window, const QStringView text)
     {
         for (const auto *label : window.findChildren<QLabel *>())
@@ -343,6 +351,9 @@ private slots:
         QTest::keyClick(filter, Qt::Key_Return);
         QCOMPARE(credentialPrompts, 0);
         QTest::keyClicks(filter, "no matching profile");
+        QVERIFY(showsMessage(manager, u"No connections match the filter."));
+        QVERIFY(!showsMessage(manager, u"No saved connections yet."));
+        QVERIFY(!buttonNamed(manager, u"Retry reading"));
         QVERIFY(!list->selectionModel()->hasSelection());
         QVERIFY(!more->isEnabled());
         QVERIFY(!connectButton->isEnabled());
@@ -351,6 +362,8 @@ private slots:
 
         QTest::keyClick(filter, Qt::Key_A, Qt::ControlModifier);
         QTest::keyClick(filter, Qt::Key_Backspace);
+        QVERIFY(!showsMessage(manager, u"No connections match the filter."));
+        QVERIFY(list->isVisible());
         sort->setCurrentText(u"Name"_s);
         const auto alpha = list->model()->index(0, 0);
         const auto zulu = list->model()->index(1, 0);
@@ -387,6 +400,115 @@ private slots:
         QVERIFY(server.syncRequests > 0);
         QCOMPARE(connection.state(), Remote::Connection::State::Connected);
         QCOMPARE(connection.serverDisplayName(), targetName);
+    }
+
+    void connectionManagerRetriesProfileLoading_data()
+    {
+        QTest::addColumn<bool>("restoreProfile");
+        QTest::newRow("previous-selection-to-profile") << true;
+        QTest::newRow("startup-failure-to-empty") << false;
+    }
+
+    void connectionManagerRetriesProfileLoading()
+    {
+        QFETCH(bool, restoreProfile);
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        settings.setValue(u"TestFixture/Marker"_s, true);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Saved fixture"_s, .host = u"127.0.0.1"_s,
+            .authentication = Remote::Authentication::ApiKey, .rememberCredentials = false};
+        QString error;
+        QVERIFY2(repository.saveProfile(profile, {}, &error), qPrintable(error));
+        const auto portKey = u"Remote/ServerProfiles/Profiles/1/Port"_s;
+        const auto snapshot = [&settings]
+        {
+            QFile file(settings.fileName());
+            return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        };
+        const auto breakProfile = [&]
+        {
+            settings.setValue(portKey, 0);
+            settings.sync();
+        };
+        const QByteArray original = snapshot();
+        QVERIFY(!original.isEmpty());
+
+        if (!restoreProfile)
+            breakProfile();
+        Remote::Connection connection;
+        QSignalSpy attempts(&connection, &Remote::Connection::stateChanged);
+        int modalDialogs = 0;
+        QTimer dismissUnexpectedDialog;
+        connect(&dismissUnexpectedDialog, &QTimer::timeout, &connection, [&]
+        {
+            if (auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget()))
+            {
+                ++modalDialogs;
+                dialog->reject();
+            }
+        });
+        dismissUnexpectedDialog.start(10);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        manager.show();
+        auto *list = manager.findChild<QListView *>();
+        QVERIFY(list);
+        auto *connectButton = buttonNamed(manager, u"Connect");
+        QVERIFY(connectButton);
+        if (restoreProfile)
+        {
+            QVERIFY(list->isVisible());
+            QVERIFY(connectButton->isEnabled());
+            breakProfile();
+            QTest::keyClick(list, Qt::Key_Return);
+        }
+        QCOMPARE(modalDialogs, 0);
+        QVERIFY(manager.isVisible());
+        QVERIFY(showsMessage(manager, u"Unable to read connection profiles."));
+        QVERIFY(!showsMessage(manager, u"No saved connections yet."));
+        QVERIFY(!list->isVisible());
+        QVERIFY(!connectButton->isEnabled());
+        auto *add = buttonNamed(manager, u"Add…");
+        auto *more = qobject_cast<QPushButton *>(buttonNamed(manager, u"More actions"));
+        QVERIFY(add && !add->isEnabled());
+        QVERIFY(more && more->menu() && !more->isEnabled());
+        for (const auto *action : more->menu()->actions())
+            QVERIFY(!action->isEnabled());
+
+        const QByteArray broken = snapshot();
+        QVERIFY(!broken.isEmpty() && broken != original);
+        auto *retry = buttonNamed(manager, u"Retry reading");
+        QVERIFY(retry && retry->isEnabled());
+        QTRY_VERIFY(retry->hasFocus());
+        QTest::keyClick(retry, Qt::Key_Return);
+        QCOMPARE(modalDialogs, 0);
+        QVERIFY(manager.isVisible());
+        QVERIFY(retry->isVisible() && retry->isEnabled());
+        QVERIFY(showsMessage(manager, u"Unable to read connection profiles."));
+        QCOMPARE(snapshot(), broken);
+
+        if (restoreProfile)
+            settings.setValue(portKey, profile.port);
+        else
+            settings.remove(u"Remote/ServerProfiles"_s);
+        settings.sync();
+        const QByteArray repaired = snapshot();
+        QVERIFY(!repaired.isEmpty() && repaired != broken);
+        QTest::mouseClick(retry, Qt::LeftButton);
+        QCOMPARE(modalDialogs, 0);
+        QCOMPARE(snapshot(), repaired);
+        QVERIFY(manager.isVisible());
+        QVERIFY(!buttonNamed(manager, u"Retry reading"));
+        QVERIFY(!showsMessage(manager, u"Unable to read connection profiles."));
+        QVERIFY(add->isEnabled());
+        QCOMPARE(showsMessage(manager, u"No saved connections yet."), !restoreProfile);
+        QCOMPARE(list->isVisible(), restoreProfile);
+        QCOMPARE(connectButton->isEnabled(), restoreProfile);
+        QCOMPARE(more->isEnabled(), restoreProfile);
+        if (restoreProfile)
+            QVERIFY(list->currentIndex().data().toString().startsWith(profile.name));
+        QVERIFY(attempts.isEmpty());
     }
 
     void connectionBarReopensProfileWorkflows()

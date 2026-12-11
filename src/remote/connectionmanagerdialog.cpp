@@ -407,7 +407,7 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
     m_servers->installEventFilter(this);
     serversLabel->setBuddy(m_servers);
     layout->addWidget(m_servers, 1);
-    m_emptyState = new QLabel(tr("No saved connections yet.\nChoose Add to set up your qBittorrent WebAPI server."), this);
+    m_emptyState = new QLabel(this);
     m_emptyState->setObjectName(u"connectionManagerEmptyState"_s);
     m_emptyState->setTextFormat(Qt::PlainText);
     m_emptyState->setAlignment(Qt::AlignCenter);
@@ -453,7 +453,20 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
     layout->addWidget(m_connectionProgressBar);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this); buttons->setObjectName(u"connectionManagerButtons"_s);
     m_connect = buttons->addButton(tr("Connect"), QDialogButtonBox::AcceptRole); m_connect->setObjectName(u"connectServerProfileButton"_s);
+    m_retryRead = buttons->addButton(tr("Retry reading"), QDialogButtonBox::ActionRole);
     layout->addWidget(buttons);
+    connect(m_retryRead, &QPushButton::clicked, this, [this]
+    {
+        if (reloadProfiles())
+        {
+            if (m_servers->isVisible())
+                m_servers->setFocus();
+            else if (m_filter->isVisible())
+                m_filter->setFocus();
+            else
+                m_add->setFocus();
+        }
+    });
     connect(m_add, &QPushButton::clicked, this, &ConnectionManagerDialog::addProfile);
     connect(m_edit, &QAction::triggered, this, &ConnectionManagerDialog::editProfile);
     connect(m_remove, &QAction::triggered, this, &ConnectionManagerDialog::removeProfile);
@@ -536,7 +549,9 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
         reloadProfiles(profile ? profile->id : QString());
     });
     updateConnectionState(m_connection->state());
-    if (m_model->rowCount() == 0)
+    if (m_retryRead->isEnabled())
+        m_retryRead->setFocus();
+    else if (m_model->rowCount() == 0)
         m_add->setFocus();
     else
         m_servers->setFocus();
@@ -592,14 +607,14 @@ void Remote::ConnectionManagerDialog::showEvent(QShowEvent *event)
 bool Remote::ConnectionManagerDialog::reloadProfiles(QString preferredId)
 {
     const auto previousProfiles = m_repository.profiles();
-    QString error;
-    if (!m_repository.reload(&error))
+    const bool recovering = !m_repository.loadError().isEmpty();
+    if (!m_repository.reload())
     {
-        m_model->setProfiles({});
-        updateSelection();
-        showError(error);
+        showProfileLoadError();
         return false;
     }
+    if (recovering && preferredId.isEmpty())
+        preferredId = m_repository.recentProfileId();
     for (const auto &previous : previousProfiles)
     {
         const auto current = m_repository.profile(previous.id);
@@ -641,18 +656,27 @@ bool Remote::ConnectionManagerDialog::reloadProfiles(QString preferredId)
         }
     }
     m_servers->setCurrentIndex(m_model->index(selectedRow));
-    updateSelection();
-    const bool canBrowse = profiles.size() > 1;
-    if (!canBrowse)
+    if (profiles.size() <= 1)
     {
         // Do not keep a filter the user can no longer see or clear.
         const QSignalBlocker blocker(m_filter);
         m_filter->clear();
     }
-    m_filter->setVisible(canBrowse);
-    m_sort->setVisible(canBrowse);
     filterProfiles();
     return true;
+}
+
+void Remote::ConnectionManagerDialog::showProfileLoadError()
+{
+    m_model->setProfiles({});
+    updateSelection();
+    if (m_connectionProgress)
+    {
+        showError(m_repository.loadError());
+        m_operationStatus.clear();
+    }
+    else if (m_retryRead->isVisible() && m_retryRead->isEnabled())
+        m_retryRead->setFocus();
 }
 
 void Remote::ConnectionManagerDialog::selectProfile(const QString &id)
@@ -737,6 +761,7 @@ void Remote::ConnectionManagerDialog::filterProfiles()
         m_servers->setRowHidden(row, !shown);
         if (shown && first < 0) first = row;
     }
+    m_noFilterMatches = (first < 0) && (m_model->rowCount() > 0);
     if (!selectedProfileIndex().isValid())
         m_servers->selectionModel()->setCurrentIndex(m_model->index(first), QItemSelectionModel::ClearAndSelect);
     updateSelection();
@@ -744,6 +769,8 @@ void Remote::ConnectionManagerDialog::filterProfiles()
 
 QModelIndex Remote::ConnectionManagerDialog::selectedProfileIndex() const
 {
+    if (!m_repository.loadError().isEmpty())
+        return {};
     const auto index = m_servers->selectionModel()->selectedIndexes().value(0);
     return index.isValid() && !m_servers->isRowHidden(index.row()) ? index : QModelIndex();
 }
@@ -757,15 +784,24 @@ void Remote::ConnectionManagerDialog::updateSelection()
 {
     const auto *profile = selectedProfile();
     const bool selected = profile != nullptr;
-    const bool busy = m_waitingForSync || !m_repository.loadError().isEmpty();
+    const bool loadFailed = !m_repository.loadError().isEmpty();
+    const bool busy = m_waitingForSync || loadFailed;
     const auto state = m_connection->state();
     m_connectionProgressBar->setVisible(m_waitingForSync || (state == Connection::State::Connecting)
         || (state == Connection::State::Authenticating) || (state == Connection::State::Reconnecting));
     const bool empty = m_model->rowCount() == 0;
-    m_servers->setVisible(!empty);
-    m_emptyState->setVisible(empty);
-    if (!m_repository.loadError().isEmpty())
-        m_emptyState->setText(tr("Saved connections could not be loaded. Close this window and retry after fixing the storage error."));
+    const bool showList = !loadFailed && !empty && !m_noFilterMatches;
+    m_servers->setVisible(showList);
+    m_emptyState->setVisible(!showList);
+    if (!showList)
+        m_emptyState->setText(loadFailed ? tr("Unable to read connection profiles.")
+            : empty ? tr("No saved connections yet.\nChoose Add to set up your qBittorrent WebAPI server.")
+            : tr("No connections match the filter."));
+    const bool canBrowse = !loadFailed && (m_model->rowCount() > 1);
+    m_filter->setVisible(canBrowse);
+    m_sort->setVisible(canBrowse);
+    m_retryRead->setVisible(loadFailed);
+    m_retryRead->setEnabled(loadFailed && !m_waitingForSync);
     m_add->setEnabled(!busy);
     m_servers->setEnabled(!busy);
     m_more->setEnabled(selected && !busy);
@@ -780,6 +816,8 @@ void Remote::ConnectionManagerDialog::updateSelection()
         : needsReconnect ? tr("Reconnect") : active ? tr("Use connection") : tr("Connect"));
     m_add->setDefault(empty && !busy);
     m_connect->setDefault(selected && (!busy || m_waitingForSync));
+    m_retryRead->setDefault(loadFailed && !m_waitingForSync);
+    m_summary->setVisible(showList);
     if (profile)
     {
         QString summary = (profile->authentication == Authentication::ApiKey ? tr("API key")
@@ -800,8 +838,10 @@ void Remote::ConnectionManagerDialog::updateSelection()
 
 void Remote::ConnectionManagerDialog::refreshStatus()
 {
-    m_status->setText(m_operationStatus.isEmpty() ? m_connectionStatus
-        : m_connectionStatus.isEmpty() ? m_operationStatus : m_connectionStatus + u'\n' + m_operationStatus);
+    const QString loadError = m_repository.loadError();
+    const QString &operation = loadError.isEmpty() ? m_operationStatus : loadError;
+    m_status->setText(operation.isEmpty() ? m_connectionStatus
+        : m_connectionStatus.isEmpty() ? operation : m_connectionStatus + u'\n' + operation);
     if (m_connectionProgress)
     {
         const auto *profile = selectedProfile();
@@ -811,7 +851,7 @@ void Remote::ConnectionManagerDialog::refreshStatus()
 }
 void Remote::ConnectionManagerDialog::addProfile()
 {
-    if (m_waitingForSync)
+    if (m_waitingForSync || !m_repository.loadError().isEmpty())
         return;
     ServerProfile blank {.name = tr("New connection"), .isDefault = m_repository.profiles().isEmpty()};
     ProfileEditor editor(blank, std::nullopt, this);
@@ -936,8 +976,11 @@ bool Remote::ConnectionManagerDialog::connectionOptions(const ServerProfile &pro
     else if (hasSessionCredential)
         enteredCredential = credential;
     // A credential prompt can stay open while another instance edits this profile.
-    if (!m_repository.reload(&error))
+    if (!m_repository.reload())
+    {
+        showProfileLoadError();
         return false;
+    }
     const auto current = m_repository.profile(profile.id);
     if (!current || !hasSameCredentialIdentity(profile, *current)
         || profile.credentialRevision != current->credentialRevision)
@@ -945,8 +988,8 @@ bool Remote::ConnectionManagerDialog::connectionOptions(const ServerProfile &pro
         m_sessionCredentials.remove(profile.id);
         if (m_activeProfileId == profile.id)
             m_profileRequiringReconnect = profile.id;
-        reloadProfiles(profile.id);
-        error = tr("This connection changed in another instance. Select it again before connecting.");
+        if (reloadProfiles(profile.id))
+            error = tr("This connection changed in another instance. Select it again before connecting.");
         return false;
     }
     options = {
