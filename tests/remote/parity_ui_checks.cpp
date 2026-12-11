@@ -28,6 +28,8 @@
 #include <QTreeView>
 #include <QTreeWidget>
 #include <QUrl>
+
+#include "dialogtestnavigation.h"
 #include "remote/appearance.h"
 #include "remote/connectionbar.h"
 #include "remote/connectionmanagerdialog.h"
@@ -65,19 +67,6 @@ namespace
             if (label->text() == text)
                 return qobject_cast<QLineEdit *>(label->buddy());
         return nullptr;
-    }
-
-    bool tabTo(QWidget *target)
-    {
-        QSet<QWidget *> visited;
-        while (auto *focus = QApplication::focusWidget())
-        {
-            if (focus == target || visited.contains(focus))
-                break;
-            visited.insert(focus);
-            QTest::keyClick(focus, Qt::Key_Tab);
-        }
-        return target->hasFocus();
     }
 
     bool chooseMenuAction(const QStringView text, const auto &openMenu)
@@ -133,6 +122,7 @@ public:
     const QByteArray second = QByteArray(40, 'b');
     QByteArray toggled;
     bool deferPreferences = false;
+    bool failVersion = false;
     int syncRequests = 0;
     QList<QPointer<QTcpSocket>> pendingPreferences;
 
@@ -164,6 +154,11 @@ public:
                         if (header.toLower().startsWith("content-length:")) length = header.sliced(15).trimmed().toInt();
                     if (data->size() < end + 4 + length) return;
                     const auto path = headers.first().split(' ').at(1).split('?').first();
+                    if (failVersion && path.endsWith("/app/version"))
+                    {
+                        socket->abort();
+                        return;
+                    }
                     QByteArray reply = "[]";
                     if (path.endsWith("/app/version")) reply = "v5.3.0";
                     if (path.endsWith("/app/webapiVersion")) reply = "2.16.2";
@@ -242,7 +237,7 @@ private slots:
         QVERIFY(top(list) + list->height() <= top(connectButton));
 
         QTRY_VERIFY(list->hasFocus());
-        QVERIFY(tabTo(more));
+        QVERIFY(Test::tabTo(manager, more));
 
         QStringList offeredActions;
         bool prompted = false;
@@ -275,7 +270,9 @@ private slots:
         QTest::newRow("button") << u"button"_s;
         QTest::newRow("enter") << u"enter"_s;
         QTest::newRow("double-click") << u"double-click"_s;
-        QTest::newRow("save-and-connect") << u"save-and-connect"_s;
+        QTest::newRow("save-and-connect-hidden-target") << u"save-and-connect-hidden"_s;
+        QTest::newRow("save-and-connect-matching-target") << u"save-and-connect-matching"_s;
+        QTest::newRow("save-and-connect-matching-cancel") << u"save-and-connect-matching-cancel"_s;
     }
 
     void connectionManagerConnectsOnlyExplicitly()
@@ -287,11 +284,11 @@ private slots:
         QVERIFY(temporary.isValid());
         QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
         Remote::ServerProfileRepository repository(&settings);
-        for (const QString &name : {u"Zulu"_s, u"Alpha"_s})
+        for (const QString &name : {u"Zulu Alpha"_s, u"Alpha"_s})
         {
             Remote::ServerProfile profile {.name = name, .host = u"127.0.0.1"_s,
                 .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
-                .rememberCredentials = false, .isDefault = (name == u"Zulu")};
+                .rememberCredentials = false, .isDefault = (name != u"Alpha")};
             QString error;
             QVERIFY2(repository.saveProfile(profile, {}, &error), qPrintable(error));
         }
@@ -306,9 +303,13 @@ private slots:
         singleClickStyle->setParent(list);
         list->setStyle(singleClickStyle);
 
-        const bool saveAndConnect = gesture == u"save-and-connect";
-        const QString targetName = saveAndConnect ? u"Renamed fixture"_s : u"Alpha"_s;
+        const bool saveAndConnect = gesture.startsWith(u"save-and-connect");
+        const bool hiddenTarget = gesture == u"save-and-connect-hidden";
+        const bool cancelCredential = gesture == u"save-and-connect-matching-cancel";
+        const QString targetName = hiddenTarget ? u"Renamed fixture"_s
+            : saveAndConnect ? u"Renamed Alpha"_s : u"Alpha"_s;
         int credentialPrompts = 0;
+        QString promptLabel;
         bool submit = false;
         QTimer answer;
         connect(&answer, &QTimer::timeout, &manager, [&]
@@ -319,6 +320,7 @@ private slots:
             if (auto *prompt = qobject_cast<QInputDialog *>(dialog))
             {
                 ++credentialPrompts;
+                promptLabel = prompt->labelText();
                 if (submit)
                 {
                     prompt->setTextValue(u"fixture-token"_s);
@@ -382,7 +384,7 @@ private slots:
         QCOMPARE(server.syncRequests, 0);
         QCOMPARE(connection.state(), Remote::Connection::State::Disconnected);
 
-        submit = true;
+        submit = !cancelCredential;
         if (gesture == u"button")
             QTest::mouseClick(connectButton, Qt::LeftButton);
         else if (gesture == u"enter")
@@ -394,9 +396,20 @@ private slots:
             filter->setText(u"Alpha"_s);
             QVERIFY(chooseMenuAction(u"Edit…", [&] { QTest::mouseClick(more, Qt::LeftButton); }));
         }
+        QTRY_COMPARE_WITH_TIMEOUT(credentialPrompts, 1, 3000);
+        QCOMPARE(promptLabel, u"API key for %1:"_s.arg(targetName));
+        if (saveAndConnect)
+            QCOMPARE(filter->text(), hiddenTarget ? QString() : u"Alpha"_s);
+        if (cancelCredential)
+        {
+            QVERIFY(manager.isVisible());
+            QVERIFY(list->currentIndex().data().toString().startsWith(targetName));
+            QCOMPARE(server.syncRequests, 0);
+            QCOMPARE(connection.state(), Remote::Connection::State::Disconnected);
+            return;
+        }
         QTRY_VERIFY_WITH_TIMEOUT(!manager.isVisible(), 3000);
         QCOMPARE(manager.result(), int(QDialog::Accepted));
-        QCOMPARE(credentialPrompts, 1);
         QVERIFY(server.syncRequests > 0);
         QCOMPARE(connection.state(), Remote::Connection::State::Connected);
         QCOMPARE(connection.serverDisplayName(), targetName);
@@ -405,13 +418,16 @@ private slots:
     void connectionManagerRetriesProfileLoading_data()
     {
         QTest::addColumn<bool>("restoreProfile");
-        QTest::newRow("previous-selection-to-profile") << true;
-        QTest::newRow("startup-failure-to-empty") << false;
+        QTest::addColumn<bool>("editBeforeFailure");
+        QTest::newRow("previous-selection-to-profile") << true << false;
+        QTest::newRow("startup-failure-to-empty") << false << false;
+        QTest::newRow("read-fails-while-saving-edit") << true << true;
     }
 
     void connectionManagerRetriesProfileLoading()
     {
         QFETCH(bool, restoreProfile);
+        QFETCH(bool, editBeforeFailure);
         QTemporaryDir temporary;
         QVERIFY(temporary.isValid());
         QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
@@ -440,14 +456,29 @@ private slots:
         Remote::Connection connection;
         QSignalSpy attempts(&connection, &Remote::Connection::stateChanged);
         int modalDialogs = 0;
+        bool corruptedDuringEdit = false;
         QTimer dismissUnexpectedDialog;
         connect(&dismissUnexpectedDialog, &QTimer::timeout, &connection, [&]
         {
-            if (auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget()))
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            if (!dialog)
+                return;
+            if (editBeforeFailure && !corruptedDuringEdit && dialog->windowTitle() == u"Edit remote connection")
             {
-                ++modalDialogs;
-                dialog->reject();
+                auto *name = textFieldLabeled(*dialog, u"Name:");
+                auto *buttons = dialog->findChild<QDialogButtonBox *>();
+                auto *save = buttons ? buttons->button(QDialogButtonBox::Save) : nullptr;
+                if (name && save)
+                {
+                    name->setText(u"Unsaved edit"_s);
+                    breakProfile();
+                    corruptedDuringEdit = true;
+                    QTest::mouseClick(save, Qt::LeftButton);
+                    return;
+                }
             }
+            ++modalDialogs;
+            dialog->reject();
         });
         dismissUnexpectedDialog.start(10);
         Remote::ConnectionManagerDialog manager(&connection, &settings);
@@ -460,8 +491,18 @@ private slots:
         {
             QVERIFY(list->isVisible());
             QVERIFY(connectButton->isEnabled());
-            breakProfile();
-            QTest::keyClick(list, Qt::Key_Return);
+            if (editBeforeFailure)
+            {
+                auto *more = buttonNamed(manager, u"More actions");
+                QVERIFY(more && more->isEnabled());
+                QVERIFY(chooseMenuAction(u"Edit…", [&] { QTest::mouseClick(more, Qt::LeftButton); }));
+                QVERIFY(corruptedDuringEdit);
+            }
+            else
+            {
+                breakProfile();
+                QTest::keyClick(list, Qt::Key_Return);
+            }
         }
         QCOMPARE(modalDialogs, 0);
         QVERIFY(manager.isVisible());
@@ -480,7 +521,8 @@ private slots:
         QVERIFY(!broken.isEmpty() && broken != original);
         auto *retry = buttonNamed(manager, u"Retry reading");
         QVERIFY(retry && retry->isEnabled());
-        QTRY_VERIFY(retry->hasFocus());
+        // After the editor closes, the offscreen platform need not activate its parent.
+        QTRY_COMPARE(manager.focusWidget(), static_cast<QWidget *>(retry));
         QTest::keyClick(retry, Qt::Key_Return);
         QCOMPARE(modalDialogs, 0);
         QVERIFY(manager.isVisible());
@@ -509,6 +551,89 @@ private slots:
         if (restoreProfile)
             QVERIFY(list->currentIndex().data().toString().startsWith(profile.name));
         QVERIFY(attempts.isEmpty());
+    }
+
+    void connectionManagerHidesUnrelatedNetworkFeedback_data()
+    {
+        QTest::addColumn<QString>("scenario");
+        QTest::newRow("filtered-out") << u"filter"_s;
+        QTest::newRow("read-failed") << u"read"_s;
+        QTest::newRow("last-profile-deleted") << u"delete"_s;
+    }
+
+    void connectionManagerHidesUnrelatedNetworkFeedback()
+    {
+        QFETCH(QString, scenario);
+        Server server;
+        server.failVersion = true;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Failed fixture"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false, .isDefault = true};
+        QVERIFY(repository.saveProfile(profile));
+        if (scenario == u"filter")
+        {
+            Remote::ServerProfile other {.name = u"Other fixture"_s, .host = profile.host, .port = profile.port,
+                .authentication = profile.authentication, .rememberCredentials = false};
+            QVERIFY(repository.saveProfile(other));
+        }
+
+        Remote::Connection connection;
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, &manager, [&manager]
+        {
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            if (!dialog || dialog->parentWidget() != &manager)
+                return;
+            if (auto *prompt = qobject_cast<QInputDialog *>(dialog))
+            {
+                prompt->setTextValue(u"fixture-token"_s);
+                prompt->accept();
+            }
+            else if (auto *box = qobject_cast<QMessageBox *>(dialog); box && box->button(QMessageBox::Yes))
+                box->button(QMessageBox::Yes)->click();
+            else
+                dialog->reject();
+        });
+        answer.start(10);
+        manager.show();
+        auto *connectButton = buttonNamed(manager, u"Connect");
+        QVERIFY(connectButton);
+        QTest::mouseClick(connectButton, Qt::LeftButton);
+        QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Remote::Connection::State::Failed, 3000);
+        QVERIFY(connectButton->isEnabled());
+        const auto failure = u"Connection profile: Failed fixture";
+        QVERIFY(showsMessage(manager, failure));
+        if (scenario == u"filter")
+        {
+            auto *filter = manager.findChild<QLineEdit *>();
+            QVERIFY(filter && filter->isVisible());
+            filter->setText(u"Other fixture"_s);
+            QVERIFY(!showsMessage(manager, failure));
+            filter->setText(u"no match"_s);
+            QVERIFY(showsMessage(manager, u"No connections match the filter."));
+        }
+        else if (scenario == u"read")
+        {
+            settings.setValue(u"Remote/ServerProfiles/Profiles/1/Port"_s, 0);
+            settings.sync();
+            QTest::mouseClick(connectButton, Qt::LeftButton);
+            QVERIFY(showsMessage(manager, u"Unable to read connection profiles."));
+        }
+        else
+        {
+            auto *more = buttonNamed(manager, u"More actions");
+            QVERIFY(more);
+            QVERIFY(chooseMenuAction(u"Delete", [&] { QTest::mouseClick(more, Qt::LeftButton); }));
+            QVERIFY(showsMessage(manager, u"No saved connections yet."));
+        }
+        QVERIFY(!connectButton->isEnabled());
+        QVERIFY(!showsMessage(manager, failure));
     }
 
     void connectionBarReopensProfileWorkflows()
@@ -707,10 +832,10 @@ private slots:
         QTRY_VERIFY(list->hasFocus());
         qInfo("Connection manager layout: platform=%s DPR=%.2f size=%dx%d", qPrintable(QGuiApplication::platformName()),
             manager.devicePixelRatioF(), manager.width(), manager.height());
-        const QString captures = qEnvironmentVariable("QBITRA_CMGR_CAPTURE_DIR");
+        const QString captures = qEnvironmentVariable("QBITRA_CMGR_CAPTURE_DIR", qEnvironmentVariable("QBITRA_LAYOUT_DIR"));
         if (!captures.isEmpty())
             QVERIFY(manager.grab().save(QDir(captures).filePath(language + u'-' + theme + u".png"_s)));
-        QVERIFY(tabTo(more));
+        QVERIFY(Test::tabTo(manager, more));
     }
 
     void localePack()

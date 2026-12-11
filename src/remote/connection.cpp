@@ -534,6 +534,8 @@ void Remote::Connection::readApplicationVersion()
         {
             if (!m_authenticatedAttempt && m_options.apiKey.isEmpty())
                 authenticate();
+            else if ((response.status == 401) && !m_options.apiKey.isEmpty())
+                fail(Failure::InvalidCredentials, tr("The server rejected the credentials. Enter updated credentials to reconnect."));
             else
                 fail(Failure::AccessDenied, response.failureMessage(tr("The server rejected the request.")));
             return;

@@ -368,8 +368,12 @@ bool Remote::ServerProfileRepository::saveProfile(ServerProfile &profile, const 
     QList<ServerProfile> updatedProfiles;
     QString newDefaultId;
     QString newRecentId;
-    if (!readProfiles(updatedProfiles, newDefaultId, newRecentId, error))
+    m_loadError.clear();
+    if (!readProfiles(updatedProfiles, newDefaultId, newRecentId, &m_loadError))
+    {
+        setError(error, m_loadError);
         return false;
+    }
 
     const auto original = profile.repositoryBaseline ? std::optional<ServerProfile>(*profile.repositoryBaseline) : this->profile(profile.id);
     const auto it = std::find_if(updatedProfiles.begin(), updatedProfiles.end(), [&profile](const ServerProfile &candidate)

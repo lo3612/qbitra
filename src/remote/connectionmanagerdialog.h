@@ -43,8 +43,31 @@ namespace Remote
         void showEvent(QShowEvent *event) override;
 
     private:
-        bool reloadProfiles(QString preferredId = {});
+        struct ConnectionAttempt
+        {
+            ServerProfile profile;
+            std::optional<StoredCredential> pendingCredential;
+            QString status;
+            bool switching;
+            bool reauthenticateIfRejected;
+        };
+
+        struct ConnectionFeedback
+        {
+            ServerProfile profile;
+            QString message;
+            QString certificateDetails;
+        };
+
+        struct CredentialRejection
+        {
+            ServerProfile profile;
+            QString message;
+        };
+
+        bool reloadProfiles(QString preferredId = {}, bool revealPreferred = false);
         void showProfileLoadError();
+        bool saveEditedProfile(ServerProfile &profile);
         void filterProfiles();
         void addProfile();
         void editProfile();
@@ -54,14 +77,14 @@ namespace Remote
         void disconnectProfile();
         void updateSelection();
         void updateConnectionState(Connection::State state);
+        void onConnectionError(Connection::Failure failure, const QString &message);
         void refreshStatus();
-        void clearCertificateError();
         void onSynchronized();
         bool rememberCredential(const ServerProfile &profile, const StoredCredential &credential, QString &error);
         bool discardAuthenticationCredential(const ServerProfile &profile, QString &error);
         QModelIndex selectedProfileIndex() const;
         const ServerProfile *selectedProfile() const;
-        bool connectionOptions(const ServerProfile &profile, ConnectionOptions &options, QString &error,
+        bool connectionOptions(ServerProfile &profile, ConnectionOptions &options, QString &error,
             std::optional<StoredCredential> &enteredCredential, bool reauthenticate, bool &usedSavedCredential);
         void showError(const QString &message);
 
@@ -86,20 +109,15 @@ namespace Remote
         QPushButton *m_retryRead = nullptr;
         QProgressDialog *m_connectionProgress = nullptr;
         QHash<QString, StoredCredential> m_sessionCredentials;
-        QHash<QString, QString> m_reauthenticationErrors;
-        std::optional<StoredCredential> m_enteredCredential = std::nullopt;
-        std::optional<ServerProfile> m_connectingProfile = std::nullopt;
-        std::optional<ServerProfile> m_activeProfile = std::nullopt;
-        QString m_connectingProfileId;
+        QHash<QString, CredentialRejection> m_reauthenticationErrors;
+        std::optional<ConnectionAttempt> m_attempt;
+        std::optional<ConnectionFeedback> m_feedback;
+        std::optional<ServerProfile> m_activeProfile;
         QString m_activeProfileId;
         QString m_profileRequiringReconnect;
-        QString m_certificateErrorProfileId;
         QString m_connectionStatus;
         QString m_operationStatus;
         bool m_noFilterMatches = false;
         bool m_startupAutoConnectPending = false;
-        bool m_waitingForSync = false;
-        bool m_switchingProfile = false;
-        bool m_reauthenticateOnCredentialRejection = false;
     };
 }

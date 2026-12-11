@@ -6,6 +6,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QComboBox>
+#include <QDialogButtonBox>
 #include <QFile>
 #include <QInputDialog>
 #include <QLabel>
@@ -33,6 +34,8 @@
 #include <QToolButton>
 #include <QTranslator>
 #include <QUuid>
+
+#include "dialogtestnavigation.h"
 #include "remote/appearance.h"
 #include "remote/connection.h"
 #include "remote/connectionbar.h"
@@ -56,6 +59,7 @@ public:
     bool versionForbiddenUntilLogin = false;
     bool loggedIn = false;
     QByteArray requiredLoginSecret;
+    QByteArray requiredApiKey;
     int requestCount = 0;
     int syncRequestCount = 0;
     int syncDelayMs = 0;
@@ -112,7 +116,8 @@ public:
                         status = "403 Forbidden";
                         body = "Forbidden";
                     }
-                    else if (requireLogin && (version || sync) && !input.contains("Authorization: Bearer"))
+                    else if ((requireLogin && (version || sync) && !input.contains("Authorization: Bearer"))
+                        || (version && !requiredApiKey.isEmpty() && !input.contains("Authorization: Bearer " + requiredApiKey + "\r\n")))
                     {
                         status = "401 Unauthorized";
                         body = "Unauthorized";
@@ -1235,6 +1240,7 @@ private slots:
         const auto testKey = u"fixture-key-only"_s;
         QTimer modalGuard;
         bool suppliedCredential = false;
+        bool editedEndpoint = false;
         bool unexpectedModal = false;
         connect(&modalGuard, &QTimer::timeout, &manager, [&]
         {
@@ -1246,6 +1252,21 @@ private slots:
                 suppliedCredential = true;
                 prompt->setTextValue(testKey);
                 prompt->accept();
+            }
+            else if (dialog->windowTitle() == u"Edit remote connection")
+            {
+                auto *buttons = dialog->findChild<QDialogButtonBox *>();
+                for (auto *edit : dialog->findChildren<QLineEdit *>())
+                {
+                    if (buttons && edit->placeholderText() == u"/qbittorrent")
+                    {
+                        edit->setText(u"/updated"_s);
+                        editedEndpoint = true;
+                        buttons->button(QDialogButtonBox::Save)->click();
+                        return;
+                    }
+                }
+                dialog->reject();
             }
             else
             {
@@ -1283,18 +1304,7 @@ private slots:
         auto *details = manager.findChild<QPlainTextEdit *>();
         QVERIFY(details && !details->isVisible());
 
-        const auto tabTo = [&manager](const QWidget *widget)
-        {
-            for (int i = 0; (i < 12) && (manager.focusWidget() != widget); ++i)
-            {
-                if (auto *focused = manager.focusWidget())
-                    QTest::keyClick(focused, Qt::Key_Tab);
-                else
-                    return false;
-            }
-            return manager.focusWidget() == widget;
-        };
-        QVERIFY(tabTo(detailsButton));
+        QVERIFY(Test::tabTo(manager, detailsButton));
         QTest::keyClick(detailsButton, Qt::Key_Return);
         QVERIFY(details->isVisible() && details->isReadOnly());
         QVERIFY(details->toPlainText().contains(reason));
@@ -1314,18 +1324,32 @@ private slots:
             QVERIFY(summary->height() >= summary->heightForWidth(summary->width()));
             const auto *scrollBar = details->verticalScrollBar();
             QTRY_VERIFY(scrollBar->maximum() > 0);
-            QVERIFY(tabTo(details));
+            QVERIFY(Test::tabTo(manager, details));
             QCOMPARE(scrollBar->value(), 0);
             for (int page = 0; (page < scrollBar->maximum()) && (scrollBar->value() < scrollBar->maximum()); ++page)
                 QTest::keyClick(details, Qt::Key_PageDown);
             QCOMPARE(scrollBar->value(), scrollBar->maximum());
         }
-        QVERIFY(tabTo(detailsButton));
+        QVERIFY(Test::tabTo(manager, detailsButton));
         QTest::keyClick(detailsButton, Qt::Key_Space);
         QVERIFY(!details->isVisible());
         QTest::keyClick(detailsButton, Qt::Key_Return);
         QVERIFY(details->isVisible());
-        QVERIFY(tabTo(list));
+        QVERIFY(Test::tabTo(manager, list));
+        QCOMPARE(readSettings(), originalSettings);
+        auto *more = visibleButtonNamed(manager, u"More actions");
+        QVERIFY(more && more->menu());
+        QAction *editAction = nullptr;
+        for (auto *action : more->menu()->actions())
+            if (action->text() == u"Edit…") editAction = action;
+        QVERIFY(editAction && editAction->isEnabled());
+        editAction->trigger();
+        QVERIFY(editedEndpoint);
+        QVERIFY(list->currentIndex().data().toString().startsWith(profile.name));
+        QVERIFY(list->currentIndex().data().toString().contains(u"/updated"));
+        QVERIFY(!detailsButton->isVisible() && !details->isVisible());
+        QVERIFY(!visibleLabelContaining(manager, u"TLS certificate verification failed."));
+
         QTest::keyClick(list, Qt::Key_End);
         QVERIFY(list->currentIndex().data().toString().startsWith(other.name));
         QVERIFY(!detailsButton->isVisible() && !details->isVisible());
@@ -1339,27 +1363,40 @@ private slots:
         QCOMPARE(server.applicationReads, 0);
         QCOMPARE(otherServer.requestCount, 0);
         QVERIFY(!unexpectedModal);
-        QCOMPARE(readSettings(), originalSettings);
     }
-    void managerRequiresExplicitReauthenticationAfterSavedLoginRejection()
+    void managerRequiresExplicitReauthenticationAfterSavedCredentialRejection_data()
     {
+        QTest::addColumn<bool>("apiKey");
+        QTest::addColumn<bool>("editDuringPrompt");
+        QTest::newRow("login") << false << false;
+        QTest::newRow("api-key-401") << true << false;
+        QTest::newRow("external-edit-while-prompting") << true << true;
+    }
+    void managerRequiresExplicitReauthenticationAfterSavedCredentialRejection()
+    {
+        QFETCH(bool, apiKey);
+        QFETCH(bool, editDuringPrompt);
         if (!Remote::CredentialStore::isAvailable())
             QSKIP("Secure credential storage is unavailable on this platform.");
 
         FakeServer server;
-        server.versionForbiddenUntilLogin = true;
+        server.versionForbiddenUntilLogin = !apiKey;
         server.holdSync = true;
         const auto uniqueValue = [] { return QUuid::createUuid().toString(QUuid::WithoutBraces); };
         const QString rejectedSecret = uniqueValue();
         const QString replacement = uniqueValue();
-        server.requiredLoginSecret = replacement.toLatin1();
+        if (apiKey)
+            server.requiredApiKey = replacement.toLatin1();
+        else
+            server.requiredLoginSecret = replacement.toLatin1();
         QTemporaryDir temporary;
         QVERIFY(temporary.isValid());
         QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
         Remote::ServerProfileRepository repository(&settings);
-        Remote::ServerProfile saved {.name = u"Saved login fixture"_s, .host = u"127.0.0.1"_s,
-            .port = server.serverPort(), .username = u"fixture-account"_s,
-            .authentication = Remote::Authentication::UsernamePassword, .credentialReference = u"cmgr-05-test/"_s + uniqueValue(),
+        Remote::ServerProfile saved {.name = u"Saved credential fixture"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .username = apiKey ? QString() : u"fixture-account"_s,
+            .authentication = apiKey ? Remote::Authentication::ApiKey : Remote::Authentication::UsernamePassword,
+            .credentialReference = u"cmgr-05-test/"_s + uniqueValue(),
             .rememberCredentials = true, .autoReconnect = false, .isDefault = true};
         Remote::ServerProfile missing {.name = u"New API key fixture"_s, .host = saved.host,
             .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey, .rememberCredentials = false};
@@ -1382,6 +1419,7 @@ private slots:
         QString promptLabel;
         bool blankMaskedPrompt = false;
         bool submit = false;
+        bool changedExternally = false;
         QTimer answer;
         connect(&answer, &QTimer::timeout, &manager, [&]
         {
@@ -1395,6 +1433,16 @@ private slots:
                 blankMaskedPrompt = prompt->textEchoMode() == QLineEdit::Password && prompt->textValue().isEmpty();
                 if (submit)
                 {
+                    if (editDuringPrompt)
+                    {
+                        QSettings otherSettings(settings.fileName(), QSettings::IniFormat);
+                        Remote::ServerProfileRepository otherRepository(&otherSettings);
+                        if (auto updated = otherRepository.profile(saved.id))
+                        {
+                            updated->webUiPath = u"/updated"_s;
+                            changedExternally = otherRepository.saveProfile(*updated);
+                        }
+                    }
                     prompt->setTextValue(replacement);
                     prompt->accept();
                     return;
@@ -1452,6 +1500,18 @@ private slots:
 
         submit = true;
         QTest::mouseClick(reauthenticate, Qt::LeftButton);
+        if (editDuringPrompt)
+        {
+            QVERIFY(changedExternally);
+            QCOMPARE(promptCount, 3);
+            QCOMPARE(server.requestCount, rejectedRequests);
+            QVERIFY(manager.isVisible());
+            QVERIFY(list->currentIndex().data().toString().contains(u"/updated"));
+            QVERIFY(!visibleButtonNamed(manager, u"Re-authenticate"));
+            QVERIFY(!visibleLabelContaining(manager, u"Authentication failed."));
+            QCOMPARE(accepted.size(), 0);
+            return;
+        }
         QTRY_COMPARE_WITH_TIMEOUT(server.syncRequestCount, 1, 3000);
         QCOMPARE(promptCount, 3);
         QCOMPARE(unexpectedDialogs, 0);
