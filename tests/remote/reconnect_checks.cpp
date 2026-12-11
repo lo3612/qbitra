@@ -32,6 +32,7 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QTranslator>
+#include <QUuid>
 #include "remote/appearance.h"
 #include "remote/connection.h"
 #include "remote/connectionbar.h"
@@ -54,6 +55,7 @@ public:
     bool timeoutVersion = false;
     bool versionForbiddenUntilLogin = false;
     bool loggedIn = false;
+    QByteArray requiredLoginSecret;
     int requestCount = 0;
     int syncRequestCount = 0;
     int syncDelayMs = 0;
@@ -71,7 +73,12 @@ public:
                 {
                     const auto input = socket->property("input").toByteArray() + socket->readAll();
                     socket->setProperty("input", input);
-                    if (!input.contains("\r\n\r\n") || socket->property("handled").toBool()) return;
+                    const auto headerEnd = input.indexOf("\r\n\r\n");
+                    if ((headerEnd < 0) || socket->property("handled").toBool()) return;
+                    int length = 0;
+                    for (const auto &header : input.first(headerEnd).split('\n'))
+                        if (header.toLower().startsWith("content-length:")) length = header.sliced(15).trimmed().toInt();
+                    if (input.size() < headerEnd + 4 + length) return;
                     socket->setProperty("handled", true);
                     const auto path = input.split(' ').value(1).split('?').first();
                     ++requestCount;
@@ -87,11 +94,13 @@ public:
                     }
                     if (version && timeoutVersion)
                         return;
-                    if (login && versionForbiddenUntilLogin)
+                    const bool rejectedLogin = login && (rejectCredentials || (!requiredLoginSecret.isEmpty()
+                        && !input.sliced(headerEnd + 4, length).split('&').contains("password=" + requiredLoginSecret)));
+                    if (login && versionForbiddenUntilLogin && !rejectedLogin)
                         loggedIn = true;
                     QByteArray body;
                     QByteArray status = "200 OK";
-                    if (login && rejectCredentials)
+                    if (rejectedLogin)
                         body = "Fails.";
                     else if (sync && expireSession)
                     {
@@ -1331,6 +1340,134 @@ private slots:
         QCOMPARE(otherServer.requestCount, 0);
         QVERIFY(!unexpectedModal);
         QCOMPARE(readSettings(), originalSettings);
+    }
+    void managerRequiresExplicitReauthenticationAfterSavedLoginRejection()
+    {
+        if (!Remote::CredentialStore::isAvailable())
+            QSKIP("Secure credential storage is unavailable on this platform.");
+
+        FakeServer server;
+        server.versionForbiddenUntilLogin = true;
+        server.holdSync = true;
+        const auto uniqueValue = [] { return QUuid::createUuid().toString(QUuid::WithoutBraces); };
+        const QString rejectedSecret = uniqueValue();
+        const QString replacement = uniqueValue();
+        server.requiredLoginSecret = replacement.toLatin1();
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile saved {.name = u"Saved login fixture"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .username = u"fixture-account"_s,
+            .authentication = Remote::Authentication::UsernamePassword, .credentialReference = u"cmgr-05-test/"_s + uniqueValue(),
+            .rememberCredentials = true, .autoReconnect = false, .isDefault = true};
+        Remote::ServerProfile missing {.name = u"New API key fixture"_s, .host = saved.host,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey, .rememberCredentials = false};
+        const auto cleanup = qScopeGuard([reference = saved.credentialReference]
+        {
+            if (!Remote::CredentialStore::remove(reference))
+                qWarning("Could not remove the isolated reauthentication test credential.");
+        });
+        QString error;
+        QVERIFY2(repository.saveProfile(saved, rejectedSecret, &error), qPrintable(error));
+        QVERIFY2(repository.saveProfile(missing, {}, &error), qPrintable(error));
+
+        Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        connect(&manager, &QDialog::accepted, &window, &QWidget::show);
+        QSignalSpy accepted(&manager, &QDialog::accepted);
+        int promptCount = 0;
+        int unexpectedDialogs = 0;
+        QString promptLabel;
+        bool blankMaskedPrompt = false;
+        bool submit = false;
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, &manager, [&]
+        {
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            if (!dialog || dialog->parentWidget() != &manager)
+                return;
+            if (auto *prompt = qobject_cast<QInputDialog *>(dialog))
+            {
+                ++promptCount;
+                promptLabel = prompt->labelText();
+                blankMaskedPrompt = prompt->textEchoMode() == QLineEdit::Password && prompt->textValue().isEmpty();
+                if (submit)
+                {
+                    prompt->setTextValue(replacement);
+                    prompt->accept();
+                    return;
+                }
+            }
+            else
+                ++unexpectedDialogs;
+            dialog->reject();
+        });
+        answer.start(10);
+        manager.show();
+        auto *list = manager.findChild<QListView *>();
+        auto *connectButton = visibleButtonNamed(manager, u"Connect");
+        QVERIFY(list && connectButton && connectButton->isEnabled());
+        QTest::mouseClick(connectButton, Qt::LeftButton);
+        QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::AuthenticationRequired, 3000);
+        QVERIFY(manager.isVisible() && list->isEnabled());
+        QVERIFY(list->currentIndex().data().toString().startsWith(saved.name));
+        QCOMPARE(promptCount, 0);
+        QCOMPARE(unexpectedDialogs, 0);
+        QVERIFY(visibleLabelContaining(manager, u"Authentication failed."));
+        QVERIFY(!visibleLabelContaining(manager, rejectedSecret));
+        QVERIFY(visibleButtonNamed(manager, u"Re-authenticate"));
+        QVERIFY2(repository.reload(&error), qPrintable(error));
+        QVERIFY(!repository.hasStoredCredential(saved.id));
+        QVERIFY(repository.recentProfileId().isEmpty());
+        const int rejectedRequests = server.requestCount;
+
+        QTest::keyClick(list, Qt::Key_End);
+        QVERIFY(list->currentIndex().data().toString().startsWith(missing.name));
+        QVERIFY(!visibleButtonNamed(manager, u"Re-authenticate"));
+        QVERIFY(!visibleLabelContaining(manager, u"Authentication failed."));
+        QCOMPARE(promptCount, 0);
+        QVERIFY(visibleButtonNamed(manager, u"Connect"));
+        QTest::mouseClick(connectButton, Qt::LeftButton);
+        QCOMPARE(promptCount, 1);
+        QCOMPARE(promptLabel, u"API key for %1:"_s.arg(missing.name));
+        QVERIFY(blankMaskedPrompt);
+        QCOMPARE(server.requestCount, rejectedRequests);
+
+        QTest::keyClick(list, Qt::Key_Home);
+        auto *reauthenticate = visibleButtonNamed(manager, u"Re-authenticate");
+        QVERIFY(reauthenticate && reauthenticate->isEnabled());
+        QTest::keyClick(list, Qt::Key_Return);
+        QTest::mouseDClick(list->viewport(), Qt::LeftButton, Qt::NoModifier, list->visualRect(list->currentIndex()).center());
+        QCOMPARE(promptCount, 1);
+        QTest::mouseClick(reauthenticate, Qt::LeftButton);
+        QCOMPARE(promptCount, 2);
+        QVERIFY(promptLabel.contains(saved.name));
+        QVERIFY(blankMaskedPrompt);
+        QVERIFY(manager.isVisible() && reauthenticate->isEnabled());
+        QVERIFY(list->currentIndex().data().toString().startsWith(saved.name));
+        QVERIFY(visibleLabelContaining(manager, u"Authentication failed."));
+        QCOMPARE(server.requestCount, rejectedRequests);
+
+        submit = true;
+        QTest::mouseClick(reauthenticate, Qt::LeftButton);
+        QTRY_COMPARE_WITH_TIMEOUT(server.syncRequestCount, 1, 3000);
+        QCOMPARE(promptCount, 3);
+        QCOMPARE(unexpectedDialogs, 0);
+        QCOMPARE(accepted.size(), 0);
+        QVERIFY(manager.isVisible() && !window.isVisible());
+        QVERIFY(!visibleLabelContaining(manager, replacement));
+        QVERIFY(!repository.hasStoredCredential(saved.id));
+        QVERIFY(server.releaseSync());
+        QTRY_COMPARE_WITH_TIMEOUT(accepted.size(), 1, 3000);
+        QVERIFY(!manager.isVisible() && window.isVisible());
+        QCOMPARE(connection.serverDisplayName(), saved.name);
+        QVERIFY2(repository.reload(&error), qPrintable(error));
+        QCOMPARE(repository.recentProfileId(), saved.id);
+        const auto stored = Remote::CredentialStore::get(saved.credentialReference, &error);
+        QVERIFY(stored && stored->secret == replacement);
+        QVERIFY2(Remote::CredentialStore::remove(saved.credentialReference, &error), qPrintable(error));
     }
     void managerCanCancelConnectionAttempt_data()
     {
