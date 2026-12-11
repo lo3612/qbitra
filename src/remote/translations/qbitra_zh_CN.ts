@@ -4549,8 +4549,16 @@ Choose Add to set up your qBittorrent WebAPI server.</source>
             <translation>%1 正在重新连接…</translation>
         </message>
         <message>
-            <source>Saved connections could not be loaded. Close this window and retry after fixing the storage error.</source>
-            <translation>无法加载已保存的连接。请关闭此窗口，修复存储错误后重试。</translation>
+            <source>Unable to read connection profiles.</source>
+            <translation>无法读取连接档案。</translation>
+        </message>
+        <message>
+            <source>Retry reading</source>
+            <translation>重试读取</translation>
+        </message>
+        <message>
+            <source>No connections match the filter.</source>
+            <translation>没有符合筛选条件的连接。</translation>
         </message>
         <message>
             <source>Cancel connection</source>
