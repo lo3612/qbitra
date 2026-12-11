@@ -13,6 +13,7 @@
 #include "serverprofiles.h"
 
 class QAction;
+class QKeyEvent;
 class QLabel;
 class QLineEdit;
 class QComboBox;
@@ -36,6 +37,8 @@ namespace Remote
         int execProfile(const QString &id, QWidget *parent);
 
     protected:
+        bool eventFilter(QObject *watched, QEvent *event) override;
+        void keyPressEvent(QKeyEvent *event) override;
         void showEvent(QShowEvent *event) override;
 
     private:
@@ -53,6 +56,7 @@ namespace Remote
         void onSynchronized();
         bool rememberCredential(const ServerProfile &profile, const StoredCredential &credential, QString &error);
         bool discardAuthenticationCredential(const ServerProfile &profile, QString &error);
+        QModelIndex selectedProfileIndex() const;
         const ServerProfile *selectedProfile() const;
         bool connectionOptions(const ServerProfile &profile, ConnectionOptions &options, QString &error,
             std::optional<StoredCredential> &enteredCredential);
@@ -73,6 +77,7 @@ namespace Remote
         QAction *m_remove = nullptr;
         QAction *m_default = nullptr;
         QPushButton *m_add = nullptr;
+        QPushButton *m_more = nullptr;
         QProgressDialog *m_connectionProgress = nullptr;
         QHash<QString, StoredCredential> m_sessionCredentials;
         std::optional<StoredCredential> m_enteredCredential = std::nullopt;

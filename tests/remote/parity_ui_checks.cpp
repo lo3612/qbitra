@@ -1,25 +1,122 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <QtTest>
+#include <QAbstractButton>
 #include <QAction>
+#include <QComboBox>
+#include <QContextMenuEvent>
+#include <QDialogButtonBox>
+#include <QDir>
+#include <QFile>
 #include <QInputDialog>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
+#include <QMessageBox>
+#include <QPlainTextEdit>
 #include <QPointer>
+#include <QProxyStyle>
+#include <QPushButton>
+#include <QScopeGuard>
+#include <QScreen>
+#include <QSettings>
 #include <QTcpServer>
 #include <QTcpSocket>
+#include <QTemporaryDir>
+#include <QToolButton>
 #include <QTreeView>
 #include <QTreeWidget>
 #include <QUrl>
-#include "remote/mainwindow.h"
+#include "remote/appearance.h"
+#include "remote/connectionbar.h"
+#include "remote/connectionmanagerdialog.h"
 #include "remote/localization.h"
-#include "remote/searchwidget.h"
+#include "remote/mainwindow.h"
 #include "remote/rssrulesdialog.h"
+#include "remote/searchwidget.h"
 #include "remote/statusbar.h"
 #include "remote/torrentcreatordialog.h"
+#include "remote/uitememanager.h"
 
 using namespace Qt::Literals::StringLiterals;
+
+namespace
+{
+    QAbstractButton *buttonNamed(const QWidget &window, const QStringView text)
+    {
+        for (auto *button : window.findChildren<QAbstractButton *>())
+            if (button->isVisible() && button->text() == text)
+                return button;
+        return nullptr;
+    }
+
+    QLineEdit *textFieldLabeled(const QWidget &window, const QStringView text)
+    {
+        for (const auto *label : window.findChildren<QLabel *>())
+            if (label->text() == text)
+                return qobject_cast<QLineEdit *>(label->buddy());
+        return nullptr;
+    }
+
+    bool tabTo(QWidget *target)
+    {
+        QSet<QWidget *> visited;
+        while (auto *focus = QApplication::focusWidget())
+        {
+            if (focus == target || visited.contains(focus))
+                break;
+            visited.insert(focus);
+            QTest::keyClick(focus, Qt::Key_Tab);
+        }
+        return target->hasFocus();
+    }
+
+    bool chooseMenuAction(const QStringView text, const auto &openMenu)
+    {
+        bool inspected = false;
+        bool chosen = false;
+        QTimer inspect;
+        QObject::connect(&inspect, &QTimer::timeout, &inspect, [&]
+        {
+            auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+            if (!menu)
+                return;
+            inspect.stop();
+            for (auto *action : menu->actions())
+            {
+                if (action->isEnabled() && action->text() == text)
+                {
+                    chosen = true;
+                    QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier, menu->actionGeometry(action).center());
+                    break;
+                }
+            }
+            if (!chosen)
+                menu->close();
+            inspected = true;
+        });
+        QTimer::singleShot(2000, &inspect, [&]
+        {
+            if (!inspected)
+                if (auto *menu = QApplication::activePopupWidget()) menu->close();
+        });
+        inspect.start(10);
+        openMenu();
+        return QTest::qWaitFor([&] { return inspected; }, 2000) && chosen;
+    }
+
+    class SingleClickStyle final : public QProxyStyle
+    {
+    public:
+        int styleHint(StyleHint hint, const QStyleOption *option, const QWidget *widget,
+            QStyleHintReturn *data) const override
+        {
+            return hint == SH_ItemView_ActivateItemOnSingleClick ? 1
+                : QProxyStyle::styleHint(hint, option, widget, data);
+        }
+    };
+}
 
 class Server : public QTcpServer
 {
@@ -28,6 +125,7 @@ public:
     const QByteArray second = QByteArray(40, 'b');
     QByteArray toggled;
     bool deferPreferences = false;
+    int syncRequests = 0;
     QList<QPointer<QTcpSocket>> pendingPreferences;
 
     bool respondPreferences(const qsizetype index, const QByteArray &reply)
@@ -70,7 +168,11 @@ public:
                         }
                         reply = R"({"dht":true})";
                     }
-                    if (path.endsWith("/sync/maindata")) reply = QByteArray(R"({"rid":1,"full_update":true,"torrents":{"%1":{"name":"Enabled","state":"downloading","seq_dl":true},"%2":{"name":"Disabled","state":"downloading","seq_dl":false}},"server_state":{}})").replace("%1", first).replace("%2", second);
+                    if (path.endsWith("/sync/maindata"))
+                    {
+                        ++syncRequests;
+                        reply = QByteArray(R"({"rid":1,"full_update":true,"torrents":{"%1":{"name":"Enabled","state":"downloading","seq_dl":true},"%2":{"name":"Disabled","state":"downloading","seq_dl":false}},"server_state":{}})").replace("%1", first).replace("%2", second);
+                    }
                     if (path.endsWith("/torrents/toggleSequentialDownload"))
                     {
                         toggled = data->sliced(end + 4, length);
@@ -100,6 +202,395 @@ class ParityChecks : public QObject
     Q_OBJECT
 
 private slots:
+    void connectionManagerOffersKeyboardProfileActions()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Loopback"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false};
+        QString error;
+        QVERIFY2(repository.saveProfile(profile, {}, &error), qPrintable(error));
+
+        Remote::Connection connection;
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        manager.show();
+        auto *list = manager.findChild<QListView *>();
+        QVERIFY(list && list->isVisible());
+
+        auto *add = buttonNamed(manager, u"Add…");
+        auto *more = buttonNamed(manager, u"More actions");
+        auto *connectButton = buttonNamed(manager, u"Connect");
+        QVERIFY(add);
+        QVERIFY2(more && more->isVisible(), "More actions must be visible without right-clicking");
+        QVERIFY(connectButton);
+        const auto top = [&manager](const QWidget *widget) { return widget->mapTo(&manager, QPoint()).y(); };
+        QVERIFY(top(add) + add->height() <= top(list));
+        QVERIFY(top(more) + more->height() <= top(list));
+        QVERIFY(top(list) + list->height() <= top(connectButton));
+
+        QTRY_VERIFY(list->hasFocus());
+        QVERIFY(tabTo(more));
+
+        QStringList offeredActions;
+        bool prompted = false;
+        QTimer inspectPopup;
+        connect(&inspectPopup, &QTimer::timeout, &manager, [&]
+        {
+            if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+            {
+                prompted = true;
+                prompt->reject();
+            }
+            if (auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget()))
+            {
+                for (const auto *action : menu->actions()) offeredActions.append(action->text());
+                QTest::keyClick(menu, Qt::Key_Escape);
+            }
+        });
+        inspectPopup.start(10);
+        QTest::keyClick(more, Qt::Key_Return);
+        QTRY_VERIFY_WITH_TIMEOUT(prompted || !offeredActions.isEmpty(), 1500);
+        QVERIFY(!prompted);
+        QCOMPARE(offeredActions, (QStringList {u"Edit…"_s, u"Make default"_s, u"Delete"_s}));
+        QVERIFY(manager.isVisible());
+        QCOMPARE(connection.state(), Remote::Connection::State::Disconnected);
+    }
+
+    void connectionManagerConnectsOnlyExplicitly_data()
+    {
+        QTest::addColumn<QString>("gesture");
+        QTest::newRow("button") << u"button"_s;
+        QTest::newRow("enter") << u"enter"_s;
+        QTest::newRow("double-click") << u"double-click"_s;
+        QTest::newRow("save-and-connect") << u"save-and-connect"_s;
+    }
+
+    void connectionManagerConnectsOnlyExplicitly()
+    {
+        QFETCH(QString, gesture);
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        for (const QString &name : {u"Zulu"_s, u"Alpha"_s})
+        {
+            Remote::ServerProfile profile {.name = name, .host = u"127.0.0.1"_s,
+                .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+                .rememberCredentials = false, .isDefault = (name == u"Zulu")};
+            QString error;
+            QVERIFY2(repository.saveProfile(profile, {}, &error), qPrintable(error));
+        }
+
+        Remote::Connection connection;
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        auto *list = manager.findChild<QListView *>();
+        auto *filter = manager.findChild<QLineEdit *>();
+        auto *sort = manager.findChild<QComboBox *>();
+        QVERIFY(list && filter && sort);
+        auto *singleClickStyle = new SingleClickStyle;
+        singleClickStyle->setParent(list);
+        list->setStyle(singleClickStyle);
+
+        const bool saveAndConnect = gesture == u"save-and-connect";
+        const QString targetName = saveAndConnect ? u"Renamed fixture"_s : u"Alpha"_s;
+        int credentialPrompts = 0;
+        bool submit = false;
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, &manager, [&]
+        {
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            if (!dialog || dialog->parentWidget() != &manager)
+                return;
+            if (auto *prompt = qobject_cast<QInputDialog *>(dialog))
+            {
+                ++credentialPrompts;
+                if (submit)
+                {
+                    prompt->setTextValue(u"fixture-token"_s);
+                    prompt->accept();
+                }
+                else
+                    prompt->reject();
+            }
+            else if (saveAndConnect && dialog->windowTitle() == u"Edit remote connection")
+            {
+                auto *name = textFieldLabeled(*dialog, u"Name:");
+                auto *save = buttonNamed(*dialog, u"Save and connect");
+                if (name && save)
+                {
+                    name->setText(targetName);
+                    QTimer::singleShot(0, save, [save] { QTest::mouseClick(save, Qt::LeftButton); });
+                }
+                else
+                    dialog->reject();
+            }
+        });
+        answer.start(10);
+        manager.show();
+        auto *more = buttonNamed(manager, u"More actions");
+        auto *connectButton = buttonNamed(manager, u"Connect");
+        QVERIFY(more && more->isEnabled());
+        QVERIFY(connectButton && connectButton->isEnabled());
+
+        QTest::mouseClick(filter, Qt::LeftButton);
+        QTest::keyClick(filter, Qt::Key_Return);
+        QCOMPARE(credentialPrompts, 0);
+        QTest::keyClicks(filter, "no matching profile");
+        QVERIFY(!list->selectionModel()->hasSelection());
+        QVERIFY(!more->isEnabled());
+        QVERIFY(!connectButton->isEnabled());
+        QTest::keyClick(filter, Qt::Key_Return);
+        QCOMPARE(credentialPrompts, 0);
+
+        QTest::keyClick(filter, Qt::Key_A, Qt::ControlModifier);
+        QTest::keyClick(filter, Qt::Key_Backspace);
+        sort->setCurrentText(u"Name"_s);
+        const auto alpha = list->model()->index(0, 0);
+        const auto zulu = list->model()->index(1, 0);
+        QVERIFY(alpha.data().toString().startsWith(u"Alpha"));
+        QVERIFY(alpha.data().toString().contains(u"http://127.0.0.1:%1"_s.arg(server.serverPort())));
+        QVERIFY(zulu.data().toString().startsWith(u"Zulu"));
+        list->setFocus();
+        QTest::keyClick(list, Qt::Key_Home);
+        QCOMPARE(list->selectionModel()->selectedIndexes(), (QModelIndexList {alpha}));
+        QTest::keyClick(list, Qt::Key_Down);
+        QCOMPARE(list->selectionModel()->selectedIndexes(), (QModelIndexList {zulu}));
+        const auto alphaCenter = list->visualRect(alpha).center();
+        QTest::mouseClick(list->viewport(), Qt::LeftButton, Qt::NoModifier, alphaCenter);
+        QCOMPARE(list->selectionModel()->selectedIndexes(), (QModelIndexList {alpha}));
+        QCOMPARE(credentialPrompts, 0);
+        QCOMPARE(server.syncRequests, 0);
+        QCOMPARE(connection.state(), Remote::Connection::State::Disconnected);
+
+        submit = true;
+        if (gesture == u"button")
+            QTest::mouseClick(connectButton, Qt::LeftButton);
+        else if (gesture == u"enter")
+            QTest::keyClick(list, Qt::Key_Return);
+        else if (gesture == u"double-click")
+            QTest::mouseDClick(list->viewport(), Qt::LeftButton, Qt::NoModifier, alphaCenter);
+        else
+        {
+            filter->setText(u"Alpha"_s);
+            QVERIFY(chooseMenuAction(u"Edit…", [&] { QTest::mouseClick(more, Qt::LeftButton); }));
+        }
+        QTRY_VERIFY_WITH_TIMEOUT(!manager.isVisible(), 3000);
+        QCOMPARE(manager.result(), int(QDialog::Accepted));
+        QCOMPARE(credentialPrompts, 1);
+        QVERIFY(server.syncRequests > 0);
+        QCOMPARE(connection.state(), Remote::Connection::State::Connected);
+        QCOMPARE(connection.serverDisplayName(), targetName);
+    }
+
+    void connectionBarReopensProfileWorkflows()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        for (const QString &note : {u"Original profile"_s, u"Alternate profile"_s})
+        {
+            Remote::ServerProfile profile {.name = u"Shared endpoint"_s, .host = u"127.0.0.1"_s,
+                .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+                .note = note, .rememberCredentials = false, .isDefault = (note == u"Original profile")};
+            QString error;
+            QVERIFY2(repository.saveProfile(profile, {}, &error), qPrintable(error));
+        }
+
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        connect(&window, &Remote::MainWindow::connectionRequested, &manager, &QDialog::open);
+        Remote::ConnectionOptions initial {.baseUrl = QUrl(u"http://127.0.0.1:%1"_s.arg(server.serverPort())),
+            .apiKey = u"initial-fixture-token"_s};
+        initial.profileName = u"Existing session"_s;
+        connection.connectToServer(initial);
+        QTRY_COMPARE(connection.state(), Remote::Connection::State::Connected);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        auto *serverButton = bar->findChild<QToolButton *>();
+        QVERIFY(serverButton && serverButton->isVisible());
+        QVERIFY(chooseMenuAction(u"Manage connections...", [&] { QTest::mouseClick(serverButton, Qt::LeftButton); }));
+        QTRY_VERIFY(manager.isVisible());
+
+        auto *list = manager.findChild<QListView *>();
+        auto *filter = manager.findChild<QLineEdit *>();
+        auto *more = buttonNamed(manager, u"More actions");
+        auto *add = buttonNamed(manager, u"Add…");
+        QVERIFY(list && filter && more && add);
+        QCOMPARE(list->model()->rowCount(), 2);
+        const auto rowText = [list](int row) { return list->model()->index(row, 0).data().toString(); };
+        QVERIFY(rowText(0).contains(u"[Default]"));
+        QVERIFY(!rowText(1).contains(u"[Default]"));
+
+        bool openedAddForm = false;
+        QString editedNote;
+        QTimer forms;
+        connect(&forms, &QTimer::timeout, &manager, [&]
+        {
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            if (!dialog || dialog->parentWidget() != &manager)
+                return;
+            if (auto *confirmation = qobject_cast<QMessageBox *>(dialog))
+            {
+                if (auto *yes = confirmation->button(QMessageBox::Yes)) QTest::mouseClick(yes, Qt::LeftButton);
+                else confirmation->reject();
+            }
+            else if (auto *prompt = qobject_cast<QInputDialog *>(dialog))
+            {
+                prompt->setTextValue(u"alternate-fixture-token"_s);
+                prompt->accept();
+            }
+            else if (dialog->windowTitle() == u"Edit remote connection")
+            {
+                if (auto *note = dialog->findChild<QPlainTextEdit *>()) editedNote = note->toPlainText();
+                auto *buttons = dialog->findChild<QDialogButtonBox *>();
+                auto *save = buttons ? buttons->button(QDialogButtonBox::Save) : nullptr;
+                if (auto *field = textFieldLabeled(*dialog, u"Name:"); field && save)
+                {
+                    field->setText(u"Renamed original"_s);
+                    QTest::mouseClick(save, Qt::LeftButton);
+                }
+                else
+                    dialog->reject();
+            }
+            else
+            {
+                openedAddForm = dialog->windowTitle() == u"Add remote connection";
+                QTest::keyClick(dialog, Qt::Key_Escape);
+            }
+        });
+        forms.start(10);
+        QTest::mouseClick(add, Qt::LeftButton);
+        QVERIFY(openedAddForm);
+
+        QTest::keyClick(list, Qt::Key_End);
+        QVERIFY(chooseMenuAction(u"Make default", [&] { QTest::mouseClick(more, Qt::LeftButton); }));
+        QVERIFY(!rowText(0).contains(u"[Default]"));
+        QVERIFY(rowText(1).contains(u"[Default]"));
+        QVERIFY(chooseMenuAction(u"Edit…", [&]
+        {
+            const auto point = list->visualRect(list->model()->index(0, 0)).center();
+            QContextMenuEvent event(QContextMenuEvent::Mouse, point, list->viewport()->mapToGlobal(point));
+            QApplication::sendEvent(list->viewport(), &event);
+        }));
+        QCOMPARE(editedNote, u"Original profile"_s);
+        QVERIFY(rowText(0).startsWith(u"Renamed original"));
+        QVERIFY(rowText(1).startsWith(u"Shared endpoint"));
+
+        filter->setText(u"Renamed original"_s);
+        QVERIFY(chooseMenuAction(u"Delete", [&] { QTest::mouseClick(more, Qt::LeftButton); }));
+        QCOMPARE(list->model()->rowCount(), 1);
+        QVERIFY(rowText(0).startsWith(u"Shared endpoint"));
+        auto *connectButton = buttonNamed(manager, u"Connect");
+        QVERIFY2(connectButton && connectButton->isEnabled(), "The last profile must not be hidden by an unavailable filter");
+        QCOMPARE(connection.serverDisplayName(), u"Existing session"_s);
+        QTest::mouseClick(connectButton, Qt::LeftButton);
+        QTRY_VERIFY_WITH_TIMEOUT(!manager.isVisible(), 3000);
+        QCOMPARE(manager.result(), int(QDialog::Accepted));
+        QCOMPARE(connection.serverDisplayName(), u"Shared endpoint"_s);
+        QVERIFY(window.isVisible());
+    }
+
+    void connectionManagerFitsConstrainedLayout_data()
+    {
+        QTest::addColumn<QString>("language");
+        QTest::addColumn<QString>("theme");
+        for (const auto &language : {u"en"_s, u"zh_CN"_s})
+            for (const auto &theme : {u"light"_s, u"dark"_s, u"custom"_s})
+                QTest::newRow(qPrintable(language + u'-' + theme)) << language << theme;
+    }
+
+    void connectionManagerFitsConstrainedLayout()
+    {
+        if (QGuiApplication::platformName() != u"windows")
+            QSKIP("Native layout matrix requires the Windows platform plugin");
+        QFETCH(QString, language);
+        QFETCH(QString, theme);
+        Remote::Localization locale(*qApp);
+        QVERIFY(locale.installSavedLanguage(language));
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        auto *themeManager = Remote::UIThemeManager::instance();
+        const auto restoreAppearance = qScopeGuard([=, style = Remote::styleChoice(), scheme = Remote::colorScheme()]
+        {
+            themeManager->setTheme(false, {}, false);
+            Remote::setStyleChoice(style);
+            Remote::setColorScheme(scheme);
+        });
+        Remote::setStyleChoice(theme == u"light" ? Remote::StyleChoice::System : Remote::StyleChoice::Fusion);
+        Remote::setColorScheme(theme == u"light" ? Remote::ColorScheme::Light : Remote::ColorScheme::Dark);
+        if (theme == u"custom")
+        {
+            QFile config(temporary.filePath(u"config.json"_s));
+            QVERIFY(config.open(QIODevice::WriteOnly));
+            QVERIFY(config.write(R"({"colors":{"Palette.Window":"#263744","Palette.Highlight":"#176358"}})") > 0);
+            config.close();
+            themeManager->setTheme(true, config.fileName(), false);
+            QVERIFY(themeManager->useCustomTheme());
+        }
+
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        const bool chinese = language == u"zh_CN";
+        const QString longName = chinese ? u"很长的连接档案名称"_s.repeated(9)
+            : u"Unusually long connection profile "_s.repeated(5).trimmed();
+        const QString longPath = u"/very-long-path"_s.repeated(14);
+        for (const auto &name : {longName, u"Second profile"_s})
+        {
+            Remote::ServerProfile profile {.name = name, .host = u"127.0.0.1"_s,
+                .authentication = Remote::Authentication::ApiKey, .webUiPath = longPath, .rememberCredentials = false};
+            QString error;
+            QVERIFY2(repository.saveProfile(profile, {}, &error), qPrintable(error));
+        }
+
+        Remote::Connection connection;
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        manager.show();
+        manager.resize(manager.minimumSizeHint());
+        QVERIFY(QTest::qWaitForWindowExposed(&manager));
+        QCOMPARE(manager.windowTitle(), chinese ? u"Qbitra — 远程连接"_s : u"Qbitra — Remote connections"_s);
+        if (theme == u"custom")
+            QTRY_COMPARE(manager.palette().color(QPalette::Highlight), QColor(u"#176358"));
+        auto *list = manager.findChild<QListView *>();
+        auto *more = buttonNamed(manager, chinese ? u"更多操作" : u"More actions");
+        auto *add = buttonNamed(manager, chinese ? u"添加…" : u"Add…");
+        auto *connectButton = buttonNamed(manager, chinese ? u"连接" : u"Connect");
+        QVERIFY(list && more && add && connectButton);
+        for (auto *button : {more, add, connectButton})
+        {
+            QVERIFY(manager.rect().contains(QRect(button->mapTo(&manager, QPoint()), button->size())));
+            QVERIFY(button->width() >= button->sizeHint().width());
+        }
+        QVERIFY(manager.frameGeometry().width() <= manager.screen()->availableGeometry().width());
+        QVERIFY(manager.frameGeometry().height() <= manager.screen()->availableGeometry().height());
+        const auto first = list->model()->index(0, 0);
+        const auto row = list->visualRect(first);
+        QVERIFY(row.height() >= 2 * list->fontMetrics().height());
+        QVERIFY2(list->viewport()->rect().contains(row), qPrintable(u"Row %1x%2 at %3,%4 exceeds %5x%6 viewport"_s
+            .arg(row.width()).arg(row.height()).arg(row.x()).arg(row.y())
+            .arg(list->viewport()->width()).arg(list->viewport()->height())));
+        const QString rowText = first.data(Qt::AccessibleTextRole).toString();
+        QVERIFY(rowText.contains(longName) && rowText.contains(longPath));
+        QTRY_VERIFY(list->hasFocus());
+        qInfo("Connection manager layout: platform=%s DPR=%.2f size=%dx%d", qPrintable(QGuiApplication::platformName()),
+            manager.devicePixelRatioF(), manager.width(), manager.height());
+        const QString captures = qEnvironmentVariable("QBITRA_CMGR_CAPTURE_DIR");
+        if (!captures.isEmpty())
+            QVERIFY(manager.grab().save(QDir(captures).filePath(language + u'-' + theme + u".png"_s)));
+        QVERIFY(tabTo(more));
+    }
+
     void localePack()
     {
         Remote::Localization locale(*QCoreApplication::instance());

@@ -19,6 +19,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QItemSelectionModel>
+#include <QKeyEvent>
 #include <QListView>
 #include <QMessageBox>
 #include <QPlainTextEdit>
@@ -28,17 +29,24 @@
 #include <QScreen>
 #include <QScrollArea>
 #include <QShowEvent>
+#include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStringList>
 #include <QUrl>
 #include <QVBoxLayout>
 
 #include "serverprofiledelegate.h"
+#include "uitememanager.h"
 
 using namespace Qt::Literals::StringLiterals;
 
 namespace
 {
+    bool isEnterKey(const QKeyEvent *event)
+    {
+        return event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter;
+    }
+
     class ProfileEditor final : public QDialog
     {
     public:
@@ -364,6 +372,16 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
     setWindowTitle(tr("Qbitra — Remote connections"));
     setObjectName(u"connectionManagerDialog"_s);
     auto *layout = new QVBoxLayout(this);
+    auto *actions = new QHBoxLayout;
+    m_add = new QPushButton(tr("Add…"), this);
+    m_add->setObjectName(u"addServerProfileButton"_s);
+    setThemedIcon(m_add, u"list-add"_s);
+    m_more = new QPushButton(tr("More actions"), this);
+    actions->addWidget(m_add);
+    actions->addWidget(m_more);
+    actions->addStretch();
+    layout->addLayout(actions);
+
     auto *serversLabel = new QLabel(tr("Saved connections:"), this);
     layout->addWidget(serversLabel);
     auto *filterRow = new QHBoxLayout;
@@ -376,57 +394,56 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
     filterRow->addWidget(m_filter, 1);
     filterRow->addWidget(m_sort);
     layout->addLayout(filterRow);
-    auto *connections = new QHBoxLayout;
-    auto *serverArea = new QVBoxLayout;
     m_servers = new QListView(this);
     m_servers->setObjectName(u"serverProfilesList"_s);
     m_servers->setModel(m_model);
     m_servers->setItemDelegate(new ServerProfileDelegate(m_servers));
     m_servers->setSelectionMode(QAbstractItemView::SingleSelection);
     m_servers->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_servers->setResizeMode(QListView::Adjust);
+    m_servers->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_servers->setMinimumHeight(6 * fontMetrics().lineSpacing());
     m_servers->setAccessibleName(tr("Saved connections"));
+    m_servers->installEventFilter(this);
     serversLabel->setBuddy(m_servers);
-    serverArea->addWidget(m_servers);
+    layout->addWidget(m_servers, 1);
     m_emptyState = new QLabel(tr("No saved connections yet.\nChoose Add to set up your qBittorrent WebAPI server."), this);
     m_emptyState->setObjectName(u"connectionManagerEmptyState"_s);
     m_emptyState->setTextFormat(Qt::PlainText);
     m_emptyState->setAlignment(Qt::AlignCenter);
     m_emptyState->setWordWrap(true);
     m_emptyState->setMinimumHeight(6 * fontMetrics().lineSpacing());
-    serverArea->addWidget(m_emptyState);
-    connections->addLayout(serverArea, 1);
-    auto *actions = new QVBoxLayout;
-    m_add = new QPushButton(tr("Add…"), this); m_add->setObjectName(u"addServerProfileButton"_s);
-    actions->addWidget(m_add);
-    auto *menu = new QMenu(m_servers);
+    layout->addWidget(m_emptyState, 1);
+
+    auto *menu = new QMenu(m_more);
     menu->setObjectName(u"serverProfileContextMenu"_s);
     m_edit = menu->addAction(tr("Edit…")); m_edit->setObjectName(u"editServerProfileAction"_s);
     m_default = menu->addAction(tr("Make default")); m_default->setObjectName(u"makeDefaultServerProfileAction"_s);
     m_remove = menu->addAction(tr("Delete")); m_remove->setObjectName(u"deleteServerProfileAction"_s);
+    setThemedIcon(m_edit, u"edit-rename"_s);
+    setThemedIcon(m_remove, u"list-remove"_s);
+    m_more->setMenu(menu);
     m_servers->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(m_servers, &QWidget::customContextMenuRequested, this, [this, menu](const QPoint &point)
     {
         const auto index = m_servers->indexAt(point);
-        if (!index.isValid())
+        if (!m_servers->isEnabled() || !index.isValid() || m_servers->isRowHidden(index.row()))
             return;
-        m_servers->setCurrentIndex(index);
-        menu->exec(m_servers->viewport()->mapToGlobal(point));
+        m_servers->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect);
+        menu->popup(m_servers->viewport()->mapToGlobal(point));
     });
-    actions->addStretch();
-    connections->addLayout(actions);
-    layout->addLayout(connections, 1);
+
     m_summary = new QLabel(this);
     m_summary->setObjectName(u"connectionManagerSummary"_s);
     m_summary->setTextFormat(Qt::PlainText);
+    m_summary->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     m_summary->setWordWrap(true);
-    m_summary->setMinimumHeight(2 * fontMetrics().lineSpacing());
     layout->addWidget(m_summary);
     m_status = new QLabel(this);
     m_status->setObjectName(u"connectionManagerStatus"_s);
     m_status->setTextFormat(Qt::PlainText);
+    m_status->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     m_status->setWordWrap(true);
-    m_status->setMinimumHeight(2 * fontMetrics().lineSpacing());
     layout->addWidget(m_status);
     m_connectionProgressBar = new QProgressBar(this);
     m_connectionProgressBar->setObjectName(u"connectionManagerProgress"_s);
@@ -437,11 +454,6 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this); buttons->setObjectName(u"connectionManagerButtons"_s);
     m_connect = buttons->addButton(tr("Connect"), QDialogButtonBox::AcceptRole); m_connect->setObjectName(u"connectServerProfileButton"_s);
     layout->addWidget(buttons);
-    for (auto *button : {m_add, buttons->button(QDialogButtonBox::Close)})
-        button->setAutoDefault(false);
-    setTabOrder(m_servers, m_add);
-    setTabOrder(m_add, m_connect);
-    setTabOrder(m_connect, buttons->button(QDialogButtonBox::Close));
     connect(m_add, &QPushButton::clicked, this, &ConnectionManagerDialog::addProfile);
     connect(m_edit, &QAction::triggered, this, &ConnectionManagerDialog::editProfile);
     connect(m_remove, &QAction::triggered, this, &ConnectionManagerDialog::removeProfile);
@@ -458,7 +470,7 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
             connectProfile();
     });
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    connect(m_servers->selectionModel(), &QItemSelectionModel::currentChanged, this, [this] { updateSelection(); });
+    connect(m_servers->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this] { updateSelection(); });
     connect(m_connection, &Connection::stateChanged, this, &ConnectionManagerDialog::updateConnectionState); connect(m_connection, &Connection::synchronized, this, &ConnectionManagerDialog::onSynchronized);
     connect(m_connection, &Connection::sessionReset, this, [this]
     {
@@ -467,9 +479,11 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
         m_profileRequiringReconnect.clear();
         updateSelection();
     });
-    connect(m_servers, &QListView::activated, this, [this](const QModelIndex &index)
+    connect(m_servers, &QListView::doubleClicked, this, [this](const QModelIndex &index)
     {
-        m_servers->setCurrentIndex(index);
+        if (!index.isValid() || m_servers->isRowHidden(index.row()))
+            return;
+        m_servers->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect);
         connectProfile();
     });
     connect(m_connection, &Connection::errorOccurred, this, [this](const Connection::Failure failure, const QString &message)
@@ -526,8 +540,32 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
         m_add->setFocus();
     else
         m_servers->setFocus();
-    const QRect available = screen()->availableGeometry();
-    resize(qMin(720, available.width() * 9 / 10), qMin(460, available.height() * 9 / 10));
+    resize(sizeHint().boundedTo(screen()->availableGeometry().size() * 0.9));
+}
+
+bool Remote::ConnectionManagerDialog::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == m_servers && event->type() == QEvent::KeyPress)
+    {
+        const auto *key = static_cast<QKeyEvent *>(event);
+        if (isEnterKey(key))
+        {
+            if (!key->isAutoRepeat())
+                connectProfile();
+            return true;
+        }
+    }
+    return QDialog::eventFilter(watched, event);
+}
+
+void Remote::ConnectionManagerDialog::keyPressEvent(QKeyEvent *event)
+{
+    // Buttons handle Enter themselves. Do not submit the default button when
+    // a browse control (such as the filter) leaves the key unhandled.
+    if (isEnterKey(event))
+        event->accept();
+    else
+        QDialog::keyPressEvent(event);
 }
 
 void Remote::ConnectionManagerDialog::showEvent(QShowEvent *event)
@@ -604,8 +642,15 @@ bool Remote::ConnectionManagerDialog::reloadProfiles(QString preferredId)
     }
     m_servers->setCurrentIndex(m_model->index(selectedRow));
     updateSelection();
-    m_filter->setVisible(profiles.size() > 1);
-    m_sort->setVisible(profiles.size() > 1);
+    const bool canBrowse = profiles.size() > 1;
+    if (!canBrowse)
+    {
+        // Do not keep a filter the user can no longer see or clear.
+        const QSignalBlocker blocker(m_filter);
+        m_filter->clear();
+    }
+    m_filter->setVisible(canBrowse);
+    m_sort->setVisible(canBrowse);
     filterProfiles();
     return true;
 }
@@ -692,14 +737,20 @@ void Remote::ConnectionManagerDialog::filterProfiles()
         m_servers->setRowHidden(row, !shown);
         if (shown && first < 0) first = row;
     }
-    if (!m_servers->currentIndex().isValid() || m_servers->isRowHidden(m_servers->currentIndex().row()))
-        m_servers->setCurrentIndex(first < 0 ? QModelIndex() : m_model->index(first));
+    if (!selectedProfileIndex().isValid())
+        m_servers->selectionModel()->setCurrentIndex(m_model->index(first), QItemSelectionModel::ClearAndSelect);
     updateSelection();
+}
+
+QModelIndex Remote::ConnectionManagerDialog::selectedProfileIndex() const
+{
+    const auto index = m_servers->selectionModel()->selectedIndexes().value(0);
+    return index.isValid() && !m_servers->isRowHidden(index.row()) ? index : QModelIndex();
 }
 
 const Remote::ServerProfile *Remote::ConnectionManagerDialog::selectedProfile() const
 {
-    return m_model->profileAt(m_servers->currentIndex().row());
+    return m_model->profileAt(selectedProfileIndex().row());
 }
 
 void Remote::ConnectionManagerDialog::updateSelection()
@@ -717,6 +768,7 @@ void Remote::ConnectionManagerDialog::updateSelection()
         m_emptyState->setText(tr("Saved connections could not be loaded. Close this window and retry after fixing the storage error."));
     m_add->setEnabled(!busy);
     m_servers->setEnabled(!busy);
+    m_more->setEnabled(selected && !busy);
     m_edit->setEnabled(selected && !busy);
     m_remove->setEnabled(selected && !busy);
     m_default->setEnabled(selected && !busy && !profile->isDefault);
@@ -774,9 +826,10 @@ void Remote::ConnectionManagerDialog::addProfile()
     }
     if (!editor.secret().isEmpty())
         m_sessionCredentials.insert(profile.id, {profile.authentication, profile.username, editor.secret()});
-    reloadProfiles(profile.id);
     if (editor.connectAfterSave())
-        connectProfile();
+        selectProfile(profile.id);
+    else
+        reloadProfiles(profile.id);
 }
 void Remote::ConnectionManagerDialog::editProfile()
 {
@@ -814,20 +867,23 @@ void Remote::ConnectionManagerDialog::editProfile()
         m_sessionCredentials.remove(profile.id);
     else
         m_sessionCredentials.insert(profile.id, {profile.authentication, profile.username, secret});
+    if (editor.connectAfterSave() && !mergedIdentityChanged && credentialClearError.isEmpty())
+    {
+        selectProfile(profile.id);
+        return;
+    }
     reloadProfiles(profile.id);
     if (mergedIdentityChanged)
         showError(tr("This connection's server address changed in another instance. Enter credentials again for the updated server."));
     if (!credentialClearError.isEmpty())
         showError(credentialClearError);
-    if (editor.connectAfterSave() && !mergedIdentityChanged && credentialClearError.isEmpty())
-        connectProfile();
 }
 void Remote::ConnectionManagerDialog::removeProfile()
 {
     const auto *current = selectedProfile();
     if (!current || m_waitingForSync) return;
     const QString id = current->id;
-    const int row = m_servers->currentIndex().row();
+    const int row = selectedProfileIndex().row();
     const auto *neighbor = m_model->profileAt(row + 1 < m_model->rowCount() ? row + 1 : row - 1);
     const QString neighborId = neighbor ? neighbor->id : QString();
     QMessageBox confirmation(QMessageBox::Question, tr("Delete connection"), tr("Delete ‘%1’?").arg(current->name),

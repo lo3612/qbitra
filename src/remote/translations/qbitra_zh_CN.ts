@@ -4533,8 +4533,8 @@ Choose Add to set up your qBittorrent WebAPI server.</source>
             <translation>设为默认</translation>
         </message>
         <message>
-            <source>More...</source>
-            <translation>更多…</translation>
+            <source>More actions</source>
+            <translation>更多操作</translation>
         </message>
         <message>
             <source>Connect</source>
