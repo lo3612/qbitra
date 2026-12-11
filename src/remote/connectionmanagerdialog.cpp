@@ -522,6 +522,8 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
         else
         {
             QString visibleMessage = message;
+            if (failure == Connection::Failure::Transport && m_connectingProfile && !m_connectionProgress)
+                visibleMessage.prepend(tr("Connection profile: %1").arg(m_connectingProfile->name) + u'\n');
             QString rejectedProfileId;
             if (failure == Connection::Failure::InvalidCredentials)
             {

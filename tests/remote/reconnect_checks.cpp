@@ -12,6 +12,7 @@
 #include <QLineEdit>
 #include <QListView>
 #include <QMenu>
+#include <QNetworkProxy>
 #include <QPointer>
 #include <QPushButton>
 #include <QProgressDialog>
@@ -585,6 +586,72 @@ private slots:
         QVERIFY(observedRetryCounts.contains(u"重试(3/3)…"_s));
         qApp->removeTranslator(&translator);
     }
+    void managerCanRetryAfterRequestTimeout()
+    {
+        FakeServer server;
+        server.timeoutVersion = true;
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Slow server profile"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        QString error;
+        QVERIFY2(repository.saveProfile(profile, {}, &error), qPrintable(error));
+        QFile settingsFile(settings.fileName());
+        QVERIFY(settingsFile.open(QIODevice::ReadOnly));
+        const auto savedProfiles = settingsFile.readAll();
+        settingsFile.close();
+
+        Connection connection;
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        QSignalSpy accepted(&manager, &QDialog::accepted);
+        bool sawErrorDialog = false;
+        QTimer promptAnswer;
+        connect(&promptAnswer, &QTimer::timeout, &manager, [&]
+        {
+            if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+            {
+                prompt->setTextValue(u"test-key"_s);
+                prompt->accept();
+            }
+            else if (auto *message = qobject_cast<QMessageBox *>(QApplication::activeModalWidget()))
+            {
+                sawErrorDialog = true;
+                message->reject(); // Record a regression without blocking the test.
+            }
+        });
+        promptAnswer.start(10);
+        manager.show();
+        auto *connectButton = visibleButtonNamed(manager, u"Connect");
+        auto *more = visibleButtonNamed(manager, u"More actions");
+        auto *list = manager.findChild<QListView *>();
+        QVERIFY(connectButton && more && list);
+        QTest::mouseClick(connectButton, Qt::LeftButton);
+        QTRY_VERIFY_WITH_TIMEOUT(visibleLabelContaining(manager, u"request timed out"), 15000);
+        QVERIFY(!sawErrorDialog);
+        const auto *status = visibleLabelContaining(manager, u"request timed out");
+        QVERIFY2(status->text().contains(profile.name), "The timeout message must identify the failed profile");
+        QVERIFY(manager.isVisible() && list->isVisible() && list->isEnabled());
+        QVERIFY(connectButton->isEnabled() && more->isEnabled());
+        QCOMPARE(connectButton->text(), u"Connect"_s);
+        const auto selected = list->selectionModel()->selectedRows();
+        QCOMPARE(selected.size(), 1);
+        QVERIFY(selected.first().data().toString().startsWith(profile.name));
+        QVERIFY(accepted.isEmpty());
+        QVERIFY(settingsFile.open(QIODevice::ReadOnly));
+        QCOMPARE(settingsFile.readAll(), savedProfiles);
+        settingsFile.close();
+
+        server.timeoutVersion = false;
+        QTest::mouseClick(connectButton, Qt::LeftButton);
+        QTRY_COMPARE_WITH_TIMEOUT(accepted.size(), 1, 3000);
+        QVERIFY(!manager.isVisible());
+        QVERIFY(server.syncRequestCount > 0);
+        QVERIFY2(repository.reload(&error), qPrintable(error));
+        QCOMPARE(repository.recentProfileId(), profile.id);
+    }
     void fullManagerShowsProgress_data()
     {
         QTest::addColumn<bool>("password");
@@ -851,14 +918,18 @@ private slots:
     void reopenedManagerSwitchesOneSessionAtATime_data()
     {
         QTest::addColumn<bool>("failSwitch");
-        QTest::newRow("cancel-and-choose-again") << false;
-        QTest::newRow("failure-and-close") << true;
+        QTest::addColumn<bool>("networkFailure");
+        QTest::newRow("cancel-and-choose-again") << false << false;
+        QTest::newRow("failure-and-close") << true << false;
+        QTest::newRow("network-failure-and-choose-again") << false << true;
     }
     void reopenedManagerSwitchesOneSessionAtATime()
     {
         QFETCH(bool, failSwitch);
+        QFETCH(bool, networkFailure);
         FakeServer firstServer;
         FakeServer secondServer;
+        QTcpSocket unreachable;
         secondServer.holdSync = true;
         secondServer.expireSession = failSwitch;
         QTemporaryDir temporary;
@@ -872,6 +943,13 @@ private slots:
         second.name = u"Second profile"_s;
         second.port = secondServer.serverPort();
         second.isDefault = false;
+        if (networkFailure)
+        {
+            // Reserve a loopback port without listening on it.
+            QVERIFY(unreachable.bind(QHostAddress::LocalHost, 0, QAbstractSocket::DontShareAddress));
+            second.port = unreachable.localPort();
+            second.autoReconnect = true;
+        }
         QString error;
         QVERIFY2(repository.saveProfile(first, {}, &error), qPrintable(error));
         QVERIFY2(repository.saveProfile(second, {}, &error), qPrintable(error));
@@ -883,6 +961,7 @@ private slots:
         connect(&window, &Remote::MainWindow::connectionRequested, &manager, &QDialog::open);
         QSignalSpy accepted(&manager, &QDialog::accepted);
         bool provideCredential = true;
+        bool sawErrorDialog = false;
         int rejectedPrompts = 0;
         QTimer promptAnswer;
         connect(&promptAnswer, &QTimer::timeout, &manager, [&]
@@ -899,6 +978,11 @@ private slots:
                     ++rejectedPrompts;
                     prompt->reject();
                 }
+            }
+            else if (auto *message = qobject_cast<QMessageBox *>(QApplication::activeModalWidget()); networkFailure && message)
+            {
+                sawErrorDialog = true;
+                message->reject();
             }
         });
         promptAnswer.start(10);
@@ -945,7 +1029,14 @@ private slots:
 
         provideCredential = true;
         QTest::mouseClick(connectButton, Qt::LeftButton);
-        QTRY_COMPARE_WITH_TIMEOUT(secondServer.syncRequestCount, 1, 3000);
+        if (networkFailure)
+        {
+            QTRY_VERIFY_WITH_TIMEOUT(visibleLabelContaining(manager, u"Retrying"), 5000);
+            const auto *cancel = visibleButtonNamed(manager, u"Cancel connection");
+            QVERIFY(cancel && cancel->isEnabled());
+        }
+        else
+            QTRY_COMPARE_WITH_TIMEOUT(secondServer.syncRequestCount, 1, 3000);
         const auto *switchStatus = visibleLabelContaining(manager, u"Switching to");
         QVERIFY2(switchStatus && switchStatus->text().contains(second.name), "The pending switch must identify its target");
         QVERIFY(!list->isEnabled() && !filter->isEnabled() && !sort->isEnabled());
@@ -960,7 +1051,18 @@ private slots:
         QVERIFY(list->currentIndex().data().toString().startsWith(second.name));
         QCOMPARE(firstServer.requestCount, firstRequests);
 
-        if (failSwitch)
+        if (networkFailure)
+        {
+            QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::Failed, 20000);
+            const auto *status = visibleLabelContaining(manager, u"The connection was refused.");
+            QVERIFY2(status && status->text().contains(second.name), "The unavailable server's profile must be identified inline");
+            QVERIFY(!sawErrorDialog);
+            QVERIFY(connectButton->isEnabled());
+            QCOMPARE(connectButton->text(), u"Connect"_s);
+            QCOMPARE(accepted.size(), 1);
+            QCOMPARE(firstServer.requestCount, firstRequests);
+        }
+        else if (failSwitch)
         {
             QVERIFY(secondServer.releaseSync());
             QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::AuthenticationRequired, 3000);
@@ -990,13 +1092,28 @@ private slots:
             return;
         }
 
+        if (networkFailure)
+        {
+            QTest::mouseClick(connectButton, Qt::LeftButton);
+            QTRY_VERIFY_WITH_TIMEOUT(visibleLabelContaining(manager, u"Retrying"), 5000);
+            auto *cancel = visibleButtonNamed(manager, u"Cancel connection");
+            QVERIFY(cancel && cancel->isEnabled());
+            QTest::mouseClick(cancel, Qt::LeftButton);
+            QVERIFY(visibleLabelContaining(manager, u"Connection canceled."));
+            QCOMPARE(connection.state(), Connection::State::Disconnected);
+            QCOMPARE(firstServer.requestCount, firstRequests);
+        }
+
         firstServer.holdSync = true;
         const int previousSyncs = firstServer.syncRequestCount;
         QTest::keyClick(list, Qt::Key_Home);
         QTest::keyClick(list, Qt::Key_Return);
         QTRY_COMPARE_WITH_TIMEOUT(firstServer.syncRequestCount, previousSyncs + 1, 3000);
-        QVERIFY(secondServer.releaseSync());
-        QTest::qWait(100);
+        if (!networkFailure)
+        {
+            QVERIFY(secondServer.releaseSync());
+            QTest::qWait(100);
+        }
         QVERIFY(manager.isVisible());
         QCOMPARE(accepted.size(), 1);
         const auto *syncStatus = visibleLabelContaining(manager, u"Synchronizing");
@@ -1209,6 +1326,7 @@ private slots:
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
+    QNetworkProxy::setApplicationProxy(QNetworkProxy::NoProxy);
     Q_INIT_RESOURCE(qbitra_translations);
     ReconnectChecks checks;
     return QTest::qExec(&checks, argc, argv);
