@@ -543,6 +543,8 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
                     + tr("Check the server certificate chain and your system's certificate trust settings."));
                 visibleMessage.clear();
             }
+            else if (failure == Connection::Failure::Transport && m_connectingProfile && !m_connectionProgress)
+                visibleMessage.prepend(tr("Connection profile: %1").arg(m_connectingProfile->name) + u'\n');
             else if (failure == Connection::Failure::InvalidCredentials)
             {
                 QString credentialError;
