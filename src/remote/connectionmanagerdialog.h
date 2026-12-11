@@ -18,6 +18,7 @@ class QLabel;
 class QLineEdit;
 class QComboBox;
 class QListView;
+class QPlainTextEdit;
 class QPushButton;
 class QProgressBar;
 class QProgressDialog;
@@ -54,6 +55,7 @@ namespace Remote
         void updateSelection();
         void updateConnectionState(Connection::State state);
         void refreshStatus();
+        void clearCertificateError();
         void onSynchronized();
         bool rememberCredential(const ServerProfile &profile, const StoredCredential &credential, QString &error);
         bool discardAuthenticationCredential(const ServerProfile &profile, QString &error);
@@ -72,6 +74,8 @@ namespace Remote
         QLabel *m_emptyState = nullptr;
         QLabel *m_summary = nullptr;
         QLabel *m_status = nullptr;
+        QPushButton *m_certificateDetailsButton = nullptr;
+        QPlainTextEdit *m_certificateDetails = nullptr;
         QProgressBar *m_connectionProgressBar = nullptr;
         QPushButton *m_connect = nullptr;
         QAction *m_edit = nullptr;
@@ -88,6 +92,7 @@ namespace Remote
         QString m_connectingProfileId;
         QString m_activeProfileId;
         QString m_profileRequiringReconnect;
+        QString m_certificateErrorProfileId;
         QString m_connectionStatus;
         QString m_operationStatus;
         bool m_noFilterMatches = false;

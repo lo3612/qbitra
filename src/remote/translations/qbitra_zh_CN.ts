@@ -4617,6 +4617,26 @@ Choose Add to set up your qBittorrent WebAPI server.</source>
             <translation>连接档案：%1</translation>
         </message>
         <message>
+            <source>TLS certificate verification failed.</source>
+            <translation>TLS 证书校验失败。</translation>
+        </message>
+        <message>
+            <source>Show certificate details</source>
+            <translation>显示证书详情</translation>
+        </message>
+        <message>
+            <source>Hide certificate details</source>
+            <translation>隐藏证书详情</translation>
+        </message>
+        <message>
+            <source>Certificate error details</source>
+            <translation>证书错误详情</translation>
+        </message>
+        <message>
+            <source>Check the server certificate chain and your system's certificate trust settings.</source>
+            <translation>请检查服务器证书链以及系统的证书信任设置。</translation>
+        </message>
+        <message>
             <source>Switching to %1…</source>
             <translation>正在切换到 %1…</translation>
         </message>

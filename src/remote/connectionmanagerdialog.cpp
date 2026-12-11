@@ -445,6 +445,24 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
     m_status->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     m_status->setWordWrap(true);
     layout->addWidget(m_status);
+
+    m_certificateDetailsButton = new QPushButton(tr("Show certificate details"), this);
+    m_certificateDetailsButton->setCheckable(true);
+    layout->addWidget(m_certificateDetailsButton, 0, Qt::AlignLeft);
+    m_certificateDetails = new QPlainTextEdit(this);
+    m_certificateDetails->setAccessibleName(tr("Certificate error details"));
+    m_certificateDetails->setReadOnly(true);
+    m_certificateDetails->setTabChangesFocus(true);
+    m_certificateDetails->setFixedHeight((4 * m_certificateDetails->fontMetrics().lineSpacing())
+        + (2 * m_certificateDetails->frameWidth()));
+    m_certificateDetails->hide();
+    layout->addWidget(m_certificateDetails);
+    connect(m_certificateDetailsButton, &QPushButton::toggled, this, [this](const bool expanded)
+    {
+        m_certificateDetailsButton->setText(expanded ? tr("Hide certificate details") : tr("Show certificate details"));
+        m_certificateDetails->setVisible(expanded);
+    });
+
     m_connectionProgressBar = new QProgressBar(this);
     m_connectionProgressBar->setObjectName(u"connectionManagerProgress"_s);
     m_connectionProgressBar->setRange(0, 0);
@@ -518,7 +536,14 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
         else
         {
             QString visibleMessage = message;
-            if (failure == Connection::Failure::InvalidCredentials)
+            if ((failure == Connection::Failure::TLSCertificate) && m_waitingForSync && !m_connectionProgress)
+            {
+                m_certificateErrorProfileId = m_connectingProfileId;
+                m_certificateDetails->setPlainText(message + u"\n\n"_s
+                    + tr("Check the server certificate chain and your system's certificate trust settings."));
+                visibleMessage.clear();
+            }
+            else if (failure == Connection::Failure::InvalidCredentials)
             {
                 QString credentialError;
                 const auto &profile = m_connectingProfile ? m_connectingProfile : m_activeProfile;
@@ -596,6 +621,7 @@ void Remote::ConnectionManagerDialog::keyPressEvent(QKeyEvent *event)
 
 void Remote::ConnectionManagerDialog::showEvent(QShowEvent *event)
 {
+    clearCertificateError();
     const QString id = selectedProfile() ? selectedProfile()->id : QString();
     reloadProfiles(id);
     QDialog::showEvent(event);
@@ -796,6 +822,8 @@ const Remote::ServerProfile *Remote::ConnectionManagerDialog::selectedProfile() 
 void Remote::ConnectionManagerDialog::updateSelection()
 {
     const auto *profile = selectedProfile();
+    if (!m_certificateErrorProfileId.isEmpty() && (!profile || (profile->id != m_certificateErrorProfileId)))
+        clearCertificateError();
     const bool selected = profile != nullptr;
     const bool loadFailed = !m_repository.loadError().isEmpty();
     const bool busy = m_waitingForSync || loadFailed;
@@ -853,10 +881,13 @@ void Remote::ConnectionManagerDialog::updateSelection()
 
 void Remote::ConnectionManagerDialog::refreshStatus()
 {
+    const bool certificateError = !m_certificateErrorProfileId.isEmpty() && !m_connectionProgress;
+    m_certificateDetailsButton->setVisible(certificateError);
+    const QString connectionStatus = certificateError ? tr("TLS certificate verification failed.") : m_connectionStatus;
     const QString loadError = m_repository.loadError();
     const QString &operation = loadError.isEmpty() ? m_operationStatus : loadError;
-    QString status = operation.isEmpty() ? m_connectionStatus
-        : m_connectionStatus.isEmpty() ? operation : m_connectionStatus + u'\n' + operation;
+    QString status = operation.isEmpty() ? connectionStatus
+        : connectionStatus.isEmpty() ? operation : connectionStatus + u'\n' + operation;
     if (m_connectingProfile && !m_connectionProgress)
     {
         const QString heading = m_switchingProfile ? tr("Switching to %1…") : tr("Connection profile: %1");
@@ -870,6 +901,16 @@ void Remote::ConnectionManagerDialog::refreshStatus()
         m_connectionProgress->setLabelText(target + u'\n' + m_status->text());
     }
 }
+
+void Remote::ConnectionManagerDialog::clearCertificateError()
+{
+    if (m_certificateErrorProfileId.isEmpty())
+        return;
+    m_certificateErrorProfileId.clear();
+    m_certificateDetailsButton->setChecked(false);
+    m_certificateDetails->clear();
+}
+
 void Remote::ConnectionManagerDialog::addProfile()
 {
     if (m_waitingForSync || !m_repository.loadError().isEmpty())
@@ -1080,6 +1121,7 @@ void Remote::ConnectionManagerDialog::disconnectProfile()
 }
 void Remote::ConnectionManagerDialog::updateConnectionState(const Connection::State state)
 {
+    clearCertificateError();
     const int reconnectAttempts = m_connection->reconnectAttempts();
     const QString retryStatus = reconnectAttempts > 0
         ? tr("Retrying (%1/%2)…").arg(reconnectAttempts).arg(m_connection->maxReconnectAttempts()) : QString();
