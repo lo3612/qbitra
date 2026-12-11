@@ -465,13 +465,24 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
             disconnectProfile();
             m_connectionStatus = tr("Connection canceled.");
             refreshStatus();
+            if (m_servers->isEnabled())
+                m_servers->setFocus();
         }
         else
             connectProfile();
     });
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(m_servers->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this] { updateSelection(); });
-    connect(m_connection, &Connection::stateChanged, this, &ConnectionManagerDialog::updateConnectionState); connect(m_connection, &Connection::synchronized, this, &ConnectionManagerDialog::onSynchronized);
+    connect(m_connection, &Connection::stateChanged, this, &ConnectionManagerDialog::updateConnectionState);
+    connect(m_connection, &Connection::initialSyncStarted, this, [this]
+    {
+        if (m_waitingForSync && !m_connectionProgress)
+        {
+            m_connectionStatus = tr("Synchronizing…");
+            refreshStatus();
+        }
+    });
+    connect(m_connection, &Connection::synchronized, this, &ConnectionManagerDialog::onSynchronized);
     connect(m_connection, &Connection::sessionReset, this, [this]
     {
         m_activeProfileId.clear();
@@ -481,7 +492,7 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
     });
     connect(m_servers, &QListView::doubleClicked, this, [this](const QModelIndex &index)
     {
-        if (!index.isValid() || m_servers->isRowHidden(index.row()))
+        if (m_waitingForSync || !index.isValid() || m_servers->isRowHidden(index.row()))
             return;
         m_servers->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect);
         connectProfile();
@@ -657,6 +668,8 @@ bool Remote::ConnectionManagerDialog::reloadProfiles(QString preferredId)
 
 void Remote::ConnectionManagerDialog::selectProfile(const QString &id)
 {
+    if (m_waitingForSync)
+        return;
     m_filter->clear();
     if (!reloadProfiles(id))
         return;
@@ -768,6 +781,8 @@ void Remote::ConnectionManagerDialog::updateSelection()
         m_emptyState->setText(tr("Saved connections could not be loaded. Close this window and retry after fixing the storage error."));
     m_add->setEnabled(!busy);
     m_servers->setEnabled(!busy);
+    m_filter->setEnabled(!m_waitingForSync);
+    m_sort->setEnabled(!m_waitingForSync);
     m_more->setEnabled(selected && !busy);
     m_edit->setEnabled(selected && !busy);
     m_remove->setEnabled(selected && !busy);
@@ -800,8 +815,14 @@ void Remote::ConnectionManagerDialog::updateSelection()
 
 void Remote::ConnectionManagerDialog::refreshStatus()
 {
-    m_status->setText(m_operationStatus.isEmpty() ? m_connectionStatus
-        : m_connectionStatus.isEmpty() ? m_operationStatus : m_connectionStatus + u'\n' + m_operationStatus);
+    QString status = m_operationStatus.isEmpty() ? m_connectionStatus
+        : m_connectionStatus.isEmpty() ? m_operationStatus : m_connectionStatus + u'\n' + m_operationStatus;
+    if (m_connectingProfile && !m_connectionProgress)
+    {
+        const QString heading = m_switchingProfile ? tr("Switching to %1…") : tr("Connection profile: %1");
+        status.prepend(heading.arg(m_connectingProfile->name) + u'\n');
+    }
+    m_status->setText(status);
     if (m_connectionProgress)
     {
         const auto *profile = selectedProfile();
@@ -989,10 +1010,15 @@ void Remote::ConnectionManagerDialog::connectProfile()
     m_enteredCredential = std::move(enteredCredential);
     m_connectingProfileId = profile.id;
     m_connectingProfile = profile;
+    // Capture the switch before disconnecting clears the active profile.
+    m_switchingProfile = (m_connection->state() == Connection::State::Connected || !m_activeProfileId.isEmpty())
+        && (m_activeProfileId != profile.id);
     m_waitingForSync = true;
     m_operationStatus.clear();
-    m_connectionStatus = tr("Connecting to %1…").arg(profile.name);
+    m_connectionStatus = tr("Connecting…");
     updateSelection();
+    if (!m_connectionProgress)
+        m_connect->setFocus();
     // A selected profile can use the same endpoint with a different identity.
     if (m_connection->state() != Connection::State::Disconnected)
         m_connection->disconnectFromServer();

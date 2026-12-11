@@ -141,6 +141,8 @@ namespace Remote
     signals:
         void stateChanged(Remote::Connection::State state);
         void errorOccurred(Remote::Connection::Failure failure, const QString &message);
+        // Sent before requesting the first sync of a handshake, not for steady-state polling.
+        void initialSyncStarted();
         void synchronized();
         // Explicit disconnect or a different server; automatic and same-server reconnects retain history.
         void sessionReset();

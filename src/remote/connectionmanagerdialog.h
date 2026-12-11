@@ -90,5 +90,6 @@ namespace Remote
         QString m_operationStatus;
         bool m_startupAutoConnectPending = false;
         bool m_waitingForSync = false;
+        bool m_switchingProfile = false;
     };
 }

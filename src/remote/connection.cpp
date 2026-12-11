@@ -655,6 +655,13 @@ void Remote::Connection::refresh()
     }
     m_pollTimer.stop();
     m_syncInFlight = true;
+    if (m_state != State::Connected)
+    {
+        const quint64 generation = m_generation;
+        emit initialSyncStarted();
+        if (generation != m_generation)
+            return;
+    }
     request(m_profile->endpoint(Operation::MainData).value(), false,
             {{u"rid"_s, QString::number(m_store.responseId())}}, [this](const Response &response)
     {

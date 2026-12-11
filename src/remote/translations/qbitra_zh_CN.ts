@@ -4605,8 +4605,12 @@ Choose Add to set up your qBittorrent WebAPI server.</source>
             <translation>远程连接</translation>
         </message>
         <message>
-            <source>Connecting to %1…</source>
-            <translation>正在连接到 %1…</translation>
+            <source>Connection profile: %1</source>
+            <translation>连接档案：%1</translation>
+        </message>
+        <message>
+            <source>Switching to %1…</source>
+            <translation>正在切换到 %1…</translation>
         </message>
         <message>
             <source>Connected, but the credential could not be saved. %1</source>
