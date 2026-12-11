@@ -452,6 +452,7 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
     m_certificateDetails = new QPlainTextEdit(this);
     m_certificateDetails->setAccessibleName(tr("Certificate error details"));
     m_certificateDetails->setReadOnly(true);
+    m_certificateDetails->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
     m_certificateDetails->setTabChangesFocus(true);
     m_certificateDetails->setFixedHeight((4 * m_certificateDetails->fontMetrics().lineSpacing())
         + (2 * m_certificateDetails->frameWidth()));

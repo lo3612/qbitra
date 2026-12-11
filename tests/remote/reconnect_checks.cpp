@@ -404,146 +404,6 @@ private slots:
         QCOMPARE(errors.size(), 1);
         QVERIFY(errors.last().at(1).toString().contains(u"request timed out"));
     }
-    void managerShowsCertificateDetailsOnlyOnDemand()
-    {
-        QVERIFY(QSslSocket::supportsSsl());
-        QSslConfiguration configuration = QSslConfiguration::defaultConfiguration();
-        configuration.setLocalCertificate(QSslCertificate(TEST_CERTIFICATE));
-        configuration.setPrivateKey(QSslKey(TEST_CERTIFICATE_KEY, QSsl::Rsa));
-        QVERIFY(!configuration.localCertificate().isNull() && !configuration.privateKey().isNull());
-        UntrustedTlsServer server;
-        server.setSslConfiguration(configuration);
-        QVERIFY(server.listen(QHostAddress::LocalHost));
-        FakeServer otherServer;
-
-        QTemporaryDir temporary;
-        QVERIFY(temporary.isValid());
-        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
-        Remote::ServerProfileRepository repository(&settings);
-        Remote::ServerProfile profile {.name = u"Untrusted HTTPS"_s, .host = u"127.0.0.1"_s,
-            .port = server.serverPort(), .https = true, .authentication = Remote::Authentication::ApiKey,
-            .rememberCredentials = false, .isDefault = true};
-        Remote::ServerProfile other {.name = u"Other connection"_s, .host = u"127.0.0.1"_s,
-            .port = otherServer.serverPort(), .authentication = Remote::Authentication::ApiKey, .rememberCredentials = false};
-        QVERIFY(repository.saveProfile(profile));
-        QVERIFY(repository.saveProfile(other));
-        const auto readSettings = [&settings]
-        {
-            QFile file(settings.fileName());
-            return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
-        };
-        const auto originalSettings = readSettings();
-        QVERIFY(!originalSettings.isEmpty());
-
-        Connection connection;
-        QSignalSpy errors(&connection, &Connection::errorOccurred);
-        QSignalSpy synchronized(&connection, &Connection::synchronized);
-        Remote::ConnectionManagerDialog manager(&connection, &settings);
-        const auto testKey = u"fixture-key-only"_s;
-        QTimer modalGuard;
-        bool suppliedCredential = false;
-        bool unexpectedModal = false;
-        connect(&modalGuard, &QTimer::timeout, &manager, [&]
-        {
-            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
-            if (!dialog || (dialog == &manager))
-                return;
-            if (auto *prompt = qobject_cast<QInputDialog *>(dialog); prompt && !suppliedCredential)
-            {
-                suppliedCredential = true;
-                prompt->setTextValue(testKey);
-                prompt->accept();
-            }
-            else
-            {
-                unexpectedModal = true;
-                dialog->reject();
-            }
-        });
-        modalGuard.start(10);
-        manager.show();
-        const bool native = QGuiApplication::platformName() == u"windows";
-        if (native)
-        {
-            manager.resize(manager.minimumSizeHint());
-            QVERIFY(QTest::qWaitForWindowExposed(&manager));
-        }
-        auto *list = manager.findChild<QListView *>();
-        QVERIFY(list && list->isVisible());
-        QTest::keyClick(list, Qt::Key_Return);
-        QTRY_COMPARE_WITH_TIMEOUT(errors.size(), 1, 5000);
-        QCOMPARE(connection.state(), Connection::State::Failed);
-        QCOMPARE(qvariant_cast<Connection::Failure>(errors.first().at(0)), Connection::Failure::TLSCertificate);
-        const QString reason = errors.first().at(1).toString();
-        QVERIFY2(reason.contains(u"TLS certificate verification failed:"), qPrintable(reason));
-        QVERIFY(synchronized.isEmpty());
-        QCOMPARE(server.connections, 1);
-        QCOMPARE(server.applicationReads, 0);
-        QVERIFY(suppliedCredential && !unexpectedModal);
-        QVERIFY(manager.isVisible() && list->isEnabled());
-        QVERIFY(list->currentIndex().data().toString().startsWith(profile.name));
-        const auto *summary = visibleLabelContaining(manager, u"TLS certificate verification failed.");
-        QVERIFY2(summary && !summary->text().contains(reason), qPrintable(reason));
-        auto *detailsButton = visibleButtonNamed(manager, u"Show certificate details");
-        QVERIFY(detailsButton && detailsButton->isEnabled());
-        auto *details = manager.findChild<QPlainTextEdit *>();
-        QVERIFY(details && !details->isVisible());
-
-        const auto tabTo = [&manager](const QWidget *widget)
-        {
-            for (int i = 0; (i < 12) && (manager.focusWidget() != widget); ++i)
-            {
-                if (auto *focused = manager.focusWidget())
-                    QTest::keyClick(focused, Qt::Key_Tab);
-                else
-                    return false;
-            }
-            return manager.focusWidget() == widget;
-        };
-        QVERIFY(tabTo(detailsButton));
-        QTest::keyClick(detailsButton, Qt::Key_Return);
-        QVERIFY(details->isVisible() && details->isReadOnly());
-        QVERIFY(details->toPlainText().contains(reason));
-        QVERIFY(details->toPlainText().contains(u"system's certificate trust settings"));
-        QVERIFY(!details->toPlainText().contains(testKey));
-        QVERIFY(!summary->text().contains(testKey));
-        if (native)
-        {
-            const auto fits = [&manager](const QWidget *widget)
-            {
-                return manager.rect().contains(QRect(widget->mapTo(&manager, QPoint()), widget->size()))
-                    && !widget->visibleRegion().isEmpty();
-            };
-            const auto *connectButton = visibleButtonNamed(manager, u"Connect");
-            QVERIFY(connectButton);
-            QTRY_VERIFY(fits(summary) && fits(detailsButton) && fits(details) && fits(connectButton));
-            QVERIFY(summary->height() >= summary->heightForWidth(summary->width()));
-            QTRY_VERIFY(details->verticalScrollBar()->maximum() > 0);
-            QVERIFY(tabTo(details));
-            QTest::keyClick(details, Qt::Key_End, Qt::ControlModifier);
-            QTRY_COMPARE(details->verticalScrollBar()->value(), details->verticalScrollBar()->maximum());
-        }
-        QVERIFY(tabTo(detailsButton));
-        QTest::keyClick(detailsButton, Qt::Key_Space);
-        QVERIFY(!details->isVisible());
-        QTest::keyClick(detailsButton, Qt::Key_Return);
-        QVERIFY(details->isVisible());
-        QVERIFY(tabTo(list));
-        QTest::keyClick(list, Qt::Key_End);
-        QVERIFY(list->currentIndex().data().toString().startsWith(other.name));
-        QVERIFY(!detailsButton->isVisible() && !details->isVisible());
-        QVERIFY(!visibleLabelContaining(manager, u"TLS certificate verification failed."));
-        QTest::keyClick(list, Qt::Key_Escape);
-        QVERIFY(!manager.isVisible());
-
-        QTest::qWait(50);
-        QCOMPARE(errors.size(), 1);
-        QCOMPARE(server.connections, 1);
-        QCOMPARE(server.applicationReads, 0);
-        QCOMPARE(otherServer.requestCount, 0);
-        QVERIFY(!unexpectedModal);
-        QCOMPARE(readSettings(), originalSettings);
-    }
     void storedProfilePort_data()
     {
         QTest::addColumn<QString>("storedPort");
@@ -1327,6 +1187,150 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(accepted.size(), 2, 3000);
         QVERIFY(!manager.isVisible() && window.isVisible());
         QCOMPARE(connection.serverDisplayName(), first.name);
+    }
+    void managerShowsCertificateDetailsOnlyOnDemand()
+    {
+        QVERIFY(QSslSocket::supportsSsl());
+        QSslConfiguration configuration = QSslConfiguration::defaultConfiguration();
+        configuration.setLocalCertificate(QSslCertificate(TEST_CERTIFICATE));
+        configuration.setPrivateKey(QSslKey(TEST_CERTIFICATE_KEY, QSsl::Rsa));
+        QVERIFY(!configuration.localCertificate().isNull() && !configuration.privateKey().isNull());
+        UntrustedTlsServer server;
+        server.setSslConfiguration(configuration);
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        FakeServer otherServer;
+
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Untrusted HTTPS"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .https = true, .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .isDefault = true};
+        Remote::ServerProfile other {.name = u"Other connection"_s, .host = u"127.0.0.1"_s,
+            .port = otherServer.serverPort(), .authentication = Remote::Authentication::ApiKey, .rememberCredentials = false};
+        QVERIFY(repository.saveProfile(profile));
+        QVERIFY(repository.saveProfile(other));
+        const auto readSettings = [&settings]
+        {
+            QFile file(settings.fileName());
+            return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        };
+        const auto originalSettings = readSettings();
+        QVERIFY(!originalSettings.isEmpty());
+
+        Connection connection;
+        QSignalSpy errors(&connection, &Connection::errorOccurred);
+        QSignalSpy synchronized(&connection, &Connection::synchronized);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        const auto testKey = u"fixture-key-only"_s;
+        QTimer modalGuard;
+        bool suppliedCredential = false;
+        bool unexpectedModal = false;
+        connect(&modalGuard, &QTimer::timeout, &manager, [&]
+        {
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            if (!dialog || (dialog == &manager))
+                return;
+            if (auto *prompt = qobject_cast<QInputDialog *>(dialog); prompt && !suppliedCredential)
+            {
+                suppliedCredential = true;
+                prompt->setTextValue(testKey);
+                prompt->accept();
+            }
+            else
+            {
+                unexpectedModal = true;
+                dialog->reject();
+            }
+        });
+        modalGuard.start(10);
+        manager.show();
+        const bool native = QGuiApplication::platformName() == u"windows";
+        if (native)
+        {
+            const auto metrics = manager.fontMetrics();
+            manager.resize(manager.minimumSizeHint() + QSize(8 * metrics.averageCharWidth(), 5 * metrics.lineSpacing()));
+            QVERIFY(QTest::qWaitForWindowExposed(&manager));
+        }
+        auto *list = manager.findChild<QListView *>();
+        QVERIFY(list && list->isVisible());
+        QTest::keyClick(list, Qt::Key_Return);
+        QTRY_COMPARE_WITH_TIMEOUT(errors.size(), 1, 5000);
+        QCOMPARE(connection.state(), Connection::State::Failed);
+        QCOMPARE(qvariant_cast<Connection::Failure>(errors.first().at(0)), Connection::Failure::TLSCertificate);
+        const QString reason = errors.first().at(1).toString();
+        QVERIFY2(reason.contains(u"TLS certificate verification failed:"), qPrintable(reason));
+        QVERIFY(synchronized.isEmpty());
+        QCOMPARE(server.connections, 1);
+        QCOMPARE(server.applicationReads, 0);
+        QVERIFY(suppliedCredential && !unexpectedModal);
+        QVERIFY(manager.isVisible() && list->isEnabled());
+        QVERIFY(list->currentIndex().data().toString().startsWith(profile.name));
+        const auto *summary = visibleLabelContaining(manager, u"TLS certificate verification failed.");
+        QVERIFY2(summary && !summary->text().contains(reason), qPrintable(reason));
+        auto *detailsButton = visibleButtonNamed(manager, u"Show certificate details");
+        QVERIFY(detailsButton && detailsButton->isEnabled());
+        auto *details = manager.findChild<QPlainTextEdit *>();
+        QVERIFY(details && !details->isVisible());
+
+        const auto tabTo = [&manager](const QWidget *widget)
+        {
+            for (int i = 0; (i < 12) && (manager.focusWidget() != widget); ++i)
+            {
+                if (auto *focused = manager.focusWidget())
+                    QTest::keyClick(focused, Qt::Key_Tab);
+                else
+                    return false;
+            }
+            return manager.focusWidget() == widget;
+        };
+        QVERIFY(tabTo(detailsButton));
+        QTest::keyClick(detailsButton, Qt::Key_Return);
+        QVERIFY(details->isVisible() && details->isReadOnly());
+        QVERIFY(details->toPlainText().contains(reason));
+        QVERIFY(details->toPlainText().contains(u"system's certificate trust settings"));
+        QVERIFY(!details->toPlainText().contains(testKey));
+        QVERIFY(!summary->text().contains(testKey));
+        if (native)
+        {
+            const auto fits = [&manager](const QWidget *widget)
+            {
+                return manager.rect().contains(QRect(widget->mapTo(&manager, QPoint()), widget->size()))
+                    && !widget->visibleRegion().isEmpty();
+            };
+            const auto *connectButton = visibleButtonNamed(manager, u"Connect");
+            QVERIFY(connectButton);
+            QTRY_VERIFY(fits(summary) && fits(detailsButton) && fits(details) && fits(connectButton));
+            QVERIFY(summary->height() >= summary->heightForWidth(summary->width()));
+            const auto *scrollBar = details->verticalScrollBar();
+            QTRY_VERIFY(scrollBar->maximum() > 0);
+            QVERIFY(tabTo(details));
+            QCOMPARE(scrollBar->value(), 0);
+            for (int page = 0; (page < scrollBar->maximum()) && (scrollBar->value() < scrollBar->maximum()); ++page)
+                QTest::keyClick(details, Qt::Key_PageDown);
+            QCOMPARE(scrollBar->value(), scrollBar->maximum());
+        }
+        QVERIFY(tabTo(detailsButton));
+        QTest::keyClick(detailsButton, Qt::Key_Space);
+        QVERIFY(!details->isVisible());
+        QTest::keyClick(detailsButton, Qt::Key_Return);
+        QVERIFY(details->isVisible());
+        QVERIFY(tabTo(list));
+        QTest::keyClick(list, Qt::Key_End);
+        QVERIFY(list->currentIndex().data().toString().startsWith(other.name));
+        QVERIFY(!detailsButton->isVisible() && !details->isVisible());
+        QVERIFY(!visibleLabelContaining(manager, u"TLS certificate verification failed."));
+        QTest::keyClick(list, Qt::Key_Escape);
+        QVERIFY(!manager.isVisible());
+
+        QTest::qWait(50);
+        QCOMPARE(errors.size(), 1);
+        QCOMPARE(server.connections, 1);
+        QCOMPARE(server.applicationReads, 0);
+        QCOMPARE(otherServer.requestCount, 0);
+        QVERIFY(!unexpectedModal);
+        QCOMPARE(readSettings(), originalSettings);
     }
     void managerCanCancelConnectionAttempt_data()
     {
