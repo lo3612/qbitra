@@ -276,6 +276,18 @@ private slots:
         const QRect before(bar->mapTo(&window, QPoint()), bar->size());
         window.statusBar()->showMessage(u"本地操作提示"_s);
         QTRY_VERIFY(bar->isVisible());
+        auto *summary = buttonNamed(*bar, u"Choose connection");
+        QLabel *status = nullptr;
+        for (auto *label : bar->findChildren<QLabel *>())
+            if (label->isVisible() && label->text() == u"Not configured"_s)
+                status = label;
+        QVERIFY(summary && status);
+        QTRY_VERIFY(!status->geometry().intersects(summary->geometry()));
+        int messageLabels = 0;
+        for (const auto *label : window.findChildren<QLabel *>())
+            if (label->isVisible() && label->text() == u"本地操作提示"_s)
+                ++messageLabels;
+        QCOMPARE(messageLabels, 1);
         QCOMPARE(QRect(bar->mapTo(&window, QPoint()), bar->size()), before);
         QVERIFY(showsMessage(window, u"本地操作提示"));
         window.statusBar()->showMessage(QString(500, u'长'));
