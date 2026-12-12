@@ -530,6 +530,7 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(m_servers->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this] { updateSelection(); });
     connect(m_connection, &Connection::stateChanged, this, &ConnectionManagerDialog::updateConnectionState);
+    connect(m_connection, &Connection::runtimeStateChanged, this, &ConnectionManagerDialog::refreshStatus);
     connect(m_connection, &Connection::initialSyncStarted, this, [this]
     {
         if (m_attempt)
@@ -638,9 +639,11 @@ bool Remote::ConnectionManagerDialog::reloadProfiles(QString preferredId, const 
     const bool recovering = !m_repository.loadError().isEmpty();
     if (!m_repository.reload())
     {
+        m_connection->updateProfileAvailability(std::nullopt, m_repository.loadError());
         showProfileLoadError();
         return false;
     }
+    m_connection->updateProfileAvailability(!m_repository.profiles().isEmpty());
     if (recovering && preferredId.isEmpty())
         preferredId = m_repository.recentProfileId();
     // Compare to the actual rejection snapshot; a write may already have updated the repository cache.
@@ -940,7 +943,11 @@ void Remote::ConnectionManagerDialog::refreshStatus()
             const auto rejected = m_reauthenticationErrors.constFind(profile->id);
             if (rejected != m_reauthenticationErrors.cend())
                 connectionStatus = rejected->message;
-            else if (m_activeProfileId == profile->id || m_connection->state() == Connection::State::Disconnected)
+            else if (m_connection->runtimeState().targetProfileId == profile->id
+                && !m_connection->runtimeState().errorMessage.isEmpty())
+                connectionStatus = m_connection->runtimeState().errorMessage;
+            else if (m_connection->runtimeState().targetProfileId == profile->id
+                || m_activeProfileId == profile->id || m_connection->state() == Connection::State::Disconnected)
                 connectionStatus = m_connectionStatus;
         }
     }
@@ -1098,6 +1105,7 @@ bool Remote::ConnectionManagerDialog::connectionOptions(ServerProfile &profile, 
         .autoReconnect = profile.autoReconnect
     };
     options.profileName = profile.name;
+    options.profileId = profile.id;
     return true;
 }
 void Remote::ConnectionManagerDialog::connectProfile(const bool reauthenticate)

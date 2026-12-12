@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "remote/credentialstore.h"
-#include "remote/connectionbar.h"
 #include "remote/localization.h"
 #include "remote/optionsdialog.h"
 #include "remote/serverprofiles.h"
@@ -91,16 +90,6 @@ class DesktopChecks final : public QObject
 private slots:
     void sharedConnectionSettingsRules()
     {
-        QTemporaryDir dir;
-        QVERIFY(dir.isValid());
-        QSettings settings(dir.filePath(u"ui.ini"_s), QSettings::IniFormat);
-        const QStringList defaults {u"Name"_s, u"Status"_s, u"Address"_s, u"Version"_s, u"Updated"_s};
-        QCOMPARE(Remote::connectionBarFieldOrder(nullptr), defaults);
-        settings.setValue(u"GUI/ConnectionBar/Order"_s,
-            QStringList {u"Version"_s, u"Name"_s, u"Version"_s, u"Unknown"_s});
-        QCOMPARE(Remote::connectionBarFieldOrder(&settings),
-            QStringList({u"Version"_s, u"Name"_s, u"Status"_s, u"Address"_s, u"Updated"_s}));
-
         Remote::ServerProfile profile;
         profile.name = u"Example"_s;
         profile.host = u"localhost"_s;

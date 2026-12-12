@@ -194,11 +194,17 @@ Remote::MainWindow::MainWindow(Connection *connection, QWidget *parent, QSetting
     createTransferView();
     createStatusBar();
     m_connectionBar = new ConnectionBar(connection, settings, m_statusBar);
-    m_statusBar->addWidget(m_connectionBar, 1);
-    connect(m_statusBar, &QStatusBar::messageChanged, this, [this](const QString &message)
-    {
-        m_connectionBar->setVisible(message.isEmpty() && m_connectionBar->shouldShow());
-    });
+    auto *connectionArea = new QWidget(m_statusBar);
+    auto *connectionLayout = new QHBoxLayout(connectionArea);
+    connectionLayout->setContentsMargins(0, 0, 0, 0);
+    connectionLayout->addWidget(m_connectionBar);
+    auto *temporaryMessage = new QLabel(connectionArea);
+    temporaryMessage->setTextFormat(Qt::PlainText);
+    temporaryMessage->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    temporaryMessage->setMinimumWidth(0);
+    connectionLayout->addWidget(temporaryMessage, 1);
+    m_statusBar->insertPermanentWidget(0, connectionArea, 1);
+    connect(m_statusBar, &QStatusBar::messageChanged, temporaryMessage, &QLabel::setText);
     connect(m_connectionBar, &ConnectionBar::manageRequested, this, &MainWindow::connectionRequested);
     connect(m_connectionBar, &ConnectionBar::profileRequested, this, &MainWindow::connectionProfileRequested);
     connect(m_connectionBar, &ConnectionBar::settingsChanged, this, &MainWindow::applyConnectionBarSettings);
@@ -1330,7 +1336,7 @@ void Remote::MainWindow::updateStatus()
     const QString identity = serverIdentity();
     if (!m_connection->serverUrl().isEmpty())
         m_lastServerIdentity = identity;
-    m_connectionBar->setVisible(m_connectionBar->shouldShow() && statusBar()->currentMessage().isEmpty());
+    m_connectionBar->setVisible(m_connectionBar->shouldShow());
     const bool disconnected = m_connection->state() == Connection::State::Disconnected;
     QString title = disconnected ? u"Qbitra"_s : m_connectionBar->detailedTitle()
         ? tr("Qbitra — %1 — qBittorrent %2 — %3").arg(identity, m_connection->applicationVersion(), status)

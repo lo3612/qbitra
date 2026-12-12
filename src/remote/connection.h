@@ -32,6 +32,7 @@ namespace Remote
     {
         QUrl baseUrl;
         QString profileName;
+        QString profileId;
         QString username;
         QString password;
         QString apiKey;
@@ -97,6 +98,17 @@ namespace Remote
         };
         Q_ENUM(Failure)
 
+        struct RuntimeState
+        {
+            QString targetProfileId;
+            QString errorMessage;
+            std::optional<bool> hasProfiles;
+            QString profileLoadError;
+        };
+
+        const RuntimeState &runtimeState() const;
+        void updateProfileAvailability(std::optional<bool> hasProfiles, const QString &error = {});
+
         explicit Connection(QObject *parent = nullptr);
         void connectToServer(ConnectionOptions options);
         void disconnectFromServer();
@@ -139,6 +151,7 @@ namespace Remote
         void cancelFileDownload(quint64 requestID);
 
     signals:
+        void runtimeStateChanged();
         void stateChanged(Remote::Connection::State state);
         void errorOccurred(Remote::Connection::Failure failure, const QString &message);
         // Sent before requesting the first sync of a handshake, not for steady-state polling.
@@ -200,6 +213,7 @@ namespace Remote
                                std::function<bool(QNetworkReply *)> stream = {});
         QString path(const QString &v2, const QString &legacy) const;
 
+        RuntimeState m_runtime;
         ConnectionOptions m_options;
         SyncStore m_store;
         QTimer m_pollTimer;
