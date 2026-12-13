@@ -37,11 +37,14 @@ namespace
 {
     QString connectionIconName(const Remote::Connection *connection)
     {
-        const QString status = connection->store()->serverState().value(u"connection_status"_s).toString();
-        if (connection->state() == Remote::Connection::State::Connected
-            && ((status == u"connected") || (status == u"firewalled")))
-            return status;
-        return u"disconnected"_s;
+        switch (connection->state())
+        {
+        case Remote::Connection::State::Connected: return u"connected"_s;
+        case Remote::Connection::State::Connecting:
+        case Remote::Connection::State::Authenticating:
+        case Remote::Connection::State::Reconnecting: return u"view-refresh"_s;
+        default: return u"disconnected"_s;
+        }
     }
 
 }
@@ -91,6 +94,13 @@ Remote::ConnectionBar::ConnectionBar(Connection *connection, QSettings *settings
         label->setMinimumWidth(1);
         label->installEventFilter(this);
     }
+    if (settings)
+    {
+        ServerProfileRepository repository(settings);
+        connection->updateProfileAvailability(repository.loadError().isEmpty()
+            ? std::optional<bool>(!repository.profiles().isEmpty()) : std::nullopt, repository.loadError());
+    }
+    connect(connection, &Connection::runtimeStateChanged, this, &ConnectionBar::updatePresentation);
     connect(connection, &Connection::stateChanged, this, [this] { updatePresentation(); });
     connect(connection->store(), &SyncStore::changed, this, &ConnectionBar::updatePresentation);
     connect(connection, &Connection::sessionReset, this, [this]
@@ -108,30 +118,26 @@ Remote::ConnectionBar::ConnectionBar(Connection *connection, QSettings *settings
 
 QString Remote::ConnectionBar::statusText() const
 {
-    if (!m_lastSync.isValid())
-    {
-        if (m_connection->state() == Connection::State::Reconnecting) return tr("Reconnecting...");
-        if (m_connection->state() == Connection::State::AuthenticationRequired) return tr("Authentication required");
-        if (m_connection->state() == Connection::State::Failed) return tr("Connection failed");
-    }
     switch (m_connection->state())
     {
     case Connection::State::Connected: return tr("Connected");
-    case Connection::State::Connecting: return tr("Connecting...");
-    case Connection::State::Authenticating: return tr("Authenticating...");
-    case Connection::State::Reconnecting: return tr("Reconnecting - cached data");
-    case Connection::State::AuthenticationRequired: return tr("Authentication required - cached data");
-    case Connection::State::Failed: return tr("Connection failed - cached data");
-    case Connection::State::Disconnected: return {};
+    case Connection::State::Connecting:
+    case Connection::State::Authenticating:
+    case Connection::State::Reconnecting: return tr("Connecting");
+    case Connection::State::AuthenticationRequired:
+    case Connection::State::Failed: return tr("Not connected");
+    case Connection::State::Disconnected:
+        return m_connection->runtimeState().hasProfiles == std::optional<bool>(false)
+            ? tr("Not configured") : tr("Not connected");
     }
-    return {};
+    return tr("Not connected");
 }
 
 QString Remote::ConnectionBar::serverStatusText() const
 {
     if (m_connection->state() != Connection::State::Connected)
         return tr("Unavailable");
-    const QString status = connectionIconName(m_connection);
+    const QString status = m_connection->store()->serverState().value(u"connection_status"_s).toString();
     if (status == u"connected") return tr("Online");
     if (status == u"firewalled") return tr("No direct incoming connections");
     return tr("Not listening for incoming connections");
@@ -139,8 +145,15 @@ QString Remote::ConnectionBar::serverStatusText() const
 
 QString Remote::ConnectionBar::displayName() const
 {
+    const QString id = m_connection->runtimeState().targetProfileId;
+    if (m_settings && !id.isEmpty())
+    {
+        ServerProfileRepository repository(m_settings);
+        if (const auto profile = repository.profile(id))
+            return profile->name;
+    }
     if (m_connection->state() == Connection::State::Disconnected)
-        return tr("No connection");
+        return tr("Choose connection");
     return m_lastName.isEmpty() ? tr("Choose connection") : m_lastName;
 }
 
@@ -169,7 +182,12 @@ void Remote::ConnectionBar::updatePresentation()
         m_lastAddress = m_connection->serverUrl().toDisplayString();
         m_lastName = m_connection->serverDisplayName();
     }
-    setThemedIcon(m_server, connectionIconName(m_connection));
+    const QString iconName = connectionIconName(m_connection);
+    if (m_iconName != iconName)
+    {
+        m_iconName = iconName;
+        setThemedIcon(m_server, iconName);
+    }
     const QString name = displayName();
     m_server->setAccessibleName(name);
     // Measure the complete name before rendering an elided version.
@@ -207,7 +225,7 @@ void Remote::ConnectionBar::updatePresentation()
     const QString tooltip = u"<qt>"_s + details.toHtmlEscaped().replace(u'\n', u"<br/>"_s) + u"</qt>"_s;
     setToolTip(tooltip);
     m_server->setToolTip(tooltip);
-    const QStringList order = connectionBarFieldOrder(m_settings);
+    const QStringList order {u"Name"_s, u"Status"_s, u"Address"_s, u"Version"_s, u"Updated"_s};
     const QMap<QString, QWidget *> fields {{u"Name"_s, m_server}, {u"Status"_s, m_status},
         {u"Address"_s, m_address}, {u"Version"_s, m_version}, {u"Updated"_s, m_updated}};
     if (m_fieldOrder != order)
@@ -240,6 +258,8 @@ QSize Remote::ConnectionBar::sizeHint() const
     int width = minimumSizeHint().width();
     const auto shown = [this](const QString &key, const bool fallback)
     {
+        if (key == u"Name" || key == u"Status")
+            return true;
         return m_settings ? m_settings->value(u"GUI/ConnectionBar/"_s + key, fallback).toBool() : fallback;
     };
     if (shown(u"Name"_s, true))
@@ -273,6 +293,8 @@ void Remote::ConnectionBar::updateAdaptiveFields()
     };
     const auto requested = [this](const QString &key, const bool fallback)
     {
+        if (key == u"Name" || key == u"Status")
+            return true;
         return m_settings ? m_settings->value(u"GUI/ConnectionBar/"_s + key, fallback).toBool() : fallback;
     };
     QList<Field> fields;

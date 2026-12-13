@@ -59,6 +59,7 @@ namespace Remote
         Connection *m_connection;
         QSettings *m_settings;
         QDateTime m_lastSync;
+        QString m_iconName;
         QString m_lastName;
         QString m_lastAddress;
         QToolButton *m_server;

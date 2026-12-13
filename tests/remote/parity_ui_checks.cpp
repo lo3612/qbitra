@@ -123,7 +123,23 @@ public:
     QByteArray toggled;
     bool deferPreferences = false;
     bool failVersion = false;
+    bool deferSync = false;
+    QByteArray incomingStatus = "connected";
+    QList<QPointer<QTcpSocket>> pendingSync;
     int syncRequests = 0;
+
+    void finishSynchronization()
+    {
+        deferSync = false;
+        for (const auto &socket : std::exchange(pendingSync, {}))
+            if (socket) respond(socket, synchronizationReply());
+    }
+
+    QByteArray synchronizationReply() const
+    {
+        return QByteArray(R"({"rid":1,"full_update":true,"torrents":{"%1":{"name":"Enabled","state":"downloading","seq_dl":true},"%2":{"name":"Disabled","state":"downloading","seq_dl":false}},"server_state":{"connection_status":"%3"}})")
+            .replace("%1", first).replace("%2", second).replace("%3", incomingStatus);
+    }
     QList<QPointer<QTcpSocket>> pendingPreferences;
 
     bool respondPreferences(const qsizetype index, const QByteArray &reply)
@@ -174,7 +190,12 @@ public:
                     if (path.endsWith("/sync/maindata"))
                     {
                         ++syncRequests;
-                        reply = QByteArray(R"({"rid":1,"full_update":true,"torrents":{"%1":{"name":"Enabled","state":"downloading","seq_dl":true},"%2":{"name":"Disabled","state":"downloading","seq_dl":false}},"server_state":{}})").replace("%1", first).replace("%2", second);
+                        if (deferSync)
+                        {
+                            pendingSync.append(socket);
+                            return;
+                        }
+                        reply = synchronizationReply();
                     }
                     if (path.endsWith("/torrents/toggleSequentialDownload"))
                     {
@@ -205,6 +226,225 @@ class ParityChecks : public QObject
     Q_OBJECT
 
 private slots:
+    void connectionSummaryShowsConfigurationState_data()
+    {
+        QTest::addColumn<QString>("language");
+        QTest::newRow("english") << u"en"_s;
+        QTest::newRow("chinese") << u"zh_CN"_s;
+    }
+
+    void connectionSummaryShowsConfigurationState()
+    {
+        QFETCH(QString, language);
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(language));
+        const bool chinese = language == u"zh_CN";
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        settings.setValue(u"GUI/ConnectionBar/Name"_s, false);
+        settings.setValue(u"GUI/ConnectionBar/Status"_s, false);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, chinese ? u"未配置" : u"Not configured"));
+        QVERIFY(buttonNamed(*bar, chinese ? u"选择连接" : u"Choose connection"));
+
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Loopback"_s, .host = u"127.0.0.1"_s,
+            .authentication = Remote::Authentication::ApiKey, .rememberCredentials = false};
+        QString error;
+        QVERIFY2(repository.saveProfile(profile, {}, &error), qPrintable(error));
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        QTRY_VERIFY(showsMessage(*bar, chinese ? u"未连接" : u"Not connected"));
+        QVERIFY(buttonNamed(*bar, chinese ? u"选择连接" : u"Choose connection"));
+    }
+
+    void connectionSummarySurvivesTemporaryMessages()
+    {
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Not configured"));
+        const QRect before(bar->mapTo(&window, QPoint()), bar->size());
+        window.statusBar()->showMessage(u"本地操作提示"_s);
+        QTRY_VERIFY(bar->isVisible());
+        auto *summary = buttonNamed(*bar, u"Choose connection");
+        QLabel *status = nullptr;
+        for (auto *label : bar->findChildren<QLabel *>())
+            if (label->isVisible() && label->text() == u"Not configured"_s)
+                status = label;
+        QVERIFY(summary && status);
+        QTRY_VERIFY(!status->geometry().intersects(summary->geometry()));
+        int messageLabels = 0;
+        for (const auto *label : window.findChildren<QLabel *>())
+            if (label->isVisible() && label->text() == u"本地操作提示"_s)
+                ++messageLabels;
+        QCOMPARE(messageLabels, 1);
+        QCOMPARE(QRect(bar->mapTo(&window, QPoint()), bar->size()), before);
+        QVERIFY(showsMessage(window, u"本地操作提示"));
+        window.statusBar()->showMessage(QString(500, u'长'));
+        QCoreApplication::processEvents();
+        QVERIFY(showsMessage(*bar, u"Not configured"));
+        QCOMPARE(QRect(bar->mapTo(&window, QPoint()), bar->size()), before);
+        window.statusBar()->clearMessage();
+        QCoreApplication::processEvents();
+        QCOMPARE(QRect(bar->mapTo(&window, QPoint()), bar->size()), before);
+    }
+
+    void connectionSummaryRetainsAttemptedProfile()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        server.deferSync = true;
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Target fixture"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        QString error;
+        QVERIFY2(repository.saveProfile(profile, {}, &error), qPrintable(error));
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        {
+            Remote::ConnectionManagerDialog manager(&connection, &settings);
+            manager.show();
+            QTimer credentials;
+            connect(&credentials, &QTimer::timeout, &manager, []
+            {
+                if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+                {
+                    prompt->setTextValue(u"fixture-token"_s);
+                    prompt->accept();
+                }
+            });
+            credentials.start(10);
+            auto *start = buttonNamed(manager, u"Connect");
+            QVERIFY(start);
+            QTest::mouseClick(start, Qt::LeftButton);
+            QTRY_VERIFY(!server.pendingSync.isEmpty());
+            QVERIFY(showsMessage(*bar, u"Connecting"));
+            QVERIFY(buttonNamed(*bar, u"Target fixture"));
+            QVERIFY(connection.state() != Remote::Connection::State::Connected);
+            server.finishSynchronization();
+            QTRY_VERIFY(!manager.isVisible());
+        }
+        QVERIFY(showsMessage(*bar, u"Connected"));
+        QVERIFY(buttonNamed(*bar, u"Target fixture"));
+        auto *serverButton = buttonNamed(*bar, u"Target fixture");
+        QVERIFY(chooseMenuAction(u"Disconnect", [&] { QTest::mouseClick(serverButton, Qt::LeftButton); }));
+        QTRY_VERIFY(showsMessage(*bar, u"Not connected"));
+        QTRY_VERIFY(buttonNamed(*bar, u"Target fixture"));
+    }
+
+    void connectionSummaryIgnoresIncomingConnectivity()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        Remote::ConnectionOptions options {.baseUrl = QUrl(u"http://127.0.0.1:%1"_s.arg(server.serverPort())),
+            .profileName = u"Incoming fixture"_s, .apiKey = u"fixture-token"_s, .pollIntervalMs = 60000};
+        connection.connectToServer(options);
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        auto *target = buttonNamed(*bar, u"Incoming fixture");
+        QVERIFY(target && !target->icon().isNull());
+        const qint64 connectedIcon = target->icon().cacheKey();
+        QSignalSpy synchronized(&connection, &Remote::Connection::synchronized);
+        for (const QByteArray &incoming : {QByteArray("firewalled"), QByteArray("disconnected")})
+        {
+            server.incomingStatus = incoming;
+            synchronized.clear();
+            connection.refresh();
+            QTRY_VERIFY(!synchronized.isEmpty());
+            QVERIFY(showsMessage(*bar, u"Connected"));
+            QCOMPARE(target->icon().cacheKey(), connectedIcon);
+        }
+    }
+
+    void connectionSummarySharesFailureAcrossWindows()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        server.failVersion = true;
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Failed target"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        QString error;
+        QVERIFY2(repository.saveProfile(profile, {}, &error), qPrintable(error));
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        QSignalSpy failures(&connection, &Remote::Connection::errorOccurred);
+        Remote::ConnectionOptions options {.baseUrl = QUrl(Remote::serverProfileEndpoint(profile)),
+            .profileName = profile.name, .profileId = profile.id, .apiKey = u"fixture-token"_s,
+            .autoReconnect = false};
+        connection.connectToServer(options);
+        QTRY_VERIFY(!failures.isEmpty());
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar && showsMessage(*bar, u"Not connected"));
+        QTRY_VERIFY(buttonNamed(*bar, u"Failed target"));
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        manager.show();
+        const QString reason = failures.first().at(1).toString();
+        QVERIFY(!reason.isEmpty());
+        QVERIFY(showsMessage(manager, reason));
+    }
+
+    void connectionSummarySharesAttemptAcrossWindows()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        server.deferSync = true;
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Shared target"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        QString error;
+        QVERIFY2(repository.saveProfile(profile, {}, &error), qPrintable(error));
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        Remote::ConnectionOptions options {.baseUrl = QUrl(Remote::serverProfileEndpoint(profile)),
+            .profileName = profile.name, .profileId = profile.id, .apiKey = u"fixture-token"_s,
+            .autoReconnect = false};
+        connection.connectToServer(options);
+        QTRY_VERIFY(!server.pendingSync.isEmpty());
+        Remote::ConnectionManagerDialog observer(&connection, &settings);
+        observer.show();
+        QVERIFY(showsMessage(observer, u"Connecting…"));
+        server.finishSynchronization();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        QVERIFY(showsMessage(observer, u"Connected and synchronized."));
+    }
+
     void connectionManagerOffersKeyboardProfileActions()
     {
         Server server;
@@ -454,6 +694,10 @@ private slots:
         if (!restoreProfile)
             breakProfile();
         Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
         QSignalSpy attempts(&connection, &Remote::Connection::stateChanged);
         int modalDialogs = 0;
         bool corruptedDuringEdit = false;
@@ -507,6 +751,8 @@ private slots:
         QCOMPARE(modalDialogs, 0);
         QVERIFY(manager.isVisible());
         QVERIFY(showsMessage(manager, u"Unable to read connection profiles."));
+        QVERIFY(showsMessage(*bar, u"Not connected"));
+        QVERIFY(!showsMessage(*bar, u"Not configured"));
         QVERIFY(!showsMessage(manager, u"No saved connections yet."));
         QVERIFY(!list->isVisible());
         QVERIFY(!connectButton->isEnabled());

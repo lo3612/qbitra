@@ -229,6 +229,11 @@ Remote::Connection::Connection(QObject *parent)
     m_retryTimer.setSingleShot(true);
     connect(&m_pollTimer, &QTimer::timeout, this, &Connection::refresh);
     connect(&m_retryTimer, &QTimer::timeout, this, &Connection::beginHandshake);
+    connect(this, &Connection::errorOccurred, this, [this](const Failure, const QString &message)
+    {
+        m_runtime.errorMessage = message;
+        emit runtimeStateChanged();
+    });
 }
 
 Remote::Connection::Failure Remote::Connection::Response::failure() const
@@ -307,7 +312,10 @@ void Remote::Connection::connectToServer(ConnectionOptions options)
     {
         disconnectFromServer();
     }
+    m_runtime.targetProfileId = options.profileId;
+    m_runtime.errorMessage.clear();
     m_options = std::move(options);
+    emit runtimeStateChanged();
     m_options.requestTimeoutMs = std::max(1, m_options.requestTimeoutMs);
     m_options.maxReconnectAttempts = std::max(0, m_options.maxReconnectAttempts);
     m_retryDelayMs = std::clamp(m_options.retryDelayMs, 1, 30000);
@@ -342,6 +350,20 @@ void Remote::Connection::disconnectFromServer()
     m_store.reset();
     setState(State::Disconnected);
     emit sessionReset();
+}
+
+const Remote::Connection::RuntimeState &Remote::Connection::runtimeState() const
+{
+    return m_runtime;
+}
+
+void Remote::Connection::updateProfileAvailability(const std::optional<bool> hasProfiles, const QString &error)
+{
+    if (m_runtime.hasProfiles == hasProfiles && m_runtime.profileLoadError == error)
+        return;
+    m_runtime.hasProfiles = hasProfiles;
+    m_runtime.profileLoadError = error;
+    emit runtimeStateChanged();
 }
 
 Remote::Connection::State Remote::Connection::state() const
@@ -400,7 +422,10 @@ void Remote::Connection::setState(const State state)
     if (m_state == state)
         return;
     m_state = state;
+    if (state == State::Connected || state == State::Disconnected)
+        m_runtime.errorMessage.clear();
     emit stateChanged(state);
+    emit runtimeStateChanged();
 }
 
 QString Remote::Connection::path(const QString &v2, const QString &legacy) const

@@ -4080,6 +4080,18 @@ The inputs have been kept. Check the remote task list before submitting again; s
     <context>
         <name>Remote::ConnectionBar</name>
         <message>
+            <source>Not configured</source>
+            <translation>未配置</translation>
+        </message>
+        <message>
+            <source>Connecting</source>
+            <translation>连接中</translation>
+        </message>
+        <message>
+            <source>Not connected</source>
+            <translation>未连接</translation>
+        </message>
+        <message>
             <source>More...</source>
             <translation>更多…</translation>
         </message>
