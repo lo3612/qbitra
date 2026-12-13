@@ -36,6 +36,7 @@
 #include <QVersionNumber>
 #include "connection.h"
 #include "optionspathplaceholder.h"
+#include "sensitiveinfo.h"
 #include "serverpreferences.h"
 #include "torrentoptionlabels.h"
 using namespace Qt::Literals::StringLiterals;
@@ -755,7 +756,8 @@ void Remote::ServerPreferencesEditor::display(const QJsonObject &preferences)
         {
             const QString hint = m_initial.contains(binding.key) ? QString()
                 : !preferences.contains(binding.key)
-                    ? tr("qBittorrent %1 does not provide this option.").arg(m_connection->applicationVersion())
+                    ? tr("qBittorrent %1 does not provide this option.").arg(
+                        redactSensitiveInfo(m_connection->applicationVersion()))
                     : tr("The server did not return a usable value.");
             binding.control->setToolTip(hint);
             for (QLabel *label : m_owner->findChildren<QLabel *>())

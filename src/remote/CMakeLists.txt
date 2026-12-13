@@ -28,6 +28,8 @@ add_library(qbt_remote STATIC
     sharingpreferences.h
     syncstore.cpp
     syncstore.h
+    sensitiveinfo.cpp
+    sensitiveinfo.h
     serverpreferences.cpp serverpreferences.h
     speedhistory.cpp
     speedhistory.h
@@ -99,6 +101,7 @@ if (REMOTE_CONNECTION_UI)
         qbitra_legal.qrc
         "${CMAKE_CURRENT_BINARY_DIR}/qbitra_translations.qrc"
         connectionbar.cpp connectionbar.h
+        connectionpanel.cpp connectionpanel.h
         connectionmanagerdialog.cpp connectionmanagerdialog.h
         serverprofiledelegate.cpp serverprofiledelegate.h
         labeldialog.cpp labeldialog.h

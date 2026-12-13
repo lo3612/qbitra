@@ -1077,17 +1077,12 @@ private slots:
         QVERIFY(bar);
         auto *serverButton = bar->findChild<QToolButton *>();
         QVERIFY(serverButton && serverButton->isVisible());
-        auto *menu = serverButton->menu();
-        QVERIFY(menu);
-        menu->popup(serverButton->mapToGlobal(QPoint(0, serverButton->height())));
-        for (auto *action : menu->actions())
-        {
-            if (action->text() == u"Manage connections...")
-            {
-                QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier, menu->actionGeometry(action).center());
-                break;
-            }
-        }
+        QTest::mouseClick(serverButton, Qt::LeftButton);
+        auto *panel = window.findChild<QWidget *>(u"connectionPanel"_s);
+        QVERIFY(panel && panel->isVisible());
+        auto *manage = visibleButtonNamed(*panel, u"Manage connections...");
+        QVERIFY(manage);
+        QTest::mouseClick(manage, Qt::LeftButton);
         QTRY_VERIFY(manager.isVisible());
         auto *list = manager.findChild<QListView *>();
         auto *filter = manager.findChild<QLineEdit *>();

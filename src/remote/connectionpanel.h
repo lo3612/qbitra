@@ -1,0 +1,82 @@
+// SPDX-FileCopyrightText: Copyright (C) 2026 lo3612
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 lo3612
+// The retained qBittorrent OpenSSL linking exception applies; see COPYING.
+
+#pragma once
+
+#include <QDateTime>
+#include <QFrame>
+
+class QEvent;
+class QHideEvent;
+class QLabel;
+class QPushButton;
+class QToolButton;
+class QWidget;
+
+namespace Remote
+{
+    class Connection;
+    class ConnectionBar;
+
+    // A non-modal panel shared by the summary and the fixed menu entry.
+    class ConnectionPanel final : public QFrame
+    {
+        Q_OBJECT
+        Q_DISABLE_COPY_MOVE(ConnectionPanel)
+
+    public:
+        ConnectionPanel(ConnectionBar *bar, Connection *connection, QWidget *parent = nullptr);
+
+        void refresh();
+        void showNear(const QRect &anchorGlobal, QWidget *anchorWidget = nullptr);
+        void dismiss();
+        bool detailsExpanded() const;
+
+    signals:
+        void manageRequested();
+        void disconnectRequested();
+
+    protected:
+        bool eventFilter(QObject *watched, QEvent *event) override;
+        void hideEvent(QHideEvent *event) override;
+
+    private:
+        void setDetailsExpanded(bool expanded);
+        void reposition();
+        void copyAddress();
+        void copyDiagnostics();
+        QString endpointText() const;
+        QString dataStatusText() const;
+        QString lastSyncText() const;
+        QString incomingStatusText() const;
+        QString technicalErrorText() const;
+
+        ConnectionBar *m_bar;
+        Connection *m_connection;
+        QRect m_anchor;
+        QWidget *m_anchorWidget = nullptr;
+        QLabel *m_name;
+        QLabel *m_endpoint;
+        QLabel *m_status;
+        QLabel *m_dataStatus;
+        QLabel *m_lastSync;
+        QLabel *m_error;
+        QToolButton *m_details;
+        QWidget *m_detailsBody;
+        QLabel *m_transport;
+        QLabel *m_applicationVersion;
+        QLabel *m_apiVersion;
+        QLabel *m_incoming;
+        QLabel *m_interval;
+        QLabel *m_detailsLastSync;
+        QLabel *m_problemTitle;
+        QLabel *m_problem;
+        QPushButton *m_manage;
+        QPushButton *m_copyAddress;
+        QPushButton *m_copyDiagnostics;
+        QPushButton *m_disconnect;
+        QPushButton *m_close;
+    };
+}

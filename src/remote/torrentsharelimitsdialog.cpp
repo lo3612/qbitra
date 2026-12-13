@@ -28,6 +28,7 @@
 
 #include "branding.h"
 #include "connection.h"
+#include "sensitiveinfo.h"
 #include "ui_torrentsharelimitswidget.h"
 
 using namespace Qt::Literals::StringLiterals;
@@ -510,7 +511,8 @@ void Remote::TorrentShareLimitsDialog::handleRead(const QJsonValue &value)
             displayMixedFields(values);
     }
     if (!supported())
-        m_status->setText(tr("Read-only: qBittorrent %1 does not support this feature.").arg(m_connection->applicationVersion()));
+        m_status->setText(tr("Read-only: qBittorrent %1 does not support this feature.").arg(
+            redactSensitiveInfo(m_connection->applicationVersion())));
     else if (!m_baseline)
         m_status->setText(batch ? tr("Read-only: one or more selected torrents are missing or have invalid sharing values.")
             : tr("Read-only: the target is missing or its sharing fields are incomplete, invalid or unknown."));

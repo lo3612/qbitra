@@ -72,6 +72,7 @@
 #include "labeldialog.h"
 #include "rsswidget.h"
 #include "searchwidget.h"
+#include "sensitiveinfo.h"
 #include "servercookiesdialog.h"
 #include "servercapabilitiesdialog.h"
 #include "statsdialog.h"
@@ -269,12 +270,12 @@ Remote::MainWindow::MainWindow(Connection *connection, QWidget *parent, QSetting
         if (m_issuingCommand)
             m_submissionRejected = true;
         if (m_pending.remove(id) || m_issuingCommand)
-            statusBar()->showMessage(message);
+            statusBar()->showMessage(redactSensitiveInfo(message));
         updateActions();
     });
     connect(connection, &Connection::errorOccurred, this, [this](Connection::Failure, const QString &message)
     {
-        statusBar()->showMessage(message);
+        statusBar()->showMessage(redactSensitiveInfo(message));
     });
     connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, [this]
     {
@@ -1132,6 +1133,28 @@ void Remote::MainWindow::bindActions()
         }
     });
     bindView(m_ui->actionShowStatusbar, statusBar());
+    m_connectionAction = new QAction(tr("Connection"), this);
+    m_connectionAction->setObjectName(u"actionConnection"_s);
+    m_ui->menuFile->insertAction(m_ui->actionOpen, m_connectionAction);
+    m_ui->menuFile->insertSeparator(m_ui->actionOpen);
+    connect(m_connectionAction, &QAction::triggered, this, [this]
+    {
+        // Anchor on whichever entry is actually available: the open menu item,
+        // the visible summary, or the menu bar itself.
+        QPoint anchor;
+        const QRect actionRect = m_ui->menuFile->actionGeometry(m_connectionAction);
+        if (m_ui->menuFile->isVisible() && actionRect.isValid())
+            anchor = m_ui->menuFile->mapToGlobal(actionRect.center());
+        else if (m_connectionBar->isVisible())
+            anchor = m_connectionBar->mapToGlobal(QPoint(0, 0));
+        else if (auto *fileAction = m_ui->menuFile->menuAction();
+            fileAction && menuBar()->isVisible() && menuBar()->actionGeometry(fileAction).isValid())
+            anchor = menuBar()->mapToGlobal(menuBar()->actionGeometry(fileAction).center());
+        else
+            anchor = menuBar()->isVisible() ? menuBar()->mapToGlobal(QPoint(menuBar()->width(), menuBar()->height()))
+                : frameGeometry().topLeft() + QPoint(width() / 2, height() / 3);
+        m_connectionBar->showPanelAt(anchor);
+    });
     m_connectionBarToggle = new QAction(tr("Connection bar"), this);
     m_connectionBarToggle->setObjectName(u"actionConnectionBar"_s);
     m_connectionBarToggle->setCheckable(true);
@@ -1286,7 +1309,8 @@ void Remote::MainWindow::updateActions()
         const bool supported = connected && profile && profile->supports(feature);
         action->setEnabled(supported);
         action->setToolTip(supported ? action->text().remove(u'&')
-            : connected ? tr("qBittorrent %1 does not support this feature.").arg(m_connection->applicationVersion())
+            : connected ? tr("qBittorrent %1 does not support this feature.").arg(
+                redactSensitiveInfo(m_connection->applicationVersion()))
                         : tr("Connect to a server to use this feature."));
         if (!supported && action->isCheckable())
             action->setChecked(false);
@@ -1339,7 +1363,8 @@ void Remote::MainWindow::updateStatus()
     m_connectionBar->setVisible(m_connectionBar->shouldShow());
     const bool disconnected = m_connection->state() == Connection::State::Disconnected;
     QString title = disconnected ? u"Qbitra"_s : m_connectionBar->detailedTitle()
-        ? tr("Qbitra — %1 — qBittorrent %2 — %3").arg(identity, m_connection->applicationVersion(), status)
+        ? tr("Qbitra — %1 — qBittorrent %2 — %3").arg(identity,
+            redactSensitiveInfo(m_connection->applicationVersion()), status)
         : tr("Qbitra - %1").arg(m_connectionBar->displayName());
     if (!disconnected && !m_connectionBar->detailedTitle() && m_connection->state() != Connection::State::Connected)
         title += u" - "_s + status;
@@ -1354,7 +1379,7 @@ void Remote::MainWindow::updateStatus()
         title = tr("[D: %1, U: %2] %3", "D = Download; U = Upload; %3 is the rest of the window title")
             .arg(speed(u"dl_info_speed"_s), speed(u"up_info_speed"_s), title);
     }
-    setWindowTitle(title);
+    setWindowTitle(redactSensitiveInfo(title));
 }
 
 void Remote::MainWindow::applyConnectionBarSettings()
@@ -2252,7 +2277,8 @@ void Remote::MainWindow::activateTorrent(const QModelIndex &index)
             dialog.exec();
         }
         else
-            statusBar()->showMessage(tr("qBittorrent %1 does not support this feature.").arg(m_connection->applicationVersion()));
+            statusBar()->showMessage(tr("qBittorrent %1 does not support this feature.").arg(
+                redactSensitiveInfo(m_connection->applicationVersion())));
     }
     else if (action == u"toggle")
     {

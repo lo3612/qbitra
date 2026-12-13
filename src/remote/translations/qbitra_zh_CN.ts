@@ -4333,6 +4333,189 @@ The inputs have been kept. Check the remote task list before submitting again; s
         </message>
     </context>
     <context>
+        <name>Remote::ConnectionPanel</name>
+        <message>
+            <source>Connection</source>
+            <translation>连接</translation>
+        </message>
+        <message>
+            <source>Manage connections...</source>
+            <translation>管理连接…</translation>
+        </message>
+        <message>
+            <source>Copy address</source>
+            <translation>复制地址</translation>
+        </message>
+        <message>
+            <source>Copy diagnostic info</source>
+            <translation>复制诊断信息</translation>
+        </message>
+        <message>
+            <source>Disconnect</source>
+            <translation>断开连接</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>关闭</translation>
+        </message>
+        <message>
+            <source>Connection status:</source>
+            <translation>连接状态：</translation>
+        </message>
+        <message>
+            <source>Data status:</source>
+            <translation>数据状态：</translation>
+        </message>
+        <message>
+            <source>Last synchronized:</source>
+            <translation>上次同步：</translation>
+        </message>
+        <message>
+            <source>Technical details</source>
+            <translation>技术详情</translation>
+        </message>
+        <message>
+            <source>Transport:</source>
+            <translation>传输协议：</translation>
+        </message>
+        <message>
+            <source>qBittorrent version:</source>
+            <translation>qBittorrent 版本：</translation>
+        </message>
+        <message>
+            <source>WebAPI version:</source>
+            <translation>WebAPI 版本：</translation>
+        </message>
+        <message>
+            <source>Remote incoming connectivity:</source>
+            <translation>远端入站状态：</translation>
+        </message>
+        <message>
+            <source>Refresh interval:</source>
+            <translation>刷新间隔：</translation>
+        </message>
+        <message>
+            <source>Problem:</source>
+            <translation>问题：</translation>
+        </message>
+        <message>
+            <source>No connection</source>
+            <translation>没有连接</translation>
+        </message>
+        <message>
+            <source>No address available</source>
+            <translation>暂无可用地址</translation>
+        </message>
+        <message>
+            <source>Data ready</source>
+            <translation>数据就绪</translation>
+        </message>
+        <message>
+            <source>Synchronizing data</source>
+            <translation>正在同步数据</translation>
+        </message>
+        <message>
+            <source>Waiting for data — showing cached tasks</source>
+            <translation>等待数据 — 显示缓存任务</translation>
+        </message>
+        <message>
+            <source>Waiting for data</source>
+            <translation>等待数据</translation>
+        </message>
+        <message>
+            <source>Not updated — showing cached tasks</source>
+            <translation>暂未更新 — 显示缓存任务</translation>
+        </message>
+        <message>
+            <source>Data unavailable</source>
+            <translation>数据不可用</translation>
+        </message>
+        <message>
+            <source>Not synchronized</source>
+            <translation>尚未同步</translation>
+        </message>
+        <message>
+            <source>Unknown</source>
+            <translation>未知</translation>
+        </message>
+        <message>
+            <source>Normal</source>
+            <translation>正常</translation>
+        </message>
+        <message>
+            <source>Restricted — no direct incoming connections</source>
+            <translation>受限 — 无直接传入连接</translation>
+        </message>
+        <message>
+            <source>Not listening for incoming connections</source>
+            <translation>未监听传入连接</translation>
+        </message>
+        <message>
+            <source>N/A</source>
+            <translation>不可用</translation>
+        </message>
+        <message>
+            <source>HTTPS (TLS)</source>
+            <translation>HTTPS（TLS）</translation>
+        </message>
+        <message>
+            <source>HTTP (unencrypted)</source>
+            <translation>HTTP（未加密）</translation>
+        </message>
+        <message>
+            <source>%1 ms</source>
+            <translation>%1 毫秒</translation>
+        </message>
+        <message>
+            <source>Connection: %1</source>
+            <translation>连接：%1</translation>
+        </message>
+        <message>
+            <source>Server address: %1</source>
+            <translation>服务器地址：%1</translation>
+        </message>
+        <message>
+            <source>Not available</source>
+            <translation>不可用</translation>
+        </message>
+        <message>
+            <source>Connection status: %1</source>
+            <translation>连接状态：%1</translation>
+        </message>
+        <message>
+            <source>Data status: %1</source>
+            <translation>数据状态：%1</translation>
+        </message>
+        <message>
+            <source>Transport: %1</source>
+            <translation>传输协议：%1</translation>
+        </message>
+        <message>
+            <source>qBittorrent version: %1</source>
+            <translation>qBittorrent 版本：%1</translation>
+        </message>
+        <message>
+            <source>WebAPI version: %1</source>
+            <translation>WebAPI 版本：%1</translation>
+        </message>
+        <message>
+            <source>Remote incoming connectivity: %1</source>
+            <translation>远端入站状态：%1</translation>
+        </message>
+        <message>
+            <source>Refresh interval: %1</source>
+            <translation>刷新间隔：%1</translation>
+        </message>
+        <message>
+            <source>Last synchronized: %1</source>
+            <translation>上次同步：%1</translation>
+        </message>
+        <message>
+            <source>Problem: %1</source>
+            <translation>问题：%1</translation>
+        </message>
+    </context>
+    <context>
         <name>Remote::ConnectionManagerDialog</name>
         <message>
             <source>Switching server</source>
@@ -5065,6 +5248,10 @@ Check the synchronized server state before submitting again. No automatic retry 
     </context>
     <context>
         <name>Remote::MainWindow</name>
+        <message>
+            <source>Connection</source>
+            <translation>连接</translation>
+        </message>
         <message>
             <source>Restart Qbitra</source>
             <translation>重启 Qbitra</translation>

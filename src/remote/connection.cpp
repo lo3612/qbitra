@@ -26,6 +26,7 @@
 #include "queuepreferences.h"
 #include "requestbuilder.h"
 #include "resourceoperations.h"
+#include "sensitiveinfo.h"
 #include "sharingpreferences.h"
 #include "serverpreferences.h"
 
@@ -231,7 +232,9 @@ Remote::Connection::Connection(QObject *parent)
     connect(&m_retryTimer, &QTimer::timeout, this, &Connection::beginHandshake);
     connect(this, &Connection::errorOccurred, this, [this](const Failure, const QString &message)
     {
-        m_runtime.errorMessage = message;
+        // Keep one sanitized copy for every consumer: the panel, the
+        // connection manager and any later diagnostic export.
+        m_runtime.errorMessage = Remote::redactSensitiveInfo(message);
         emit runtimeStateChanged();
     });
 }
@@ -570,6 +573,8 @@ void Remote::Connection::readApplicationVersion()
             fail(response.failure(), response.failureMessage(tr("Cannot read the server version.")));
             return;
         }
+        // Keep the raw value: it drives API capability decisions. Display
+        // layers filter it before showing.
         m_applicationVersion = QString::fromUtf8(response.data).trimmed();
         readAPIVersion();
     });
