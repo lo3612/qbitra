@@ -316,10 +316,7 @@ private slots:
         QVERIFY(summary);
         QTest::mouseClick(summary, Qt::LeftButton);
         auto *panel = window.findChild<QWidget *>(u"connectionPanel"_s);
-        QVERIFY(panel);
-        QVERIFY2(panel->isVisible(), qPrintable(u"panel hidden=%1 parent=%2 window=%3"_s
-            .arg(panel->isHidden()).arg(panel->parentWidget() ? panel->parentWidget()->metaObject()->className() : "none")
-            .arg(panel->window()->metaObject()->className())));
+        QVERIFY(panel && panel->isVisible());
         const QRect panelRect(panel->mapToGlobal(QPoint()), panel->size());
         const QRect summaryRect(summary->mapToGlobal(QPoint()), summary->size());
         QVERIFY2(panelRect.bottom() <= summaryRect.top(), "The panel must open above the summary");

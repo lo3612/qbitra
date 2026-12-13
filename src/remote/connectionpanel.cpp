@@ -293,9 +293,9 @@ void Remote::ConnectionPanel::showNear(const QRect &anchorGlobal, QWidget *ancho
 {
     m_anchor = anchorGlobal;
     m_anchorWidget = anchorWidget;
+    // A fresh opening always starts collapsed.
+    m_details->setChecked(false);
     setDetailsExpanded(false);
-    if (m_details->isChecked())
-        m_details->setChecked(false);
     refresh();
     reposition();
     if (!isVisible())
@@ -313,9 +313,8 @@ void Remote::ConnectionPanel::showNear(const QRect &anchorGlobal, QWidget *ancho
 
 void Remote::ConnectionPanel::dismiss()
 {
+    m_details->setChecked(false);
     setDetailsExpanded(false);
-    if (m_details->isChecked())
-        m_details->setChecked(false);
     m_anchorWidget = nullptr;
     hide();
 }

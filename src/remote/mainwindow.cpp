@@ -26,7 +26,6 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCloseEvent>
-#include <QCursor>
 #include <QDragEnterEvent>
 #include <QDialogButtonBox>
 #include "contentwidget.h"
@@ -1139,10 +1138,20 @@ void Remote::MainWindow::bindActions()
     m_ui->menuFile->insertSeparator(m_ui->actionOpen);
     connect(m_connectionAction, &QAction::triggered, this, [this]
     {
-        QPoint anchor = QCursor::pos();
+        // Anchor on whichever entry is actually available: the open menu item,
+        // the visible summary, or the menu bar itself.
+        QPoint anchor;
         const QRect actionRect = m_ui->menuFile->actionGeometry(m_connectionAction);
         if (m_ui->menuFile->isVisible() && actionRect.isValid())
             anchor = m_ui->menuFile->mapToGlobal(actionRect.center());
+        else if (m_connectionBar->isVisible())
+            anchor = m_connectionBar->mapToGlobal(QPoint(0, 0));
+        else if (auto *fileAction = m_ui->menuFile->menuAction();
+            fileAction && menuBar()->isVisible() && menuBar()->actionGeometry(fileAction).isValid())
+            anchor = menuBar()->mapToGlobal(menuBar()->actionGeometry(fileAction).center());
+        else
+            anchor = menuBar()->isVisible() ? menuBar()->mapToGlobal(QPoint(menuBar()->width(), menuBar()->height()))
+                : frameGeometry().topLeft() + QPoint(width() / 2, height() / 3);
         m_connectionBar->showPanelAt(anchor);
     });
     m_connectionBarToggle = new QAction(tr("Connection bar"), this);
