@@ -72,6 +72,7 @@
 #include "labeldialog.h"
 #include "rsswidget.h"
 #include "searchwidget.h"
+#include "sensitiveinfo.h"
 #include "servercookiesdialog.h"
 #include "servercapabilitiesdialog.h"
 #include "statsdialog.h"
@@ -1308,7 +1309,8 @@ void Remote::MainWindow::updateActions()
         const bool supported = connected && profile && profile->supports(feature);
         action->setEnabled(supported);
         action->setToolTip(supported ? action->text().remove(u'&')
-            : connected ? tr("qBittorrent %1 does not support this feature.").arg(m_connection->applicationVersion())
+            : connected ? tr("qBittorrent %1 does not support this feature.").arg(
+                redactSensitiveInfo(m_connection->applicationVersion()))
                         : tr("Connect to a server to use this feature."));
         if (!supported && action->isCheckable())
             action->setChecked(false);
@@ -1361,7 +1363,8 @@ void Remote::MainWindow::updateStatus()
     m_connectionBar->setVisible(m_connectionBar->shouldShow());
     const bool disconnected = m_connection->state() == Connection::State::Disconnected;
     QString title = disconnected ? u"Qbitra"_s : m_connectionBar->detailedTitle()
-        ? tr("Qbitra — %1 — qBittorrent %2 — %3").arg(identity, m_connection->applicationVersion(), status)
+        ? tr("Qbitra — %1 — qBittorrent %2 — %3").arg(identity,
+            redactSensitiveInfo(m_connection->applicationVersion()), status)
         : tr("Qbitra - %1").arg(m_connectionBar->displayName());
     if (!disconnected && !m_connectionBar->detailedTitle() && m_connection->state() != Connection::State::Connected)
         title += u" - "_s + status;
@@ -2274,7 +2277,8 @@ void Remote::MainWindow::activateTorrent(const QModelIndex &index)
             dialog.exec();
         }
         else
-            statusBar()->showMessage(tr("qBittorrent %1 does not support this feature.").arg(m_connection->applicationVersion()));
+            statusBar()->showMessage(tr("qBittorrent %1 does not support this feature.").arg(
+                redactSensitiveInfo(m_connection->applicationVersion())));
     }
     else if (action == u"toggle")
     {

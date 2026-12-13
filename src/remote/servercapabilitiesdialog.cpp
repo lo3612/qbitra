@@ -14,6 +14,7 @@
 
 #include "apicompatibilitycatalog.h"
 #include "connection.h"
+#include "sensitiveinfo.h"
 #include "uitememanager.h"
 
 using namespace Qt::Literals::StringLiterals;
@@ -135,7 +136,8 @@ void Remote::ServerCapabilitiesDialog::updateAvailability()
     {
         const QString format = (profile->family() == APIFamily::Legacy) ? tr("%1 — qBittorrent %2 / legacy API %3")
             : tr("%1 — qBittorrent %2 / WebAPI %3");
-        m_server->setText(format.arg(identity, m_connection->applicationVersion(), m_connection->apiVersion()));
+        m_server->setText(format.arg(identity, redactSensitiveInfo(m_connection->applicationVersion()),
+            redactSensitiveInfo(m_connection->apiVersion())));
     }
     else
         m_server->setText(tr("Connect to a server to check availability."));

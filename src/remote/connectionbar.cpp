@@ -217,7 +217,8 @@ void Remote::ConnectionBar::updatePresentation()
     if (m_lastSync.isValid() && m_connection->state() != Connection::State::Connected)
         status += u" - "_s + tr("Last synchronized: %1").arg(Remote::numberDateLocale().toString(m_lastSync.toLocalTime().time(), QLocale::ShortFormat));
     const QString version = m_connection->applicationVersion().isEmpty() || m_connection->apiVersion().isEmpty()
-        ? QString() : tr("qBittorrent %1 / WebAPI %2").arg(m_connection->applicationVersion(), m_connection->apiVersion());
+        ? QString() : Remote::redactSensitiveInfo(tr("qBittorrent %1 / WebAPI %2").arg(
+            m_connection->applicationVersion(), m_connection->apiVersion()));
     const QString updated = m_lastSync.isValid() ? tr("Last synchronized: %1").arg(
         Remote::numberDateLocale().toString(m_lastSync.toLocalTime().time(), QLocale::ShortFormat)) : QString();
     const QList<QPair<QLabel *, QString>> labels {{m_address, address}, {m_status, status},

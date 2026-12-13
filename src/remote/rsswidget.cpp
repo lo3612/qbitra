@@ -39,6 +39,7 @@
 
 #include "connection.h"
 #include "rssrulesdialog.h"
+#include "sensitiveinfo.h"
 #include "torrentmetadata.h"
 
 using namespace Qt::Literals::StringLiterals;
@@ -388,7 +389,8 @@ void Remote::RSSWidget::updateControls()
     m_ui->markReadButton->setEnabled(ready && markSupported);
     m_ui->actionMarkItemsRead->setEnabled(ready && markSupported);
     m_ui->rssDownloaderBtn->setEnabled(available() && !busy());
-    const QString unsupportedTip = tr("qBittorrent %1 does not support this feature.").arg(m_connection->applicationVersion());
+    const QString unsupportedTip = tr("qBittorrent %1 does not support this feature.").arg(
+        redactSensitiveInfo(m_connection->applicationVersion()));
     const QString refreshTip = refreshSupported ? tr("Ask the server to refresh RSS feeds.") : unsupportedTip;
     m_ui->updateAllButton->setToolTip(refreshTip);
     m_ui->actionUpdate->setToolTip(refreshTip);

@@ -229,8 +229,9 @@ void Remote::ConnectionPanel::refresh()
     m_apiVersion->setText(m_connection->apiVersion().isEmpty() ? tr("N/A")
         : Remote::redactSensitiveInfo(m_connection->apiVersion()));
     m_incoming->setText(incomingStatusText());
-    m_interval->setText(tr("%1 ms").arg(Remote::numberDateLocale().toString(
-        m_connection->synchronizationIntervalMs())));
+    // A millisecond count is technical data; keep digits ASCII even when the
+    // UI language uses non-Latin numerals.
+    m_interval->setText(tr("%1 ms").arg(QString::number(m_connection->synchronizationIntervalMs())));
     m_copyAddress->setEnabled(!endpoint.isEmpty());
     const bool disconnected = m_connection->state() == Connection::State::Disconnected;
     m_disconnect->setVisible(!disconnected);

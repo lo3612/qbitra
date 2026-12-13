@@ -39,6 +39,7 @@
 #include "remote/rssrulesdialog.h"
 #include "remote/searchwidget.h"
 #include "remote/sensitiveinfo.h"
+#include "remote/servercapabilitiesdialog.h"
 #include "remote/statusbar.h"
 #include "remote/torrentcreatordialog.h"
 #include "remote/uitememanager.h"
@@ -127,6 +128,8 @@ public:
     bool failVersion = false;
     bool deferSync = false;
     QByteArray incomingStatus = "connected";
+    QByteArray versionReply = "v5.3.0";
+    QByteArray apiVersionReply = "2.16.2";
     QList<QPointer<QTcpSocket>> pendingSync;
     int syncRequests = 0;
 
@@ -178,8 +181,8 @@ public:
                         return;
                     }
                     QByteArray reply = "[]";
-                    if (path.endsWith("/app/version")) reply = "v5.3.0";
-                    if (path.endsWith("/app/webapiVersion")) reply = "2.16.2";
+                    if (path.endsWith("/app/version")) reply = versionReply;
+                    if (path.endsWith("/app/webapiVersion")) reply = apiVersionReply;
                     if (path.endsWith("/app/preferences"))
                     {
                         if (deferPreferences)
@@ -511,6 +514,36 @@ private slots:
         QVERIFY(!filtered.contains(u"theme=dark"));
     }
 
+    void sensitiveInfoFilterCoversEscapedAndUncommonCases()
+    {
+        const QString jsonSecret = u"fixture-json-sentinel"_s;
+        const QString escapedJson = u"{\"password\":\"prefix\\\"%1\"}"_s.arg(jsonSecret);
+        const QString filteredJson = Remote::redactSensitiveInfo(escapedJson);
+        QVERIFY2(!filteredJson.contains(jsonSecret), qPrintable(filteredJson));
+        QVERIFY(filteredJson.contains(u"[redacted]"));
+        // Filtering already-redacted text must not change it again.
+        QCOMPARE(Remote::redactSensitiveInfo(filteredJson), filteredJson);
+
+        const QString clientSecret = u"fixture-client-secret"_s;
+        const QString clientEndpoint = Remote::filteredEndpoint(QUrl(
+            u"https://example.test/root?client_secret=%1&client_id=public&page=2"_s.arg(clientSecret)));
+        QVERIFY2(!clientEndpoint.contains(clientSecret), qPrintable(clientEndpoint));
+        QVERIFY(clientEndpoint.contains(u"client_id=public"));
+        QVERIFY(clientEndpoint.contains(u"page=2"));
+
+        const QString bodySecret = u"fixture-body-sentinel"_s;
+        const QString lfResponse = u"HTTP/1.1 500 Error\nContent-Type: text/plain\n\n%1"_s.arg(bodySecret);
+        const QString filteredLf = Remote::redactSensitiveInfo(lfResponse);
+        QVERIFY2(!filteredLf.contains(bodySecret), qPrintable(filteredLf));
+        QVERIFY(filteredLf.contains(u"[redacted]"));
+        const QString crlfResponse = u"HTTP/1.1 500 Error\r\n\r\n%1"_s.arg(bodySecret);
+        QVERIFY(!Remote::redactSensitiveInfo(crlfResponse).contains(bodySecret));
+
+        // A bare response body without HTTP framing stays as-is only when it
+        // carries no credential-looking content.
+        QCOMPARE(Remote::redactSensitiveInfo(u"plain message"_s), u"plain message"_s);
+    }
+
     void connectionPanelShowsChineseText()
     {
         Remote::Localization localization(*qApp);
@@ -549,6 +582,133 @@ private slots:
         QTest::keyClick(panel, Qt::Key_Escape);
         QTRY_VERIFY(!panel->isVisible());
         QCOMPARE(connection.state(), Remote::Connection::State::Connected);
+    }
+
+    void connectionPanelKeepsClipboardWithoutEndpoint()
+    {
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Not configured"));
+        QTest::mouseClick(buttonNamed(*bar, u"Choose connection"), Qt::LeftButton);
+        auto *panel = window.findChild<QWidget *>(u"connectionPanel"_s);
+        QVERIFY(panel && panel->isVisible());
+        QVERIFY(showsMessage(*panel, u"No address available"));
+        const QString sentinel = u"clipboard-sentinel"_s;
+        QApplication::clipboard()->setText(sentinel);
+        auto *copyAddress = buttonNamed(*panel, u"Copy address");
+        QVERIFY(copyAddress);
+        QVERIFY(!copyAddress->isEnabled());
+        copyAddress->click();
+        QCOMPARE(QApplication::clipboard()->text(), sentinel);
+        auto *copyDiagnostics = buttonNamed(*panel, u"Copy diagnostic info");
+        QVERIFY(copyDiagnostics);
+        QTest::mouseClick(copyDiagnostics, Qt::LeftButton);
+        const QString diagnostics = QApplication::clipboard()->text();
+        QVERIFY(diagnostics.contains(u"Not available"));
+        QVERIFY(!diagnostics.contains(sentinel));
+    }
+
+    void connectionPanelFiltersEscapedErrorsAndVersionLabels()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        const QString versionSecret = u"fixture-version-sentinel"_s;
+        // The summary's visible version label must filter credential values in
+        // both reported versions, not only in the tooltip.
+        server.apiVersionReply = QByteArray("2.16.2?client_secret=") + versionSecret.toUtf8();
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        settings.setValue(u"GUI/ConnectionBar/Version"_s, true);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        Remote::ConnectionOptions options {.baseUrl = QUrl(u"http://127.0.0.1:%1"_s.arg(server.serverPort())),
+            .profileName = u"Version fixture"_s, .apiKey = u"fixture-api-key-value"_s,
+            .autoReconnect = false, .pollIntervalMs = 60000};
+        connection.connectToServer(options);
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(connection.state() == Remote::Connection::State::Failed);
+        QTRY_VERIFY(buttonNamed(*bar, u"Version fixture"));
+        QString barText;
+        for (const auto *label : bar->findChildren<QLabel *>())
+            barText += label->text() + label->toolTip();
+        for (const auto *button : bar->findChildren<QAbstractButton *>())
+            barText += button->text() + button->toolTip();
+        barText += bar->toolTip() + window.windowTitle();
+        QVERIFY2(!barText.contains(versionSecret), qPrintable(barText));
+        QVERIFY(!barText.contains(u"fixture-api-key-value"));
+        QVERIFY2(barText.contains(u"v5.3.0"), qPrintable(barText));
+
+        QTest::mouseClick(buttonNamed(*bar, u"Version fixture"), Qt::LeftButton);
+        auto *panel = window.findChild<QWidget *>(u"connectionPanel"_s);
+        QVERIFY(panel && panel->isVisible());
+        auto *details = buttonNamed(*panel, u"Technical details");
+        QVERIFY(details);
+        if (!details->isChecked())
+            QTest::mouseClick(details, Qt::LeftButton);
+        QTRY_VERIFY(details->isChecked());
+        QString panelText;
+        for (const auto *label : panel->findChildren<QLabel *>())
+            if (label->isVisible())
+                panelText += label->text() + label->toolTip();
+        QVERIFY(!panelText.contains(versionSecret));
+
+        const QString jsonSecret = u"fixture-json-sentinel"_s;
+        const QString bodySecret = u"fixture-body-sentinel"_s;
+        const QString userInfoPassword = u"fixture-userinfo-pw"_s;
+        connection.errorOccurred(Remote::Connection::Failure::HTTP,
+            u"Server error {\"password\":\"prefix\\\"%1\"} https://user:%2@example.test/root?client_secret=%1&page=2"_s
+                .arg(jsonSecret, userInfoPassword)
+                + u"\nHTTP/1.1 500 Error\nContent-Type: text/plain\n\n"_s + bodySecret);
+        QTRY_VERIFY(details->isChecked());
+        auto *copyDiagnostics = buttonNamed(*panel, u"Copy diagnostic info");
+        QVERIFY(copyDiagnostics);
+        QTest::mouseClick(copyDiagnostics, Qt::LeftButton);
+        const QString diagnostics = QApplication::clipboard()->text();
+        QVERIFY2(!diagnostics.contains(jsonSecret), qPrintable(diagnostics));
+        QVERIFY2(!diagnostics.contains(bodySecret), qPrintable(diagnostics));
+        QVERIFY2(!diagnostics.contains(userInfoPassword), qPrintable(diagnostics));
+        QVERIFY(!diagnostics.contains(u"fixture-api-key-value"));
+        panelText.clear();
+        for (const auto *label : panel->findChildren<QLabel *>())
+            if (label->isVisible())
+                panelText += label->text() + label->toolTip();
+        QVERIFY(!panelText.contains(jsonSecret));
+        QVERIFY(!panelText.contains(bodySecret));
+
+        // The shared runtime error is sanitized at the source, so the
+        // connection manager shows the same filtered reason.
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        manager.show();
+        QString managerText;
+        for (const auto *label : manager.findChildren<QLabel *>())
+            if (label->isVisible())
+                managerText += label->text() + label->toolTip();
+        QVERIFY2(!managerText.contains(jsonSecret), qPrintable(managerText));
+        QVERIFY(!managerText.contains(bodySecret));
+        QVERIFY(!managerText.contains(u"fixture-api-key-value"));
+
+        // Capability surfaces read the same version facts.
+        Remote::ServerCapabilitiesDialog capabilities(&connection, &manager);
+        capabilities.show();
+        QString capabilityText;
+        for (const auto *label : capabilities.findChildren<QLabel *>())
+            if (label->isVisible())
+                capabilityText += label->text() + label->toolTip();
+        for (const auto *button : capabilities.findChildren<QAbstractButton *>())
+            if (button->isVisible())
+                capabilityText += button->text() + button->toolTip();
+        QVERIFY2(!capabilityText.contains(versionSecret), qPrintable(capabilityText));
+        capabilities.close();
+        manager.close();
     }
 
     void connectionSummaryRetainsAttemptedProfile()
