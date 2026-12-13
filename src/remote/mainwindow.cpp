@@ -26,6 +26,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCloseEvent>
+#include <QCursor>
 #include <QDragEnterEvent>
 #include <QDialogButtonBox>
 #include "contentwidget.h"
@@ -1132,6 +1133,18 @@ void Remote::MainWindow::bindActions()
         }
     });
     bindView(m_ui->actionShowStatusbar, statusBar());
+    m_connectionAction = new QAction(tr("Connection"), this);
+    m_connectionAction->setObjectName(u"actionConnection"_s);
+    m_ui->menuFile->insertAction(m_ui->actionOpen, m_connectionAction);
+    m_ui->menuFile->insertSeparator(m_ui->actionOpen);
+    connect(m_connectionAction, &QAction::triggered, this, [this]
+    {
+        QPoint anchor = QCursor::pos();
+        const QRect actionRect = m_ui->menuFile->actionGeometry(m_connectionAction);
+        if (m_ui->menuFile->isVisible() && actionRect.isValid())
+            anchor = m_ui->menuFile->mapToGlobal(actionRect.center());
+        m_connectionBar->showPanelAt(anchor);
+    });
     m_connectionBarToggle = new QAction(tr("Connection bar"), this);
     m_connectionBarToggle->setObjectName(u"actionConnectionBar"_s);
     m_connectionBarToggle->setCheckable(true);

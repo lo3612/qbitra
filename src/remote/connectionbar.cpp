@@ -8,16 +8,12 @@
 #include <algorithm>
 #include <QApplication>
 #include <QClipboard>
-#include <QDialog>
-#include <QDialogButtonBox>
 #include <QEvent>
-#include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLocale>
 #include <QMenu>
 #include <QMessageBox>
-#include <QPushButton>
 #include <QResizeEvent>
 #include <QSet>
 #include <QSettings>
@@ -27,7 +23,9 @@
 #include <QVBoxLayout>
 
 #include "connection.h"
+#include "connectionpanel.h"
 #include "localization.h"
+#include "sensitiveinfo.h"
 #include "serverprofiles.h"
 #include "uitememanager.h"
 
@@ -67,6 +65,7 @@ Remote::ConnectionBar::ConnectionBar(Connection *connection, QSettings *settings
     : QWidget {parent}
     , m_connection {connection}
     , m_settings {settings}
+    , m_panel {nullptr}
     , m_server {new QToolButton(this)}
     , m_address {new QLabel(this)}
     , m_status {new QLabel(this)}
@@ -79,11 +78,15 @@ Remote::ConnectionBar::ConnectionBar(Connection *connection, QSettings *settings
     m_layout->setContentsMargins(0, 0, 0, 0);
     m_server->setObjectName(u"connectionServerButton"_s);
     m_server->setMinimumWidth(style()->pixelMetric(QStyle::PM_SmallIconSize) + 12);
-    m_server->setPopupMode(QToolButton::InstantPopup);
+    m_server->setPopupMode(QToolButton::MenuButtonPopup);
     m_server->installEventFilter(this);
     auto *servers = new QMenu(m_server);
     m_server->setMenu(servers);
     connect(servers, &QMenu::aboutToShow, this, &ConnectionBar::showConnections);
+    connect(m_server, &QToolButton::clicked, this, &ConnectionBar::showPanel);
+    m_panel = new ConnectionPanel(this, connection, window());
+    connect(m_panel, &ConnectionPanel::manageRequested, this, &ConnectionBar::manageRequested);
+    connect(m_panel, &ConnectionPanel::disconnectRequested, m_connection, &Connection::disconnectFromServer);
     m_status->setObjectName(u"remoteServerIdentity"_s);
     m_address->setObjectName(u"connectionServerAddress"_s);
     for (auto *label : {m_address, m_status, m_version, m_updated})
@@ -150,11 +153,16 @@ QString Remote::ConnectionBar::displayName() const
     {
         ServerProfileRepository repository(m_settings);
         if (const auto profile = repository.profile(id))
-            return profile->name;
+            return Remote::redactSensitiveInfo(profile->name);
     }
     if (m_connection->state() == Connection::State::Disconnected)
         return tr("Choose connection");
-    return m_lastName.isEmpty() ? tr("Choose connection") : m_lastName;
+    return m_lastName.isEmpty() ? tr("Choose connection") : Remote::redactSensitiveInfo(m_lastName);
+}
+
+QDateTime Remote::ConnectionBar::lastSynchronized() const
+{
+    return m_lastSync;
 }
 
 bool Remote::ConnectionBar::detailedTitle() const
@@ -179,7 +187,7 @@ void Remote::ConnectionBar::updatePresentation()
     }
     else if (!m_connection->serverUrl().isEmpty())
     {
-        m_lastAddress = m_connection->serverUrl().toDisplayString();
+        m_lastAddress = Remote::filteredEndpoint(m_connection->serverUrl());
         m_lastName = m_connection->serverDisplayName();
     }
     const QString iconName = connectionIconName(m_connection);
@@ -222,7 +230,7 @@ void Remote::ConnectionBar::updatePresentation()
     const QString details = name + u'\n' + m_lastAddress + u'\n' + status + u'\n' + version + u'\n' + updated
         + (m_connection->state() == Connection::State::Disconnected ? QString()
             : u'\n' + tr("Server connectivity: %1").arg(serverStatusText()));
-    const QString tooltip = u"<qt>"_s + details.toHtmlEscaped().replace(u'\n', u"<br/>"_s) + u"</qt>"_s;
+    const QString tooltip = u"<qt>"_s + Remote::redactSensitiveInfo(details).toHtmlEscaped().replace(u'\n', u"<br/>"_s) + u"</qt>"_s;
     setToolTip(tooltip);
     m_server->setToolTip(tooltip);
     const QStringList order {u"Name"_s, u"Status"_s, u"Address"_s, u"Version"_s, u"Updated"_s};
@@ -245,6 +253,7 @@ void Remote::ConnectionBar::updatePresentation()
     updateAdaptiveFields();
     if (previousSizeHint != sizeHint())
         updateGeometry();
+    m_panel->refresh();
 }
 
 QSize Remote::ConnectionBar::minimumSizeHint() const
@@ -406,8 +415,8 @@ void Remote::ConnectionBar::showConnections()
         ServerProfileRepository repository(m_settings);
         for (const ServerProfile &profile : repository.profiles())
         {
-            auto *action = menu->addAction(profile.name);
-            action->setToolTip(serverProfileEndpoint(profile));
+            auto *action = menu->addAction(Remote::redactSensitiveInfo(profile.name));
+            action->setToolTip(Remote::redactSensitiveInfo(serverProfileEndpoint(profile)));
             connect(action, &QAction::triggered, this, [this, id = profile.id] { emit profileRequested(id); });
         }
         if (!repository.profiles().isEmpty()) menu->addSeparator();
@@ -417,10 +426,11 @@ void Remote::ConnectionBar::showConnections()
     if (!disconnected)
     {
         menu->addSeparator();
-        connect(menu->addAction(tr("Connection details...")), &QAction::triggered, this, &ConnectionBar::showDetails);
-        connect(menu->addAction(tr("Copy server address")), &QAction::triggered, this, [this]
+        auto *copy = menu->addAction(tr("Copy server address"));
+        copy->setEnabled(!m_lastAddress.isEmpty());
+        connect(copy, &QAction::triggered, this, [this]
         {
-            QApplication::clipboard()->setText(m_lastAddress);
+            QApplication::clipboard()->setText(Remote::filteredEndpoint(m_connection->serverUrl()));
         });
     }
     auto *disconnect = menu->addAction(tr("Disconnect"));
@@ -428,77 +438,21 @@ void Remote::ConnectionBar::showConnections()
     connect(disconnect, &QAction::triggered, m_connection, &Connection::disconnectFromServer);
 }
 
-void Remote::ConnectionBar::showDetails()
+void Remote::ConnectionBar::showPanel()
 {
-    if (m_connection->state() == Connection::State::Disconnected)
+    if (m_panel->isVisible())
+    {
+        m_panel->dismiss();
         return;
-    QDialog details(this);
-    details.setObjectName(u"connectionDetailsDialog"_s);
-    details.setWindowTitle(tr("Connection details"));
-    auto *layout = new QVBoxLayout(&details);
-    auto *form = new QFormLayout;
-    form->setRowWrapPolicy(QFormLayout::WrapLongRows);
-    form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-    layout->addLayout(form);
-    QList<QPair<QString, QLabel *>> fields;
-    const auto addField = [&details, form, &fields](const QString &title, const QString &name)
-    {
-        auto *value = new QLabel(&details);
-        value->setObjectName(name);
-        value->setTextFormat(Qt::PlainText);
-        value->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
-        value->setWordWrap(true);
-        form->addRow(title, value);
-        fields.append({title, value});
-        return value;
-    };
-    auto *name = addField(tr("Connection:"), u"connectionDetailsName"_s);
-    auto *status = addField(tr("Status:"), u"connectionDetailsStatus"_s);
-    auto *address = addField(tr("Server address:"), u"connectionDetailsAddress"_s);
-    auto *transport = addField(tr("Transport:"), u"connectionDetailsTransport"_s);
-    auto *applicationVersion = addField(tr("qBittorrent version:"), u"connectionDetailsApplicationVersion"_s);
-    auto *apiVersion = addField(tr("WebAPI version:"), u"connectionDetailsAPIVersion"_s);
-    auto *connectivity = addField(tr("Server connectivity:"), u"connectionDetailsConnectivity"_s);
-    auto *interval = addField(tr("Refresh interval:"), u"connectionDetailsInterval"_s);
-    auto *synchronized = addField(tr("Last synchronized:"), u"connectionDetailsSynchronized"_s);
-    const auto refresh = [=, this]
-    {
-        name->setText(displayName());
-        status->setText(statusText());
-        address->setText(m_connection->serverUrl().toDisplayString());
-        transport->setText(m_connection->serverUrl().scheme() == u"https" ? tr("HTTPS (TLS)") : tr("HTTP (unencrypted)"));
-        applicationVersion->setText(m_connection->applicationVersion().isEmpty() ? tr("N/A") : m_connection->applicationVersion());
-        apiVersion->setText(m_connection->apiVersion().isEmpty() ? tr("N/A") : m_connection->apiVersion());
-        connectivity->setText(serverStatusText());
-        interval->setText(tr("%1 ms").arg(Remote::numberDateLocale().toString(m_connection->synchronizationIntervalMs())));
-        synchronized->setText(m_lastSync.isValid()
-            ? Remote::numberDateLocale().toString(m_lastSync.toLocalTime(), QLocale::ShortFormat) : tr("Not synchronized"));
-    };
-    connect(m_connection, &Connection::stateChanged, &details, [&details, refresh](const Connection::State state)
-    {
-        if (state == Connection::State::Disconnected)
-            details.reject();
-        else
-            refresh();
-    });
-    connect(m_connection, &Connection::synchronized, &details, refresh);
-    connect(m_connection->store(), &SyncStore::changed, &details, refresh);
-    refresh();
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &details);
-    auto *copy = buttons->addButton(tr("Copy details"), QDialogButtonBox::ActionRole);
-    setThemedIcon(copy, u"edit-copy"_s);
-    copy->setObjectName(u"copyConnectionDetails"_s);
-    connect(copy, &QPushButton::clicked, &details, [fields]
-    {
-        QStringList lines;
-        for (const auto &[title, value] : fields)
-            lines.append(title + u' ' + value->text());
-        QApplication::clipboard()->setText(lines.join(u'\n'));
-    });
-    connect(buttons, &QDialogButtonBox::rejected, &details, &QDialog::reject);
-    layout->addWidget(buttons);
-    details.resize(520, details.sizeHint().height());
-    details.exec();
+    }
+    m_panel->showNear(QRect(m_server->mapToGlobal(QPoint(0, 0)), m_server->size()), m_server);
+}
+
+void Remote::ConnectionBar::showPanelAt(const QPoint &globalAnchor)
+{
+    if (m_panel->isVisible())
+        m_panel->dismiss();
+    m_panel->showNear(QRect(globalAnchor, QSize(1, 1)));
 }
 
 void Remote::ConnectionBar::setShown(const bool shown)

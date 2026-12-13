@@ -20,6 +20,7 @@ class QResizeEvent;
 namespace Remote
 {
     class Connection;
+    class ConnectionPanel;
 
     QStringList connectionBarFieldOrder(const QSettings *settings);
 
@@ -34,6 +35,10 @@ namespace Remote
         bool shouldShow() const;
         bool detailedTitle() const;
         QString displayName() const;
+        QString statusText() const;
+        QDateTime lastSynchronized() const;
+        void showPanel();
+        void showPanelAt(const QPoint &globalAnchor);
         QSize sizeHint() const override;
         QSize minimumSizeHint() const override;
         void setShown(bool shown);
@@ -50,14 +55,13 @@ namespace Remote
 
     private:
         void showConnections();
-        void showDetails();
-        QString statusText() const;
         QString serverStatusText() const;
         void updateAdaptiveFields();
         void updateNameText();
         void saveSettings(const QVariantMap &values);
         Connection *m_connection;
         QSettings *m_settings;
+        ConnectionPanel *m_panel;
         QDateTime m_lastSync;
         QString m_iconName;
         QString m_lastName;

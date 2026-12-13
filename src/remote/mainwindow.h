@@ -180,6 +180,7 @@ namespace Remote
         HidableTabWidget *m_tabs = nullptr;
         ConnectionBar *m_connectionBar = nullptr;
         QAction *m_connectionBarToggle = nullptr;
+        QAction *m_connectionAction = nullptr;
         QAction *m_searchAction = nullptr;
         QAction *m_shutdownServerAction = nullptr;
         QString m_lastServerIdentity;

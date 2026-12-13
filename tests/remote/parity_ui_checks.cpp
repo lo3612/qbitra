@@ -3,6 +3,7 @@
 #include <QtTest>
 #include <QAbstractButton>
 #include <QAction>
+#include <QClipboard>
 #include <QComboBox>
 #include <QContextMenuEvent>
 #include <QDialogButtonBox>
@@ -37,6 +38,7 @@
 #include "remote/mainwindow.h"
 #include "remote/rssrulesdialog.h"
 #include "remote/searchwidget.h"
+#include "remote/sensitiveinfo.h"
 #include "remote/statusbar.h"
 #include "remote/torrentcreatordialog.h"
 #include "remote/uitememanager.h"
@@ -299,6 +301,259 @@ private slots:
         QCOMPARE(QRect(bar->mapTo(&window, QPoint()), bar->size()), before);
     }
 
+    void connectionSummaryOpensNonModalPanel()
+    {
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Not configured"));
+        auto *summary = buttonNamed(*bar, u"Choose connection");
+        QVERIFY(summary);
+        QTest::mouseClick(summary, Qt::LeftButton);
+        auto *panel = window.findChild<QWidget *>(u"connectionPanel"_s);
+        QVERIFY(panel);
+        QVERIFY2(panel->isVisible(), qPrintable(u"panel hidden=%1 parent=%2 window=%3"_s
+            .arg(panel->isHidden()).arg(panel->parentWidget() ? panel->parentWidget()->metaObject()->className() : "none")
+            .arg(panel->window()->metaObject()->className())));
+        const QRect panelRect(panel->mapToGlobal(QPoint()), panel->size());
+        const QRect summaryRect(summary->mapToGlobal(QPoint()), summary->size());
+        QVERIFY2(panelRect.bottom() <= summaryRect.top(), "The panel must open above the summary");
+        QVERIFY(showsMessage(*panel, u"Not configured"));
+        QVERIFY(buttonNamed(*panel, u"Manage connections..."));
+        auto *details = buttonNamed(*panel, u"Technical details");
+        QVERIFY(details && !details->isChecked());
+        QVERIFY(!showsMessage(*panel, u"Transport:"));
+        QTest::mouseClick(details, Qt::LeftButton);
+        QTRY_VERIFY(details->isChecked());
+        QVERIFY(showsMessage(*panel, u"Transport:"));
+        QTRY_VERIFY(showsMessage(*panel, u"Remote incoming connectivity:"));
+        QVERIFY(showsMessage(*panel, u"Unknown"));
+        QTest::keyClick(panel, Qt::Key_Escape);
+        QTRY_VERIFY(!panel->isVisible());
+        QCOMPARE(connection.state(), Remote::Connection::State::Disconnected);
+
+        bar->hide();
+        auto *action = window.findChild<QAction *>(u"actionConnection"_s);
+        QVERIFY(action && action->isEnabled());
+        action->trigger();
+        QTRY_VERIFY(panel->isVisible());
+        QVERIFY(!details->isChecked());
+        QVERIFY(!showsMessage(*panel, u"Transport:"));
+    }
+
+    void connectionPanelCopiesFilteredDetails()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Loopback fixture"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        QString error;
+        QVERIFY2(repository.saveProfile(profile, u"fixture-stored-secret"_s, &error), qPrintable(error));
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        const QString apiKey = u"fixture-api-key-value"_s;
+        const QString endpoint = u"http://127.0.0.1:%1"_s.arg(server.serverPort());
+        Remote::ConnectionOptions options {.baseUrl = QUrl(endpoint), .profileName = profile.name,
+            .profileId = profile.id, .apiKey = apiKey, .autoReconnect = false, .pollIntervalMs = 60000};
+        connection.connectToServer(options);
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        QTest::mouseClick(buttonNamed(*bar, profile.name), Qt::LeftButton);
+        auto *panel = window.findChild<QWidget *>(u"connectionPanel"_s);
+        QVERIFY(panel && panel->isVisible());
+        QVERIFY(showsMessage(*panel, profile.name));
+        QVERIFY(showsMessage(*panel, endpoint));
+        QVERIFY(showsMessage(*panel, u"Data ready"));
+        QString visibleText;
+        for (const auto *label : panel->findChildren<QLabel *>())
+            visibleText += label->text() + label->toolTip();
+        for (const auto *button : panel->findChildren<QAbstractButton *>())
+            visibleText += button->text() + button->toolTip();
+        QVERIFY(!visibleText.contains(apiKey));
+        QVERIFY(!visibleText.contains(u"fixture-stored-secret"));
+
+        auto *copyAddress = buttonNamed(*panel, u"Copy address");
+        QVERIFY(copyAddress && copyAddress->isEnabled());
+        QTest::mouseClick(copyAddress, Qt::LeftButton);
+        QCOMPARE(QApplication::clipboard()->text(), endpoint);
+
+        auto *copyDiagnostics = buttonNamed(*panel, u"Copy diagnostic info");
+        QVERIFY(copyDiagnostics);
+        QTest::mouseClick(copyDiagnostics, Qt::LeftButton);
+        const QString diagnostics = QApplication::clipboard()->text();
+        QVERIFY(diagnostics.contains(profile.name));
+        QVERIFY(diagnostics.contains(endpoint));
+        QVERIFY(diagnostics.contains(u"5.3.0"));
+        QVERIFY(diagnostics.contains(u"2.16.2"));
+        QVERIFY(diagnostics.contains(u"Normal"));
+        QVERIFY(!diagnostics.contains(apiKey));
+        QVERIFY(!diagnostics.contains(u"fixture-stored-secret"));
+        QVERIFY(!diagnostics.contains(u"full_update"));
+        QVERIFY(!diagnostics.contains(u"Enabled"));
+
+        auto *details = buttonNamed(*panel, u"Technical details");
+        QVERIFY(details && !details->isChecked());
+        QTest::mouseClick(details, Qt::LeftButton);
+        QTRY_VERIFY(details->isChecked());
+        QVERIFY(showsMessage(*panel, u"HTTP (unencrypted)"));
+        QVERIFY(showsMessage(*panel, u"v5.3.0"));
+        QVERIFY(showsMessage(*panel, u"2.16.2"));
+        QVERIFY(showsMessage(*panel, u"Normal"));
+        QVERIFY(showsMessage(*panel, u"Refresh interval:"));
+
+        server.incomingStatus = "firewalled";
+        connection.refresh();
+        QTRY_VERIFY(showsMessage(*panel, u"Restricted — no direct incoming connections"));
+        QVERIFY(showsMessage(*bar, u"Connected"));
+        const int requests = server.syncRequests;
+        QTest::mouseClick(window.centralWidget(), Qt::LeftButton, Qt::NoModifier, QPoint(5, 5));
+        QTRY_VERIFY(!panel->isVisible());
+        QCOMPARE(connection.state(), Remote::Connection::State::Connected);
+        QCOMPARE(server.syncRequests, requests);
+    }
+
+    void connectionPanelFiltersSensitiveErrors()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        server.failVersion = true;
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Sensitive target"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        QString error;
+        QVERIFY2(repository.saveProfile(profile, u"fixture-stored-secret"_s, &error), qPrintable(error));
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        QSignalSpy failures(&connection, &Remote::Connection::errorOccurred);
+        Remote::ConnectionOptions options {.baseUrl = QUrl(u"http://127.0.0.1:%1"_s.arg(server.serverPort())),
+            .profileName = profile.name, .profileId = profile.id, .apiKey = u"fixture-api-key-value"_s,
+            .autoReconnect = false};
+        connection.connectToServer(options);
+        QTRY_VERIFY(!failures.isEmpty());
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(buttonNamed(*bar, profile.name));
+        QTest::mouseClick(buttonNamed(*bar, profile.name), Qt::LeftButton);
+        auto *panel = window.findChild<QWidget *>(u"connectionPanel"_s);
+        QVERIFY(panel && panel->isVisible());
+
+        const QString secret = u"fixture-error-secret"_s;
+        connection.errorOccurred(Remote::Connection::Failure::HTTP,
+            u"Server rejected password=%1 api_key=%1 Authorization: Bearer %1 Cookie: sid=%1 "
+            "raw response body: %1"_s.arg(secret));
+        auto *details = buttonNamed(*panel, u"Technical details");
+        QVERIFY(details);
+        if (!details->isChecked())
+            QTest::mouseClick(details, Qt::LeftButton);
+        QTRY_VERIFY(details->isChecked());
+        QString visibleText;
+        for (const auto *label : panel->findChildren<QLabel *>())
+            if (label->isVisible())
+                visibleText += label->text() + label->toolTip();
+        for (const auto *button : panel->findChildren<QAbstractButton *>())
+            if (button->isVisible())
+                visibleText += button->text() + button->toolTip();
+        QVERIFY(!visibleText.contains(secret));
+        QVERIFY(!visibleText.contains(u"fixture-api-key-value"));
+        QVERIFY(!visibleText.contains(u"fixture-stored-secret"));
+        QVERIFY(visibleText.contains(u"[redacted]"));
+
+        auto *copyDiagnostics = buttonNamed(*panel, u"Copy diagnostic info");
+        QVERIFY(copyDiagnostics);
+        QTest::mouseClick(copyDiagnostics, Qt::LeftButton);
+        const QString diagnostics = QApplication::clipboard()->text();
+        QVERIFY(!diagnostics.contains(secret));
+        QVERIFY(!diagnostics.contains(u"fixture-api-key-value"));
+        QVERIFY(!diagnostics.contains(u"fixture-stored-secret"));
+        QVERIFY(diagnostics.contains(u"[redacted]"));
+    }
+
+    void sensitiveInfoFilterRemovesCredentials()
+    {
+        const QString secret = u"fixture-visible-secret"_s;
+        const QString userPassword = u"fixture-userinfo-password"_s;
+        const QString endpoint = Remote::filteredEndpoint(QUrl(
+            u"https://alice:%1@example.test:8443/root?api_key=%2&page=2#fragment"_s.arg(userPassword, secret)));
+        QVERIFY(endpoint.startsWith(u"https://example.test:8443/root"_s));
+        QVERIFY(endpoint.contains(u"page=2"));
+        QVERIFY(!endpoint.contains(u"alice"));
+        QVERIFY(!endpoint.contains(userPassword));
+        QVERIFY(!endpoint.contains(secret));
+        QVERIFY(!endpoint.contains(u"fragment"));
+        QCOMPARE(Remote::filteredEndpoint(QUrl(u"not a url"_s)), QString());
+
+        const QString text = u"https://alice:%2@example.test/root?token=%1&page=2 "
+            "password=%1 api_key=%1 Authorization: Bearer %1\n"
+            "Cookie: sid=%1; theme=dark\n"
+            "{\"password\":\"%1\",\"name\":\"keep\"}\n"
+            "raw response body: %1"_s.arg(secret, userPassword);
+        const QString filtered = Remote::redactSensitiveInfo(text);
+        QVERIFY(!filtered.contains(secret));
+        QVERIFY(!filtered.contains(u"alice"));
+        QVERIFY(filtered.contains(u"example.test"));
+        QVERIFY(filtered.contains(u"page=2"));
+        QVERIFY(filtered.contains(u"keep"));
+        QVERIFY(filtered.contains(u"[redacted]"));
+        QVERIFY(!filtered.contains(u"theme=dark"));
+    }
+
+    void connectionPanelShowsChineseText()
+    {
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(u"zh_CN"_s));
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        Remote::ConnectionOptions options {.baseUrl = QUrl(u"http://127.0.0.1:%1"_s.arg(server.serverPort())),
+            .profileName = u"中文目标"_s, .apiKey = u"fixture-token"_s, .pollIntervalMs = 60000};
+        connection.connectToServer(options);
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"已连接"));
+        QTest::mouseClick(buttonNamed(*bar, u"中文目标"), Qt::LeftButton);
+        auto *panel = window.findChild<QWidget *>(u"connectionPanel"_s);
+        QVERIFY(panel && panel->isVisible());
+        QVERIFY(showsMessage(*panel, u"已连接"));
+        QVERIFY(showsMessage(*panel, u"数据就绪"));
+        QVERIFY(buttonNamed(*panel, u"技术详情"));
+        QVERIFY(buttonNamed(*panel, u"复制地址"));
+        QVERIFY(buttonNamed(*panel, u"复制诊断信息"));
+        QVERIFY(buttonNamed(*panel, u"管理连接…"));
+        QVERIFY(!buttonNamed(*panel, u"Technical details"));
+        QTest::mouseClick(buttonNamed(*panel, u"技术详情"), Qt::LeftButton);
+        QTRY_VERIFY(showsMessage(*panel, u"传输协议："));
+        QVERIFY(showsMessage(*panel, u"远端入站状态："));
+        QVERIFY(showsMessage(*panel, u"正常"));
+        auto *action = window.findChild<QAction *>(u"actionConnection"_s);
+        QVERIFY(action);
+        QCOMPARE(action->text(), u"连接"_s);
+        QTest::keyClick(panel, Qt::Key_Escape);
+        QTRY_VERIFY(!panel->isVisible());
+        QCOMPARE(connection.state(), Remote::Connection::State::Connected);
+    }
+
     void connectionSummaryRetainsAttemptedProfile()
     {
         Server server;
@@ -344,7 +599,12 @@ private slots:
         QVERIFY(showsMessage(*bar, u"Connected"));
         QVERIFY(buttonNamed(*bar, u"Target fixture"));
         auto *serverButton = buttonNamed(*bar, u"Target fixture");
-        QVERIFY(chooseMenuAction(u"Disconnect", [&] { QTest::mouseClick(serverButton, Qt::LeftButton); }));
+        QTest::mouseClick(serverButton, Qt::LeftButton);
+        auto *panel = window.findChild<QWidget *>(u"connectionPanel"_s);
+        QVERIFY(panel && panel->isVisible());
+        auto *disconnectButton = buttonNamed(*panel, u"Disconnect");
+        QVERIFY(disconnectButton);
+        QTest::mouseClick(disconnectButton, Qt::LeftButton);
         QTRY_VERIFY(showsMessage(*bar, u"Not connected"));
         QTRY_VERIFY(buttonNamed(*bar, u"Target fixture"));
     }
@@ -913,7 +1173,12 @@ private slots:
         QVERIFY(bar);
         auto *serverButton = bar->findChild<QToolButton *>();
         QVERIFY(serverButton && serverButton->isVisible());
-        QVERIFY(chooseMenuAction(u"Manage connections...", [&] { QTest::mouseClick(serverButton, Qt::LeftButton); }));
+        QTest::mouseClick(serverButton, Qt::LeftButton);
+        auto *panel = window.findChild<QWidget *>(u"connectionPanel"_s);
+        QVERIFY(panel && panel->isVisible());
+        auto *manage = buttonNamed(*panel, u"Manage connections...");
+        QVERIFY(manage);
+        QTest::mouseClick(manage, Qt::LeftButton);
         QTRY_VERIFY(manager.isVisible());
 
         auto *list = manager.findChild<QListView *>();
