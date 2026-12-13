@@ -485,6 +485,67 @@ private slots:
         QVERIFY(diagnostics.contains(u"[redacted]"));
     }
 
+    void connectionPanelRedactsQuotedCredentials_data()
+    {
+        QTest::addColumn<QString>("description");
+        QTest::newRow("quoted") << u"Server said \"password=%1\""_s;
+        QTest::newRow("json-message") << u"{\"message\":\"api_key=%1\"}"_s;
+        QTest::newRow("single-quoted") << u"Server said 'client_secret=%1'"_s;
+        QTest::newRow("incomplete") << u"Server said \"password=\"prefix %1"_s;
+    }
+
+    void connectionPanelRedactsQuotedCredentials()
+    {
+        QFETCH(QString, description);
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        server.failVersion = true;
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        settings.setValue(u"GUI/ConnectionBar/DetailedTitle"_s, true);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        const QString nameMarker = u"NAME_SENTINEL"_s;
+        const QString errorMarker = u"ERROR_SENTINEL"_s;
+        const QString reason = description.arg(errorMarker);
+        connection.connectToServer({.baseUrl = QUrl(u"http://127.0.0.1:%1"_s.arg(server.serverPort())),
+            .profileName = description.arg(nameMarker), .autoReconnect = false});
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Not connected"));
+        auto *summary = bar->findChild<QToolButton *>();
+        QVERIFY(summary && summary->isVisible());
+        QTest::mouseClick(summary, Qt::LeftButton);
+        auto *details = buttonNamed(window, u"Technical details");
+        QVERIFY(details);
+        QTest::mouseClick(details, Qt::LeftButton);
+        connection.errorOccurred(Remote::Connection::Failure::HTTP, reason);
+        auto *copy = buttonNamed(window, u"Copy diagnostic info");
+        QVERIFY(copy && copy->isEnabled());
+        QTest::mouseClick(copy, Qt::LeftButton);
+        const QString diagnostics = QApplication::clipboard()->text();
+        QString visible = window.windowTitle() + summary->text() + summary->accessibleName();
+        QString tips = bar->toolTip();
+        for (const auto *widget : window.findChildren<QWidget *>())
+        {
+            if (!widget->isVisible()) continue;
+            tips += widget->toolTip();
+            if (const auto *label = qobject_cast<const QLabel *>(widget)) visible += label->text();
+        }
+        const QString once = Remote::redactSensitiveInfo(reason);
+        const QString twice = Remote::redactSensitiveInfo(once);
+        for (const auto &output : {visible, tips, diagnostics, once, twice})
+        {
+            QVERIFY(!output.contains(nameMarker));
+            QVERIFY(!output.contains(errorMarker));
+            QVERIFY(output.contains(u"[redacted]"));
+        }
+        QCOMPARE(twice, once);
+        QVERIFY(diagnostics.contains(u"Problem:"));
+    }
+
     void sensitiveInfoFilterRemovesCredentials()
     {
         const QString secret = u"fixture-visible-secret"_s;

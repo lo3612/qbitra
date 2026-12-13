@@ -270,12 +270,12 @@ Remote::MainWindow::MainWindow(Connection *connection, QWidget *parent, QSetting
         if (m_issuingCommand)
             m_submissionRejected = true;
         if (m_pending.remove(id) || m_issuingCommand)
-            statusBar()->showMessage(message);
+            statusBar()->showMessage(redactSensitiveInfo(message));
         updateActions();
     });
     connect(connection, &Connection::errorOccurred, this, [this](Connection::Failure, const QString &message)
     {
-        statusBar()->showMessage(message);
+        statusBar()->showMessage(redactSensitiveInfo(message));
     });
     connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, [this]
     {
@@ -1379,7 +1379,7 @@ void Remote::MainWindow::updateStatus()
         title = tr("[D: %1, U: %2] %3", "D = Download; U = Upload; %3 is the rest of the window title")
             .arg(speed(u"dl_info_speed"_s), speed(u"up_info_speed"_s), title);
     }
-    setWindowTitle(title);
+    setWindowTitle(redactSensitiveInfo(title));
 }
 
 void Remote::MainWindow::applyConnectionBarSettings()

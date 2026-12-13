@@ -141,15 +141,33 @@ namespace
         while (index < view.size())
         {
             const QChar character = view.at(index);
-            const bool quote = (character == u'"') || (character == u'\'');
             QStringView key;
             qsizetype afterKey = index;
-            if (quote)
+            if ((character == u'"') || (character == u'\''))
             {
+                // A quoted token is a key only when the whole quoted string is
+                // a bare identifier. Otherwise scan inside it: an error
+                // message or JSON string may contain "password=..." itself.
                 qsizetype close = index + 1;
                 while ((close < view.size()) && (view.at(close) != character))
                     close += (view.at(close) == u'\\') ? 2 : 1;
-                key = view.sliced(index + 1, close - index - 1);
+                if (close >= view.size())
+                {
+                    ++index;
+                    continue;
+                }
+                const QStringView candidate = view.sliced(index + 1, close - index - 1);
+                const bool identifier = !candidate.isEmpty()
+                    && std::ranges::all_of(candidate, [](QChar value)
+                    {
+                        return value.isLetterOrNumber() || (value == u'_') || (value == u'-');
+                    });
+                if (!identifier)
+                {
+                    ++index;
+                    continue;
+                }
+                key = candidate;
                 afterKey = close + 1;
             }
             else
@@ -199,7 +217,7 @@ namespace
             {
                 while ((valueEnd < view.size())
                     && !view.at(valueEnd).isSpace()
-                    && !QString(u",;&}]"_s).contains(view.at(valueEnd)))
+                    && !QString(u",;&}]\"'"_s).contains(view.at(valueEnd)))
                 {
                     ++valueEnd;
                 }
