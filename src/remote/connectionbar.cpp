@@ -111,30 +111,22 @@ Remote::ConnectionBar::ConnectionBar(Connection *connection, QSettings *settings
     connect(connection, &Connection::runtimeStateChanged, this, &ConnectionBar::updatePresentation);
     connect(connection, &Connection::stateChanged, this, [this] { updatePresentation(); });
     connect(connection->store(), &SyncStore::changed, this, &ConnectionBar::updatePresentation);
-    connect(connection, &Connection::sessionReset, this, [this]
-    {
-        m_lastSync = {};
-        updatePresentation();
-    });
-    connect(connection, &Connection::synchronized, this, [this]
-    {
-        if (!m_connection->currentNotification())
-            return;
-        m_lastSync = QDateTime::currentDateTimeUtc();
-        updatePresentation();
-    });
+    connect(connection, &Connection::sessionReset, this, &ConnectionBar::updatePresentation);
+    connect(connection, &Connection::synchronized, this, &ConnectionBar::updatePresentation);
     updatePresentation();
 }
 
 QString Remote::ConnectionBar::primaryActionText() const
 {
-    if (m_connection->attemptingConnection())
-        return m_connection->reconnectAttempts() > 0 ? tr("Stop reconnecting") : tr("Cancel connection");
     const auto &runtime = m_connection->runtimeState();
     if (runtime.preparingProfile)
         return {};
+    // A connected session offers switching even while its first sync runs;
+    // data readiness gates remote operations, not this quick action.
     if (m_connection->state() == Connection::State::Connected)
         return tr("Switch...");
+    if (m_connection->attemptingConnection())
+        return m_connection->reconnectAttempts() > 0 ? tr("Stop reconnecting") : tr("Cancel connection");
     if (runtime.targetProfileId.isEmpty() || !m_settings || !runtime.profileLoadError.isEmpty()
         || !ServerProfileRepository(m_settings).profile(runtime.targetProfileId))
         return {};
@@ -143,10 +135,10 @@ QString Remote::ConnectionBar::primaryActionText() const
 
 void Remote::ConnectionBar::triggerPrimaryAction()
 {
-    if (m_connection->attemptingConnection())
-        m_connection->disconnectFromServer();
-    else if (m_connection->state() == Connection::State::Connected)
+    if (m_connection->state() == Connection::State::Connected)
         openQuickList();
+    else if (m_connection->attemptingConnection())
+        m_connection->disconnectFromServer();
     else if (!primaryActionText().isEmpty())
         emit profileRequested(m_connection->runtimeState().targetProfileId);
 }
@@ -162,7 +154,8 @@ QString Remote::ConnectionBar::statusText() const
 {
     switch (m_connection->state())
     {
-    case Connection::State::Connected: return tr("Connected");
+    case Connection::State::Connected:
+        return m_connection->synchronizingData() ? tr("Connected · Synchronizing") : tr("Connected");
     case Connection::State::Connecting:
     case Connection::State::Authenticating:
     case Connection::State::Reconnecting: return tr("Connecting");
@@ -178,7 +171,7 @@ QString Remote::ConnectionBar::statusText() const
 
 QString Remote::ConnectionBar::serverStatusText() const
 {
-    if (m_connection->state() != Connection::State::Connected)
+    if (!m_connection->dataReady())
         return tr("Unavailable");
     const QString status = m_connection->store()->serverState().value(u"connection_status"_s).toString();
     if (status == u"connected") return tr("Online");
@@ -202,7 +195,7 @@ QString Remote::ConnectionBar::displayName() const
 
 QDateTime Remote::ConnectionBar::lastSynchronized() const
 {
-    return m_lastSync;
+    return m_connection->runtimeState().lastSynchronized;
 }
 
 QUrl Remote::ConnectionBar::displayEndpoint() const
@@ -223,7 +216,7 @@ bool Remote::ConnectionBar::detailedTitle() const
 bool Remote::ConnectionBar::shouldShow() const
 {
     const int mode = m_settings ? m_settings->value(u"GUI/ConnectionBar/Visibility"_s, 0).toInt() : 0;
-    return mode == 0 || (mode == 1 && m_connection->state() != Connection::State::Connected);
+    return mode == 0 || (mode == 1 && !m_connection->dataReady());
 }
 
 void Remote::ConnectionBar::updatePresentation()
@@ -233,7 +226,6 @@ void Remote::ConnectionBar::updatePresentation()
     {
         m_lastName.clear();
         m_lastAddress.clear();
-        m_lastSync = {};
     }
     else if (!m_connection->serverUrl().isEmpty())
     {
@@ -266,13 +258,13 @@ void Remote::ConnectionBar::updatePresentation()
         address = host + u':' + QString::number(url.port(url.scheme() == u"https" ? 443 : 80));
     }
     QString status = statusText();
-    if (m_lastSync.isValid() && m_connection->state() != Connection::State::Connected)
-        status += u" - "_s + tr("Last synchronized: %1").arg(Remote::numberDateLocale().toString(m_lastSync.toLocalTime().time(), QLocale::ShortFormat));
+    if (lastSynchronized().isValid() && m_connection->state() != Connection::State::Connected)
+        status += u" - "_s + tr("Last synchronized: %1").arg(Remote::numberDateLocale().toString(lastSynchronized().toLocalTime().time(), QLocale::ShortFormat));
     const QString version = m_connection->applicationVersion().isEmpty() || m_connection->apiVersion().isEmpty()
         ? QString() : Remote::redactSensitiveInfo(tr("qBittorrent %1 / WebAPI %2").arg(
             m_connection->applicationVersion(), m_connection->apiVersion()));
-    const QString updated = m_lastSync.isValid() ? tr("Last synchronized: %1").arg(
-        Remote::numberDateLocale().toString(m_lastSync.toLocalTime().time(), QLocale::ShortFormat)) : QString();
+    const QString updated = lastSynchronized().isValid() ? tr("Last synchronized: %1").arg(
+        Remote::numberDateLocale().toString(lastSynchronized().toLocalTime().time(), QLocale::ShortFormat)) : QString();
     const QList<QPair<QLabel *, QString>> labels {{m_address, address}, {m_status, status},
         {m_version, version}, {m_updated, updated}};
     for (const auto &[label, text] : labels)

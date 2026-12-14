@@ -557,13 +557,13 @@ Remote::OptionsDialog::OptionsDialog(Connection *connection, QWidget *parent, QS
         updateControls();
     }, Qt::QueuedConnection);
     connect(connection, &Connection::sessionReset, this, &OptionsDialog::invalidateSession);
-    connect(connection, &Connection::stateChanged, this, [this](const Connection::State state)
+    connect(connection, &Connection::dataReadyChanged, this, [this](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
             invalidateSession();
     });
 
-    if (connection->state() != Connection::State::Connected)
+    if (!connection->dataReady())
     {
         m_status->setText(tr("Client settings are available offline. Connect to a server to read its settings."));
         m_connectionStatus->setText(tr("Not connected to a server."));
@@ -1332,7 +1332,7 @@ bool Remote::OptionsDialog::applyLocalSettings()
 bool Remote::OptionsDialog::canWrite() const
 {
     const auto &profile = m_connection->profile();
-    return m_sameSession && (m_connection->state() == Connection::State::Connected)
+    return m_sameSession && (m_connection->dataReady())
         && profile && profile->supports(Feature::SparsePreferences);
 }
 
@@ -1344,7 +1344,7 @@ bool Remote::OptionsDialog::writePending() const
 void Remote::OptionsDialog::readSettings(const bool verifyWrite)
 {
     if (!m_sameSession || m_issuingRead || m_readID || m_issuingWrite || m_writeID
-        || (m_connection->state() != Connection::State::Connected))
+        || (!m_connection->dataReady()))
         return;
     m_initial.reset();
     m_initialConnections.reset();
@@ -1368,7 +1368,7 @@ void Remote::OptionsDialog::readSettings(const bool verifyWrite)
 void Remote::OptionsDialog::reloadSettings()
 {
     if (!m_sameSession || m_issuingRead || m_readID || writePending()
-        || (m_connection->state() != Connection::State::Connected))
+        || (!m_connection->dataReady()))
         return;
     if (m_serverSaveFailed || !m_sharing->editsComplete() || !changedServerFields().isEmpty())
     {
@@ -1556,7 +1556,7 @@ Remote::ConnectionPreferences Remote::OptionsDialog::displayedConnections() cons
 void Remote::OptionsDialog::updateControls()
 {
     if (!m_serverPreferences) return;
-    const bool connected = m_sameSession && (m_connection->state() == Connection::State::Connected);
+    const bool connected = m_sameSession && (m_connection->dataReady());
     const bool writable = connected && !m_issuingRead && !m_readID && !writePending() && canWrite();
     m_serverPreferences->setWritable(writable && !m_serverSaveFailed);
     const bool queueEditable = writable && m_initial.has_value();

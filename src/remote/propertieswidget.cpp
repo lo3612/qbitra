@@ -440,13 +440,13 @@ Remote::PropertiesWidget::PropertiesWidget(Connection *connection, QWidget *pare
         emit errorOccurred(message);
     });
     connect(connection, &Connection::synchronized, this, &PropertiesWidget::refresh);
-    connect(connection, &Connection::stateChanged, this, [this](const Connection::State state)
+    connect(connection, &Connection::dataReadyChanged, this, [this](const bool ready)
     {
         m_pieceRequestID = 0;
         m_piecesFilesRequestID = 0;
         m_availabilityRequestID = 0;
         m_requestID = 0;
-        if (state == Connection::State::Connected)
+        if (ready)
             refresh();
         else
         {
@@ -590,7 +590,7 @@ bool Remote::PropertiesWidget::supportsPieceAvailability() const
 
 void Remote::PropertiesWidget::requestPieces()
 {
-    if (m_torrentID.isEmpty() || (m_connection->state() != Connection::State::Connected))
+    if (m_torrentID.isEmpty() || (!m_connection->dataReady()))
         return;
 
     if (!m_pieceRequestID)
@@ -716,7 +716,7 @@ void Remote::PropertiesWidget::setTorrentID(const QString &id)
 bool Remote::PropertiesWidget::peerWriteAllowed(const Remote::Operation operation) const
 {
     const auto &profile = m_connection->profile();
-    if ((m_connection->state() != Connection::State::Connected) || !profile
+    if ((!m_connection->dataReady()) || !profile
         || !profile->supports(Feature::PeerEditing) || m_torrentID.isEmpty()
         || !m_connection->store()->torrents().contains(m_torrentID))
     {
@@ -813,7 +813,7 @@ void Remote::PropertiesWidget::banSelectedPeers()
 void Remote::PropertiesWidget::refresh()
 {
     if (m_requestID || m_torrentID.isEmpty() || !m_expanded || !isVisible()
-        || (m_connection->state() != Connection::State::Connected))
+        || (!m_connection->dataReady()))
     {
         return;
     }
@@ -1069,7 +1069,7 @@ QStringList Remote::PropertiesWidget::selectedTrackerURLs() const
 
 bool Remote::PropertiesWidget::trackerContextAvailable() const
 {
-    return (m_connection->state() == Connection::State::Connected) && m_connection->profile()
+    return (m_connection->dataReady()) && m_connection->profile()
         && !m_torrentID.isEmpty() && m_connection->store()->torrents().contains(m_torrentID);
 }
 

@@ -79,7 +79,7 @@ quint64 Remote::Connection::dispatchResource(const Operation operation, const QM
     const bool methodMatches = kind && (binary ? (*kind == ResourceKind::BinaryRead)
         : post ? ((*kind == ResourceKind::JSONPost) || (*kind == ResourceKind::Command))
         : (*kind == ResourceKind::JSONRead));
-    if ((m_state != State::Connected) || !endpoint || !methodMatches
+    if ((!dataReady()) || !endpoint || !methodMatches
         || ((operation == Operation::ParseMetadata) && !multipart)
         || !validResourceParameters(operation, parameters, *m_profile))
     {
@@ -151,7 +151,7 @@ quint64 Remote::Connection::importRSSRules(const QByteArray &data)
 {
     const auto endpoint = m_profile ? m_profile->endpoint(Operation::RSSImportRules) : std::nullopt;
     const quint64 id = ++m_nextCommandID;
-    if ((m_state != State::Connected) || !endpoint || !QJsonDocument::fromJson(data).isObject())
+    if ((!dataReady()) || !endpoint || !QJsonDocument::fromJson(data).isObject())
     {
         const quint64 generation = m_generation;
         QTimer::singleShot(0, this, [this, generation, id]
@@ -175,7 +175,7 @@ quint64 Remote::Connection::downloadTorrentFile(const QString &torrentID, const 
 {
     const auto endpoint = m_profile ? m_profile->endpoint(Operation::TorrentDownloadFile) : std::nullopt;
     const QMap<QString, QString> parameters {{u"hash"_s, torrentID}, {u"file"_s, QString::number(fileIndex)}};
-    if ((m_state != State::Connected) || !endpoint || localPath.isEmpty()
+    if ((!dataReady()) || !endpoint || localPath.isEmpty()
         || !validResourceParameters(Operation::TorrentDownloadFile, parameters, *m_profile))
         return rejectResource(tr("Downloading this remote file is unavailable."));
 
@@ -313,7 +313,7 @@ quint64 Remote::Connection::fetchTorrentMetadata(const QString &source, const QS
 
 quint64 Remote::Connection::parseTorrentMetadata(const QString &localFile)
 {
-    if ((m_state != State::Connected) || !m_profile || !m_profile->supports(Feature::TorrentMetadata))
+    if ((!dataReady()) || !m_profile || !m_profile->supports(Feature::TorrentMetadata))
         return rejectResource(tr("Metadata preview is unavailable for this connection."));
     auto multipart = std::make_unique<QHttpMultiPart>(QHttpMultiPart::FormDataType);
     auto *file = new QFile(localFile, multipart.get());

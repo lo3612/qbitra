@@ -139,9 +139,9 @@ Remote::LabelDialog::LabelDialog(Connection *connection, const Mode mode, const 
         QDialog::reject();
     };
     connect(connection, &Connection::sessionReset, this, invalidate);
-    connect(connection, &Connection::stateChanged, this, [invalidate](const Connection::State state)
+    connect(connection, &Connection::dataReadyChanged, this, [invalidate](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
             invalidate();
     });
     connect(connection->store(), &SyncStore::changed, this, &LabelDialog::updateControls);
@@ -150,7 +150,7 @@ Remote::LabelDialog::LabelDialog(Connection *connection, const Mode mode, const 
 
 void Remote::LabelDialog::accept()
 {
-    if (m_inFlight || !m_sameSession || (m_connection->state() != Connection::State::Connected))
+    if (m_inFlight || !m_sameSession || (!m_connection->dataReady()))
         return;
     if (m_mode == Mode::EditCategory)
     {
@@ -206,7 +206,7 @@ void Remote::LabelDialog::closeEvent(QCloseEvent *event)
 
 void Remote::LabelDialog::updateControls()
 {
-    const bool ready = m_sameSession && !m_inFlight && (m_connection->state() == Connection::State::Connected);
+    const bool ready = m_sameSession && !m_inFlight && (m_connection->dataReady());
     if (m_name)
         m_name->setEnabled(ready);
     if (m_savePath)

@@ -22,16 +22,16 @@ Remote::StatusBar::StatusBar(Connection *connection, QWidget *parent)
     setThemedIcon(m_dlSpeedLbl, u"downloading"_s);
     setThemedIcon(m_upSpeedLbl, u"upload"_s);
     connect(connection->store(), &SyncStore::changed, this, &StatusBar::refresh);
-    connect(connection, &Connection::stateChanged, this, [this](const Connection::State state)
+    connect(connection, &Connection::dataReadyChanged, this, [this](const bool ready)
     {
         m_dhtEnabled = true;
-        m_preferencesRequest = (state == Connection::State::Connected) ? m_connection->readPreferences() : 0;
+        m_preferencesRequest = (ready) ? m_connection->readPreferences() : 0;
         refresh();
     });
     connect(connection, &Connection::preferencesReceived, this, [this](const quint64 id, const QJsonObject &preferences)
     {
         const QJsonValue dht = preferences.value(u"dht"_s);
-        if ((m_connection->state() != Connection::State::Connected) || !m_preferencesRequest
+        if ((!m_connection->dataReady()) || !m_preferencesRequest
             || (id < m_preferencesRequest) || !dht.isBool())
             return;
         m_preferencesRequest = id;

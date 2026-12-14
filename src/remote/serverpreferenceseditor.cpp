@@ -265,9 +265,9 @@ Remote::ServerPreferencesEditor::ServerPreferencesEditor(QWidget *owner, Connect
         m_changed();
         QMessageBox::warning(m_owner, tr("Send test email"), tr("Could not request a test email from the server."));
     });
-    connect(connection, &Connection::stateChanged, this, [this](const Connection::State state)
+    connect(connection, &Connection::dataReadyChanged, this, [this](const bool ready)
     {
-        if (state == Connection::State::Connected)
+        if (ready)
             return;
         m_emailRequest = m_interfaceRequest = m_addressRequest = 0;
     });
@@ -489,7 +489,7 @@ void Remote::ServerPreferencesEditor::requestInterfaceAddresses()
         const bool isSaved = selected == m_baseline.value(u"current_network_interface"_s).toString();
         selectInterfaceValue(*m_networkAddress, isSaved ? m_baseline.value(u"current_interface_address"_s).toString() : QString());
     }
-    if ((m_connection->state() == Connection::State::Connected)
+    if ((m_connection->dataReady())
         && m_connection->profile() && m_connection->profile()->endpoint(Operation::NetworkInterfaceAddressList))
         m_addressRequest = m_connection->readResource(Operation::NetworkInterfaceAddressList, {{u"iface"_s, selected}});
     m_changed();
@@ -791,7 +791,7 @@ void Remote::ServerPreferencesEditor::display(const QJsonObject &preferences)
     }
     m_loading = false;
     m_requestedInterface = preferences.value(u"current_network_interface"_s).toString();
-    if ((m_connection->state() == Connection::State::Connected) && m_connection->profile())
+    if ((m_connection->dataReady()) && m_connection->profile())
     {
         if (m_networkInterface && m_connection->profile()->endpoint(Operation::NetworkInterfaceList))
             m_interfaceRequest = m_connection->readResource(Operation::NetworkInterfaceList);

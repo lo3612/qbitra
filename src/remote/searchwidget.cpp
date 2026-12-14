@@ -230,9 +230,9 @@ Remote::SearchWidget::SearchWidget(Connection *connection, QWidget *parent)
     });
     connect(m_updatePlugins, &QPushButton::clicked, this, [this] { submit(Operation::SearchUpdatePlugins); });
 
-    connect(connection, &Connection::stateChanged, this, [this](const Connection::State state)
+    connect(connection, &Connection::dataReadyChanged, this, [this](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
             invalidateRequests();
         else if (isVisible() || m_pluginDialog->isVisible())
             refresh();
@@ -760,7 +760,7 @@ void Remote::SearchWidget::resetSession()
 
 void Remote::SearchWidget::updateControls()
 {
-    const bool connected = m_connection->state() == Connection::State::Connected;
+    const bool connected = m_connection->dataReady();
     const bool busy = m_statusRequest || m_resultsRequest || m_pluginsRequest || m_startRequest || m_commandRequest;
     m_progress->setVisible(busy && connected);
     m_pluginProgress->setVisible((m_pluginsRequest || (m_commandRequest && isPluginCommand(m_command)) || m_pluginWaitLimit) && connected);
@@ -820,7 +820,7 @@ void Remote::SearchWidget::updateControls()
 
 bool Remote::SearchWidget::supports(const Operation operation) const
 {
-    return (m_connection->state() == Connection::State::Connected) && m_connection->profile()
+    return (m_connection->dataReady()) && m_connection->profile()
         && m_connection->profile()->endpoint(operation).has_value();
 }
 

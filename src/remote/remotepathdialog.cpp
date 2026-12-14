@@ -201,9 +201,9 @@ Remote::RemotePathDialog::RemotePathDialog(Connection *connection, const QString
         updateControls();
     });
     connect(m_connection, &Connection::sessionReset, this, &QDialog::reject);
-    connect(m_connection, &Connection::stateChanged, this, [this](const Connection::State state)
+    connect(m_connection, &Connection::dataReadyChanged, this, [this](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
             reject();
     });
     m_path->setText(initialPath.isEmpty() ? u"/"_s : initialPath);
@@ -213,7 +213,7 @@ Remote::RemotePathDialog::RemotePathDialog(Connection *connection, const QString
 
 bool Remote::RemotePathDialog::isSupported(const Connection *connection)
 {
-    return connection && (connection->state() == Connection::State::Connected) && connection->profile()
+    return connection && (connection->dataReady()) && connection->profile()
         && connection->profile()->endpoint(Operation::DirectoryContent).has_value();
 }
 

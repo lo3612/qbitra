@@ -808,9 +808,14 @@ private slots:
             QVERIFY(start);
             QTest::mouseClick(start, Qt::LeftButton);
             QTRY_VERIFY(!server.pendingSync.isEmpty());
+            // These version routes are public, even when sent with an API key.
+            // Unlike an explicit login acknowledgement, they are not session evidence.
             QVERIFY(showsMessage(*bar, u"Connecting"));
             QVERIFY(buttonNamed(*bar, u"Target fixture"));
-            QVERIFY(connection.state() != Remote::Connection::State::Connected);
+            QVERIFY(showsMessage(window, u"Synchronizing data"));
+            for (const auto *action : window.findChildren<QAction *>())
+                if (action->text().remove(u'&') == u"Add Torrent File...")
+                    QVERIFY(!action->isEnabled());
             server.finishSynchronization();
             QTRY_VERIFY(!manager.isVisible());
         }
@@ -1406,6 +1411,7 @@ private slots:
 
         auto *bar = window.findChild<Remote::ConnectionBar *>();
         QVERIFY(bar);
+        QTRY_VERIFY(!showsMessage(*bar, u"Synchronizing"));
         auto *switchButton = buttonNamed(*bar, u"Switch...");
         QVERIFY2(switchButton, "A connected summary must offer Switch as its primary action");
 
@@ -1525,6 +1531,7 @@ private slots:
 
         auto *bar = window.findChild<Remote::ConnectionBar *>();
         QVERIFY(bar);
+        QTRY_VERIFY(!showsMessage(*bar, u"Synchronizing"));
         auto *switchButton = buttonNamed(*bar, u"Switch...");
         QVERIFY(switchButton);
         const auto openSwitcher = [&]() -> QMenu *
@@ -1622,6 +1629,7 @@ private slots:
         auto *bar = window.findChild<Remote::ConnectionBar *>();
         QVERIFY(bar);
         QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        QTRY_VERIFY(!showsMessage(*bar, u"Connected · Synchronizing"));
         auto *switchButton = buttonNamed(*bar, u"Switch...");
         QVERIFY(switchButton);
         QTest::mouseClick(switchButton, Qt::LeftButton);

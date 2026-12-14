@@ -258,7 +258,7 @@ Remote::AddTorrentDialog::AddTorrentDialog(Connection *connection, const Mode mo
             {
                 RemotePathDialog browser(m_connection, saveLocation().path, this);
                 if ((browser.exec() == QDialog::Accepted) && m_sameSession && !m_inFlight && !m_finished &&
-                    (m_connection->state() == Connection::State::Connected))
+                    (m_connection->dataReady()))
                     m_savePath->setText(browser.selectedPath());
             });
     m_savePathPreview = makePathPreview(m_ui->groupBoxSavePath, u"remoteSavePathPreview"_s);
@@ -275,7 +275,7 @@ Remote::AddTorrentDialog::AddTorrentDialog(Connection *connection, const Mode mo
         [this]
         {
             if (isVisible() && m_sameSession && !m_freeSpacePath.isEmpty()
-                && (m_connection->state() == Connection::State::Connected))
+                && (m_connection->dataReady()))
             {
                 m_freeSpaceRequestID = m_connection->readResource(
                     Operation::FreeSpaceAtPath, {{u"path"_s, m_freeSpacePath}});
@@ -600,10 +600,10 @@ Remote::AddTorrentDialog::AddTorrentDialog(Connection *connection, const Mode mo
                               .arg(message));
                 updateControls();
             });
-    connect(connection, &Connection::stateChanged, this,
-            [this](const Connection::State state)
+    connect(connection, &Connection::dataReadyChanged, this,
+            [this](const bool ready)
             {
-                if (state != Connection::State::Connected)
+                if (!ready)
                 {
                     m_serverDefaultsRequestID = 0;
                     m_serverDefaults = {};
@@ -665,7 +665,7 @@ void Remote::AddTorrentDialog::loadServerDefaults()
 {
     const auto &profile = m_connection->profile();
     if (isVisible() && m_sameSession && !m_serverDefaultsRequestID
-        && (m_connection->state() == Connection::State::Connected) && profile
+        && (m_connection->dataReady()) && profile
         && profile->endpoint(Operation::Preferences))
     {
         m_serverDefaultsRequestID = m_connection->readPreferences();
@@ -882,7 +882,7 @@ void Remote::AddTorrentDialog::updateLocationPreview()
 void Remote::AddTorrentDialog::scheduleFreeSpaceQuery(QString path)
 {
     const auto &profile = m_connection->profile();
-    if (!isVisible() || !m_sameSession || m_finished || (m_connection->state() != Connection::State::Connected)
+    if (!isVisible() || !m_sameSession || m_finished || (!m_connection->dataReady())
         || !profile || !profile->endpoint(Operation::FreeSpaceAtPath) || !isAbsoluteServerPath(path))
         path.clear();
     if (path == m_freeSpacePath)
@@ -945,7 +945,7 @@ void Remote::AddTorrentDialog::previewMetadata()
     m_autoPreviewTimer.stop();
     const auto &profile = m_connection->profile();
     if (!m_sameSession || m_inFlight || m_finished || m_metadataBusy || m_metadataSaveRequestID ||
-        (m_connection->state() != Connection::State::Connected) || !profile ||
+        (!m_connection->dataReady()) || !profile ||
         !profile->supports(Feature::TorrentMetadata))
         return;
     const QString source = metadataSource();
@@ -962,7 +962,7 @@ void Remote::AddTorrentDialog::previewMetadata()
 void Remote::AddTorrentDialog::requestMetadata()
 {
     if (!m_metadataBusy || m_metadataRequestID || !m_sameSession ||
-        (m_connection->state() != Connection::State::Connected))
+        (!m_connection->dataReady()))
         return;
     if (metadataSource() != m_metadataSource)
     {
@@ -1122,8 +1122,8 @@ void Remote::AddTorrentDialog::renameMetadataItem()
     dialog.setLabelText(tr("New file or folder name:"));
     dialog.setTextValue(item->text(0));
     connect(m_connection, &Connection::sessionReset, &dialog, &QDialog::reject);
-    connect(m_connection, &Connection::stateChanged, &dialog, [&dialog](const Connection::State state)
-    { if (state != Connection::State::Connected) dialog.reject(); });
+    connect(m_connection, &Connection::dataReadyChanged, &dialog, [&dialog](const bool ready)
+    { if (!ready) dialog.reject(); });
     if (dialog.exec() != QDialog::Accepted || !m_renameContent->isEnabled())
         return;
     const QString name = dialog.textValue();
@@ -1237,7 +1237,7 @@ void Remote::AddTorrentDialog::accept()
     if (QApplication::activePopupWidget())
         return;
     if (m_inFlight || m_finished || m_metadataBusy || m_metadataSaveRequestID || !m_sameSession ||
-        (m_connection->state() != Connection::State::Connected))
+        (!m_connection->dataReady()))
         return;
     QStringList urls;
     if (m_mode == Mode::URLs)
@@ -1422,12 +1422,12 @@ void Remote::AddTorrentDialog::updateControls()
     if (m_fileList)
         m_fileList->setEnabled(editable);
     if (m_addFiles)
-        m_addFiles->setEnabled(editable && m_sameSession && (m_connection->state() == Connection::State::Connected));
+        m_addFiles->setEnabled(editable && m_sameSession && (m_connection->dataReady()));
     if (m_removeFiles)
         m_removeFiles->setEnabled(editable && m_fileList && !m_fileList->selectedItems().isEmpty());
     m_options->setEnabled(editable);
     const auto &profile = m_connection->profile();
-    const bool connected = m_sameSession && (m_connection->state() == Connection::State::Connected);
+    const bool connected = m_sameSession && (m_connection->dataReady());
     const bool canSetAddState = profile && ((profile->family() == APIFamily::V2)
         || profile->supportsLegacy(LegacyFeature::AddPaused));
     m_addState->setEnabled(editable && connected && canSetAddState);
@@ -1594,7 +1594,7 @@ void Remote::AddTorrentDialog::showResult()
     }
 
     m_locate->setVisible(!m_observedIDs.isEmpty() && m_sameSession);
-    m_locate->setEnabled(m_connection->state() == Connection::State::Connected && m_sameSession);
+    m_locate->setEnabled(m_connection->dataReady() && m_sameSession);
     showMessage(lines.join(u'\n'));
 }
 
