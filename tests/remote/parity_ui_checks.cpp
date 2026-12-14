@@ -834,9 +834,10 @@ private slots:
         auto *copyAddress = buttonNamed(*panel, u"Copy address");
         QVERIFY(copyAddress);
         QVERIFY(!copyAddress->isEnabled());
-        copyAddress->click();
         // The disabled copy action must leave the clipboard untouched.
-        QCOMPARE(QApplication::clipboard()->text(), sentinel);
+        QVERIFY2(copySettles([&] { copyAddress->click(); },
+                     [&](const QString &text) { return text == sentinel; }),
+            qPrintable(QApplication::clipboard()->text()));
         auto *copyDiagnostics = buttonNamed(*panel, u"Copy diagnostic info");
         QVERIFY(copyDiagnostics);
         QVERIFY2(copySettles([&] { QTest::mouseClick(copyDiagnostics, Qt::LeftButton); },
