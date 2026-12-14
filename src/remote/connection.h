@@ -116,6 +116,8 @@ namespace Remote
 
         const RuntimeState &runtimeState() const;
         void updateProfileAvailability(std::optional<bool> hasProfiles, const QString &error = {});
+        // Forget a deleted next target without disturbing the current session or cache.
+        void clearTargetProfile();
 
         explicit Connection(QObject *parent = nullptr);
         void connectToServer(ConnectionOptions options, AttemptKind kind = AttemptKind::Initial);

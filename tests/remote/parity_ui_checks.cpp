@@ -184,6 +184,7 @@ public:
     QByteArray apiVersionReply = "2.16.2";
     QList<QPointer<QTcpSocket>> pendingSync;
     int syncRequests = 0;
+    int requestCount = 0;
 
     void finishSynchronization()
     {
@@ -226,6 +227,7 @@ public:
                     for (const auto &header : headers)
                         if (header.toLower().startsWith("content-length:")) length = header.sliced(15).trimmed().toInt();
                     if (data->size() < end + 4 + length) return;
+                    ++requestCount;
                     const auto path = headers.first().split(' ').at(1).split('?').first();
                     if (failVersion && path.endsWith("/app/version"))
                     {
@@ -1982,6 +1984,296 @@ private slots:
         QTest::keyClick(menu, Qt::Key_Escape);
         QVERIFY(showsMessage(*bar, u"Connected"));
         QCOMPARE(second.syncRequests, 0);
+    }
+
+    void profileReadRecoveryKeepsSessionIndependent_data()
+    {
+        QTest::addColumn<bool>("connected");
+        QTest::newRow("connected") << true;
+        QTest::newRow("not-connected") << false;
+    }
+
+    void profileReadRecoveryKeepsSessionIndependent()
+    {
+        QFETCH(bool, connected);
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Retained target"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        QVERIFY(repository.saveProfile(profile));
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        connect(&window, &Remote::MainWindow::connectionProfileRequested, &manager,
+            [&](const QString &id) { manager.startInlineProfile(id, &window); });
+        window.show();
+        connection.connectToServer({.baseUrl = QUrl(Remote::serverProfileEndpoint(profile)),
+            .profileName = profile.name, .profileId = profile.id, .apiKey = u"fixture-token"_s,
+            .autoReconnect = false, .pollIntervalMs = 60000});
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        if (!connected)
+        {
+            QTest::mouseClick(buttonNamed(*bar, profile.name), Qt::LeftButton);
+            QTest::mouseClick(buttonNamed(window, u"Disconnect"), Qt::LeftButton);
+        }
+        QTest::qWait(100);
+        const int requests = server.requestCount;
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Port"_s, 0);
+        settings.sync();
+        auto *summary = qobject_cast<QToolButton *>(buttonNamed(*bar, profile.name));
+        QVERIFY(summary);
+        auto *menu = summary->menu();
+        menu->popup(summary->mapToGlobal(QPoint()));
+        QTRY_VERIFY(menu->isVisible());
+        bool readError = false, retry = false;
+        QAction *retryAction = nullptr;
+        for (auto *action : menu->actions())
+        {
+            readError |= action->text() == u"Unable to read connection profiles.";
+            retry |= action->text() == u"Retry reading" && action->isEnabled();
+            if (action->text() == u"Retry reading") retryAction = action;
+            QVERIFY(!action->text().startsWith(profile.name));
+            QVERIFY(!action->text().contains(u"Not configured"));
+        }
+        QVERIFY(readError);
+        QVERIFY(retry && retryAction);
+        QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier, menu->actionGeometry(retryAction).center());
+        QTRY_VERIFY(!menu->isVisible());
+        QCOMPARE(server.requestCount, requests);
+        QVERIFY(showsMessage(*bar, connected ? u"Connected" : u"Not connected"));
+        QVERIFY(!showsMessage(*bar, u"Not configured"));
+        QTest::mouseClick(summary, Qt::LeftButton);
+        QVERIFY(showsMessage(window, u"Unable to read connection profiles."));
+        auto *close = buttonNamed(window, u"Close");
+        QVERIFY(close);
+        auto *panel = close->parentWidget();
+        QVERIFY(buttonNamed(*panel, u"Retry reading"));
+        QVERIFY(!buttonNamed(window, u"Retry"));
+        QVERIFY(!buttonNamed(window, u"Connect"));
+        QAction *add = nullptr;
+        for (auto *action : window.findChildren<QAction *>())
+            if (action->text() == u"&Add Torrent File...") add = action;
+        QVERIFY(add);
+        QCOMPARE(add->isEnabled(), connected);
+        if (connected) QVERIFY(showsMessage(window, u"Data ready"));
+        // Still broken: retry is a local read, not a cached connection attempt.
+        QTest::mouseClick(buttonNamed(*panel, u"Retry reading"), Qt::LeftButton);
+        QVERIFY(showsMessage(window, u"Unable to read connection profiles."));
+        QCOMPARE(server.requestCount, requests);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Port"_s, profile.port);
+        settings.sync();
+        QTest::mouseClick(buttonNamed(*panel, u"Retry reading"), Qt::LeftButton);
+        QVERIFY(!showsMessage(window, u"Unable to read connection profiles."));
+        QVERIFY(!buttonNamed(window, u"Retry reading"));
+        if (!connected) QVERIFY(buttonNamed(window, u"Connect"));
+        QCOMPARE(server.requestCount, requests);
+        QTest::mouseClick(buttonNamed(window, u"Close"), Qt::LeftButton);
+        menu->popup(summary->mapToGlobal(QPoint()));
+        QTRY_VERIFY(menu->isVisible());
+        bool restored = false;
+        for (const auto *action : menu->actions())
+            restored |= action->text().startsWith(profile.name) && action->isEnabled();
+        QVERIFY(restored);
+        QTest::keyClick(menu, Qt::Key_Escape);
+        settings.remove(u"Remote/ServerProfiles"_s);
+        settings.sync();
+        menu->popup(summary->mapToGlobal(QPoint()));
+        QTRY_VERIFY(menu->isVisible());
+        bool empty = false;
+        for (const auto *action : menu->actions())
+        {
+            empty |= action->text() == u"No saved connections.";
+            QVERIFY(!action->text().startsWith(profile.name));
+            QVERIFY(action->text() != u"Retry reading");
+        }
+        QVERIFY(empty);
+        QTest::keyClick(menu, Qt::Key_Escape);
+        QVERIFY(showsMessage(*bar, connected ? u"Connected" : u"Not configured"));
+        QTest::mouseClick(summary, Qt::LeftButton);
+        QVERIFY(!showsMessage(window, u"Unable to read connection profiles."));
+        if (connected) QVERIFY(showsMessage(window, u"Data ready"));
+        QVERIFY(!buttonNamed(window, u"Connect"));
+        QCOMPARE(server.requestCount, requests);
+    }
+
+    void deletedTargetRequiresNewChoice_data()
+    {
+        QTest::addColumn<bool>("connected");
+        QTest::newRow("keep-current-session") << true;
+        QTest::newRow("disconnected-target") << false;
+    }
+
+    void deletedTargetRequiresNewChoice()
+    {
+        QFETCH(bool, connected);
+        Server first, second;
+        QVERIFY(first.listen(QHostAddress::LocalHost) && second.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile a {.name = u"Deleted target"_s, .host = u"127.0.0.1"_s,
+            .port = first.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        auto b = a;
+        b.name = u"Default and recent must not be chosen"_s;
+        b.port = second.serverPort();
+        QVERIFY(repository.saveProfile(a) && repository.saveProfile(b));
+        QVERIFY(repository.setDefaultProfile(b.id));
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        connect(&window, &Remote::MainWindow::connectionProfileRequested, &manager,
+            [&](const QString &id) { manager.startInlineProfile(id, &window); });
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, &manager, [&]
+        {
+            if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+            {
+                prompt->setTextValue(u"fixture-token"_s);
+                prompt->accept();
+            }
+        });
+        answer.start(10);
+        window.show();
+        manager.startInlineProfile(a.id, &window);
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        QTest::qWait(100);
+        auto *summary = qobject_cast<QToolButton *>(buttonNamed(*bar, a.name));
+        QVERIFY(summary);
+        if (!connected)
+        {
+            QTest::mouseClick(summary, Qt::LeftButton);
+            QTest::mouseClick(buttonNamed(window, u"Disconnect"), Qt::LeftButton);
+        }
+        QVERIFY(repository.setRecentProfileId(b.id));
+        QVERIFY(repository.removeProfile(a.id));
+        const int requests = first.requestCount;
+        // The manager has previously connected A: discovering its removal must
+        // not turn a successful local reload into a session disconnect.
+        manager.show();
+        QTRY_VERIFY(showsMessage(*bar, connected ? u"Connected" : u"Not connected"));
+        manager.reject();
+        if (connected)
+        {
+            QTest::mouseClick(summary, Qt::LeftButton);
+            QVERIFY(showsMessage(window, u"Data ready"));
+            QVERIFY(showsMessage(window, u"Connected · Next connection: choose a profile"));
+            QVERIFY(showsMessage(window, a.name));
+            QVERIFY(showsMessage(window, u"http://127.0.0.1:"));
+            QTest::mouseClick(buttonNamed(window, u"Disconnect"), Qt::LeftButton);
+        }
+        QTRY_VERIFY(buttonNamed(*bar, u"Choose connection..."));
+        QVERIFY(!buttonNamed(*bar, u"Connect"));
+        QVERIFY(!buttonNamed(*bar, u"Retry"));
+        auto *choose = buttonNamed(*bar, u"Choose connection...");
+        QVERIFY(choose && choose->isEnabled());
+        QTest::mouseClick(choose, Qt::LeftButton);
+        auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        QVERIFY(menu);
+        bool listed = false;
+        for (const auto *action : menu->actions())
+        {
+            QVERIFY(!action->text().startsWith(a.name));
+            QVERIFY(!action->text().contains(u"(Current)"));
+            listed |= action->text().startsWith(b.name) && action->isEnabled();
+        }
+        QVERIFY(listed);
+        QTest::keyClick(menu, Qt::Key_Escape);
+        QTest::qWait(100);
+        QCOMPARE(first.requestCount, requests);
+        QCOMPARE(second.requestCount, 0);
+    }
+
+    void profileEditsKeepCurrentIdentityAndRetryLatestConfiguration()
+    {
+        Server first, second;
+        QVERIFY(first.listen(QHostAddress::LocalHost) && second.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile a {.name = u"Shared display name"_s, .host = u"127.0.0.1"_s,
+            .port = first.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        auto b = a, c = a;
+        QVERIFY(repository.saveProfile(a) && repository.saveProfile(b) && repository.saveProfile(c));
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        connect(&window, &Remote::MainWindow::connectionProfileRequested, &manager,
+            [&](const QString &id) { manager.startInlineProfile(id, &window); });
+        window.show();
+        connection.connectToServer({.baseUrl = QUrl(Remote::serverProfileEndpoint(a)),
+            .profileName = a.name, .profileId = a.id, .apiKey = u"fixture-token"_s,
+            .autoReconnect = false, .pollIntervalMs = 60000});
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        QTest::qWait(100);
+        const int requests = first.requestCount;
+        b.port = second.serverPort();
+        QVERIFY(repository.saveProfile(b) && repository.removeProfile(c.id));
+        QTest::mouseClick(buttonNamed(*bar, u"Switch..."), Qt::LeftButton);
+        auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        QVERIFY(menu);
+        int profiles = 0, marked = 0;
+        for (const auto *action : menu->actions())
+        {
+            if (!action->text().startsWith(a.name)) continue;
+            ++profiles;
+            if (action->text().contains(u"(Current)"))
+            {
+                ++marked;
+                QVERIFY(action->text().contains(QString::number(first.serverPort())));
+            }
+            else QVERIFY(action->text().contains(QString::number(second.serverPort())));
+        }
+        QCOMPARE(profiles, 2);
+        QCOMPARE(marked, 1);
+        QCOMPARE(first.requestCount, requests);
+        QCOMPARE(second.requestCount, 0);
+        QTest::keyClick(menu, Qt::Key_Escape);
+        QTest::mouseClick(buttonNamed(*bar, a.name), Qt::LeftButton);
+        QTest::mouseClick(buttonNamed(window, u"Disconnect"), Qt::LeftButton);
+        a.port = second.serverPort();
+        QVERIFY(repository.saveProfile(a));
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, &manager, [&]
+        {
+            if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+            {
+                prompt->setTextValue(u"fixture-token"_s);
+                prompt->accept();
+            }
+        });
+        answer.start(10);
+        QTRY_VERIFY(buttonNamed(*bar, u"Connect"));
+        QTest::mouseClick(buttonNamed(*bar, u"Connect"), Qt::LeftButton);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        QTRY_VERIFY(second.syncRequests > 0);
+        QCOMPARE(first.requestCount, requests);
+        QTest::mouseClick(buttonNamed(*bar, u"Switch..."), Qt::LeftButton);
+        menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        QVERIFY(menu);
+        profiles = marked = 0;
+        for (const auto *action : menu->actions())
+        {
+            if (!action->text().startsWith(a.name)) continue;
+            ++profiles;
+            QVERIFY(action->text().contains(QString::number(second.serverPort())));
+            marked += action->text().contains(u"(Current)");
+        }
+        // Identical names and endpoints are still different IDs, only A is current.
+        QCOMPARE(profiles, 2);
+        QCOMPARE(marked, 1);
+        QTest::keyClick(menu, Qt::Key_Escape);
     }
 
     void connectionBarReopensProfileWorkflows()

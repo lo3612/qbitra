@@ -4095,6 +4095,9 @@ The inputs have been kept. Check the remote task list before submitting again; s
 </context>
     <context>
         <name>Remote::ConnectionBar</name>
+        <message><source>Retry reading</source><translation>重试读取</translation></message>
+        <message><source>Choose connection...</source><translation>选择连接…</translation></message>
+        <message><source>No saved connections.</source><translation>没有已保存的连接档案。</translation></message>
         <message><source>Switch...</source><translation>切换…</translation></message>
         <message><source>(Current)</source><translation>（当前）</translation></message>
         <message><source>Unable to read connection profiles.</source><translation>无法读取连接档案。</translation></message>
@@ -4362,6 +4365,9 @@ The inputs have been kept. Check the remote task list before submitting again; s
     </context>
     <context>
         <name>Remote::ConnectionPanel</name>
+        <message><source> · Next connection: choose a profile</source><translation> · 下一次连接：选择连接档案</translation></message>
+        <message><source>Retry reading</source><translation>重试读取</translation></message>
+        <message><source>Unable to read connection profiles.</source><translation>无法读取连接档案。</translation></message>
         <message>
             <source>Restoring data</source>
             <translation>正在恢复数据</translation>
