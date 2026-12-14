@@ -762,7 +762,12 @@ void Remote::ConnectionManagerDialog::startInlineProfile(const QString &id, QWid
         return;
     m_startupAutoConnectPending = false;
     if (reloadProfiles(id, true) && selectedProfile() && selectedProfile()->id == id)
-        connectProfile(false, parent);
+    {
+        const auto &runtime = m_connection->runtimeState();
+        const bool reauthenticate = runtime.targetProfileId == id && runtime.lastFailure
+            && Connection::isAuthenticationFailure(*runtime.lastFailure);
+        connectProfile(reauthenticate, parent);
+    }
 }
 
 void Remote::ConnectionManagerDialog::filterProfiles()
@@ -1091,7 +1096,8 @@ void Remote::ConnectionManagerDialog::connectProfile(const bool reauthenticate, 
     if (!reloadProfiles(selectedId))
         return;
     selected = selectedProfile();
-    if (!selected || selected->id != selectedId || (reauthenticate && !m_reauthenticationErrors.contains(selectedId)))
+    if (!selected || selected->id != selectedId
+        || (reauthenticate && !inlineParent && !m_reauthenticationErrors.contains(selectedId)))
         return;
     auto profile = *selected;
     if (m_connection->dataReady() && (m_activeProfileId == profile.id)

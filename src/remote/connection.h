@@ -101,6 +101,9 @@ namespace Remote
 
         enum class AttemptKind { Initial, Retry, Switch };
 
+        // Authentication failures recover through the existing credential flow.
+        static bool isAuthenticationFailure(Failure failure);
+
         struct RuntimeState
         {
             QString targetProfileId;
@@ -112,6 +115,12 @@ namespace Remote
             bool preparingProfile = false;
             bool dataReady = false;
             QDateTime lastSynchronized;
+            // Shared failure classification for the summary and the panel; the
+            // complete technical text stays in errorMessage.
+            std::optional<Failure> lastFailure;
+            // Writes that were sent without any definitive server reply. They
+            // may or may not have executed; this memory fact survives recovery.
+            int unconfirmedOperations = 0;
         };
 
         const RuntimeState &runtimeState() const;
@@ -133,6 +142,8 @@ namespace Remote
         bool reserveProfile();
         void releaseProfile();
         void reportProfileError(const QString &message);
+        // User confirmed the unconfirmed write results against the server state.
+        void dismissUnconfirmedOperations();
         int reconnectAttempts() const;
         int maxReconnectAttempts() const;
         QString serverDisplayName() const;
@@ -235,7 +246,7 @@ namespace Remote
         quint64 changeGlobalTags(const QStringList &tags, bool create);
         QNetworkReply *request(const QString &endpoint, bool post, const QMap<QString, QString> &parameters,
                                std::function<void(Response)> callback, std::unique_ptr<QHttpMultiPart> multipart = {},
-                               std::function<bool(QNetworkReply *)> stream = {});
+                               std::function<bool(QNetworkReply *)> stream = {}, quint64 writeRequestID = 0);
         QString path(const QString &v2, const QString &legacy) const;
 
         RuntimeState m_runtime;
@@ -257,6 +268,9 @@ namespace Remote
         int m_reconnectAttempts = 0;
         bool m_authenticatedAttempt = false;
         bool m_syncInFlight = false;
+        // Write commands with a request that has been dispatched but has no
+        // definitive reply yet. They become unconfirmed when the attempt ends.
+        QSet<quint64> m_inFlightWrites;
         // Destroy replies while their callbacks can still access the connection state.
         QNetworkAccessManager m_network;
     };
