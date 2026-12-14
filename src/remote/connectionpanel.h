@@ -37,6 +37,7 @@ namespace Remote
 
     signals:
         void primaryRequested();
+        void retryReadRequested();
         void manageRequested();
         void settingsRequested();
         void disconnectRequested();
@@ -79,6 +80,7 @@ namespace Remote
         QLabel *m_detailsLastSync;
         QLabel *m_problemTitle;
         QLabel *m_problem;
+        QPushButton *m_retryRead;
         QPushButton *m_primary;
         QPushButton *m_dismissUnconfirmed;
         QPushButton *m_manage;

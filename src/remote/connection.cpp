@@ -398,6 +398,14 @@ void Remote::Connection::updateProfileAvailability(const std::optional<bool> has
     emit runtimeStateChanged();
 }
 
+void Remote::Connection::clearTargetProfile()
+{
+    if (m_runtime.targetProfileId.isEmpty())
+        return;
+    m_runtime.targetProfileId.clear();
+    emit runtimeStateChanged();
+}
+
 Remote::Connection::State Remote::Connection::state() const
 {
     return m_state;
