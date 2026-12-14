@@ -23,6 +23,8 @@
 #include <QScrollBar>
 #include <QSettings>
 #include <QSignalSpy>
+#include <QSslCertificate>
+#include <QSslConfiguration>
 #include <QSslKey>
 #include <QSslServer>
 #include <QTcpServer>
@@ -69,6 +71,8 @@ public:
     int versionRequests = 0;
     int syncDelayMs = 0;
     bool holdSync = false;
+    bool holdTaskPosts = false;
+    bool dropTaskPosts = false;
     FakeServer()
     {
         if (!listen(QHostAddress::LocalHost)) qFatal("Cannot listen on loopback");
@@ -105,6 +109,15 @@ public:
                     }
                     if (version && timeoutVersion)
                         return;
+                    // A write the server may have executed without replying.
+                    if (input.startsWith("POST ") && !login && (dropTaskPosts || holdTaskPosts))
+                    {
+                        if (dropTaskPosts)
+                            socket->abort();
+                        else
+                            m_heldTaskPosts.append(QPointer(socket));
+                        return;
+                    }
                     const bool rejectedLogin = login && (rejectCredentials || (!requiredLoginSecret.isEmpty()
                         && !input.sliced(headerEnd + 4, length).split('&').contains("password=" + requiredLoginSecret)));
                     if (login && versionForbiddenUntilLogin && !rejectedLogin)
@@ -175,6 +188,7 @@ public:
 
 private:
     std::function<void()> m_pendingSyncResponse;
+    QList<QPointer<QTcpSocket>> m_heldTaskPosts;
 };
 
 // Public test fixture only: self-signed for qbitra-test.invalid, never installed as a trust anchor.
@@ -1632,7 +1646,7 @@ private slots:
         b.name = u"Edited destination"_s;
         QVERIFY(repository.saveProfile(b));
         edited.holdSync = true;
-        auto *retry = visibleButtonNamed(*bar, u"Retry");
+        auto *retry = visibleButtonNamed(*bar, u"Re-authenticate…");
         QVERIFY(retry);
         retry->click();
         QTRY_COMPARE(edited.syncRequestCount, 1);
@@ -1779,6 +1793,240 @@ private slots:
         QVERIFY(visibleButtonNamed(*bar, u"Connect"));
         QTest::qWait(400);
         QCOMPARE(server.requestCount, requests);
+    }
+    void failureReasonsChoosePrimaryActions_data()
+    {
+        QTest::addColumn<QString>("scenario");
+        QTest::addColumn<QString>("action");
+        QTest::addColumn<QString>("reason");
+        QTest::newRow("network") << u"network"_s << u"Retry"_s << u"Server unreachable"_s;
+        QTest::newRow("credentials") << u"credentials"_s << u"Re-authenticate…"_s << u"Credentials rejected"_s;
+        QTest::newRow("expired") << u"expired"_s << u"Re-authenticate…"_s << u"Session expired"_s;
+        QTest::newRow("certificate") << u"certificate"_s << u"View certificate problem"_s << u"Certificate problem"_s;
+        QTest::newRow("invalid-response") << u"invalid-response"_s << u"View details"_s << u"Unexpected server response"_s;
+        QTest::newRow("access-denied") << u"access-denied"_s << u"View details"_s << u"Access denied"_s;
+    }
+    void failureReasonsChoosePrimaryActions()
+    {
+        QFETCH(QString, scenario);
+        QFETCH(QString, action);
+        QFETCH(QString, reason);
+        const bool certificate = scenario == u"certificate"_s;
+        FakeServer server;
+        if (scenario == u"network") server.failVersion = true;
+        if (scenario == u"credentials") server.requiredApiKey = "correct-key";
+        if (scenario == u"invalid-response") server.syncBody = "{invalid";
+        if (scenario == u"access-denied") server.rejectAuthentication = true;
+
+        QSslConfiguration configuration = QSslConfiguration::defaultConfiguration();
+        UntrustedTlsServer tlsServer;
+        if (certificate)
+        {
+            QVERIFY(QSslSocket::supportsSsl());
+            configuration.setLocalCertificate(QSslCertificate(TEST_CERTIFICATE));
+            configuration.setPrivateKey(QSslKey(TEST_CERTIFICATE_KEY, QSsl::Rsa));
+            QVERIFY(!configuration.localCertificate().isNull() && !configuration.privateKey().isNull());
+            tlsServer.setSslConfiguration(configuration);
+            QVERIFY(tlsServer.listen(QHostAddress::LocalHost));
+        }
+
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Reason target"_s, .host = u"127.0.0.1"_s,
+            .port = certificate ? tlsServer.serverPort() : server.serverPort(), .https = certificate,
+            .authentication = Remote::Authentication::ApiKey, .rememberCredentials = false,
+            .autoReconnect = false};
+        QVERIFY(repository.saveProfile(profile));
+        const auto savedSettings = [&settings]
+        {
+            QFile file(settings.fileName());
+            return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        };
+        const auto profileBytesBefore = savedSettings();
+
+        Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        connect(&window, &Remote::MainWindow::connectionProfileRequested, &manager,
+            [&](const QString &id) { manager.startInlineProfile(id, &window); });
+        window.show();
+
+        QString secret = scenario == u"credentials" ? u"wrong-key"_s : u"test-key"_s;
+        int prompts = 0;
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, &manager, [&]
+        {
+            auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget());
+            if (!prompt) return;
+            ++prompts;
+            prompt->setTextValue(secret);
+            prompt->accept();
+        });
+        answer.start(10);
+
+        manager.startInlineProfile(profile.id, &window);
+        auto *add = actionNamed(window, u"Add Torrent File..."_s);
+        QVERIFY(add);
+        const auto expectedState = (scenario == u"credentials" || scenario == u"expired")
+            ? Connection::State::AuthenticationRequired : Connection::State::Failed;
+        if (scenario == u"expired")
+        {
+            QTRY_VERIFY(add->isEnabled());
+            server.expireSession = true;
+            connection.refresh();
+        }
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(bar && panel);
+        QTRY_VERIFY(visibleButtonNamed(*bar, action));
+        QVERIFY2(!panel->isVisible(), "A failure must not expand the panel by itself.");
+        QVERIFY(bar->statusText().startsWith(u"Not connected"));
+        QVERIFY2(bar->statusText().contains(reason), qPrintable(bar->statusText()));
+        auto *summaryAction = visibleButtonNamed(*bar, action);
+        QVERIFY2(summaryAction, qPrintable(bar->statusText()));
+
+        // The initial credential prompt is the only one: a rejection must not
+        // open another credential window on its own.
+        QTest::qWait(120);
+        QVERIFY(!QApplication::activeModalWidget());
+        const int promptsAfterFailure = prompts;
+
+        QTest::mouseClick(bar->findChild<QToolButton *>(), Qt::LeftButton);
+        QVERIFY(panel->isVisible());
+        QVERIFY2(visibleButtonNamed(*panel, action), qPrintable(action));
+
+        const auto requestCount = [&]
+        {
+            return certificate ? tlsServer.connections : server.requestCount;
+        };
+        if (scenario == u"credentials" || scenario == u"expired")
+        {
+            server.expireSession = false;
+            secret = u"correct-key"_s;
+            auto *reauth = visibleButtonNamed(*panel, action);
+            QVERIFY(reauth && reauth->isEnabled());
+            QTest::mouseClick(reauth, Qt::LeftButton);
+            QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::Connected, 5000);
+            QVERIFY2(prompts > promptsAfterFailure, "The user-initiated re-authentication must ask for new credentials.");
+        }
+        else if (scenario == u"network")
+        {
+            QVERIFY(summaryAction->isEnabled());
+        }
+        else
+        {
+            const int before = requestCount();
+            QTest::mouseClick(visibleButtonNamed(*panel, action), Qt::LeftButton);
+            QVERIFY(panel->detailsExpanded());
+            QVERIFY(!connection.dataReady());
+            const QString advice = certificate ? u"certificate trust settings"_s : u"Check the connection settings"_s;
+            QVERIFY2(visibleLabelContaining(*panel, advice), qPrintable(advice));
+            QTest::qWait(120);
+            QCOMPARE(requestCount(), before);
+            QCOMPARE(connection.state(), expectedState);
+            for (auto *button : panel->findChildren<QPushButton *>())
+            {
+                const QString text = button->text().toLower();
+                QVERIFY2(!text.contains(u"ignore") && !text.contains(u"bypass") && !text.contains(u"downgrade"),
+                    qPrintable(button->text()));
+            }
+        }
+        // Neither re-authenticating nor inspecting a problem may rewrite the
+        // saved profile.
+        QVERIFY(repository.reload());
+        const auto saved = repository.profile(profile.id);
+        QVERIFY(saved);
+        QCOMPARE(saved->name, profile.name);
+        QCOMPARE(saved->host, profile.host);
+        QCOMPARE(saved->port, profile.port);
+        QVERIFY(!savedSettings().isEmpty());
+        QVERIFY(!profileBytesBefore.isEmpty());
+    }
+    void unconfirmedWritesSurviveRecoveryWithoutReplay_data()
+    {
+        QTest::addColumn<QString>("loss");
+        QTest::newRow("active-end") << u"hold"_s;
+        QTest::newRow("network-loss") << u"drop"_s;
+    }
+    void unconfirmedWritesSurviveRecoveryWithoutReplay()
+    {
+        QFETCH(QString, loss);
+        FakeServer server;
+        server.syncBody = R"({"rid":1,"full_update":true,"torrents":{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":{"name":"Existing task","state":"downloading"}},"server_state":{"queueing":true}})";
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Write target"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        QVERIFY(repository.saveProfile(profile));
+
+        Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        connect(&window, &Remote::MainWindow::connectionProfileRequested, &manager,
+            [&](const QString &id) { manager.startInlineProfile(id, &window); });
+        window.show();
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, &manager, []
+        {
+            if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+            {
+                prompt->setTextValue(u"test-key"_s);
+                prompt->accept();
+            }
+        });
+        answer.start(10);
+        manager.startInlineProfile(profile.id, &window);
+        auto *add = actionNamed(window, u"Add Torrent File..."_s);
+        QVERIFY(add);
+        QTRY_VERIFY_WITH_TIMEOUT(add->isEnabled(), 5000);
+        auto *view = window.taskView();
+        QTRY_COMPARE(view->model()->rowCount(), 1);
+        view->selectionModel()->select(view->model()->index(0, 0),
+            QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+        QVERIFY(actionNamed(window, u"Stop"_s)->isEnabled());
+
+        server.holdTaskPosts = loss == u"hold"_s;
+        server.dropTaskPosts = loss == u"drop"_s;
+        const int writesBefore = server.taskPosts;
+        window.runOperation(Remote::Operation::Stop);
+        QTRY_COMPARE_WITH_TIMEOUT(server.taskPosts, writesBefore + 1, 3000);
+        if (loss == u"drop"_s)
+        {
+            // The POST was accepted but the connection closed before any reply.
+            QTRY_VERIFY_WITH_TIMEOUT(visibleLabelContaining(window, u"Operation result unconfirmed"), 3000);
+        }
+        connection.disconnectFromServer();
+        QCOMPARE(connection.state(), Connection::State::Disconnected);
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(bar && panel);
+        QVERIFY(visibleLabelContaining(window, u"Operation result unconfirmed"));
+        QVERIFY(visibleButtonNamed(*bar, u"Connect"));
+        QTest::mouseClick(bar->findChild<QToolButton *>(), Qt::LeftButton);
+        QVERIFY(panel->isVisible());
+        QVERIFY(visibleLabelContaining(*panel, u"Operation result unconfirmed"));
+
+        server.holdTaskPosts = false;
+        server.dropTaskPosts = false;
+        const int postsAtRecovery = server.taskPosts;
+        QTest::mouseClick(visibleButtonNamed(*panel, u"Connect"), Qt::LeftButton);
+        QTRY_VERIFY_WITH_TIMEOUT(add->isEnabled(), 5000);
+        QCOMPARE(connection.state(), Connection::State::Connected);
+        // The server state is shown again, but it never proves the old write
+        // succeeded and the write is never replayed.
+        QCOMPARE(view->model()->rowCount(), 1);
+        QCOMPARE(server.taskPosts, postsAtRecovery);
+        QVERIFY(visibleLabelContaining(window, u"Operation result unconfirmed"));
+        QVERIFY(visibleLabelContaining(*panel, u"Operation result unconfirmed"));
+        auto *dismiss = visibleButtonNamed(*panel, u"Dismiss");
+        QVERIFY(dismiss && dismiss->isEnabled());
+        QTest::mouseClick(dismiss, Qt::LeftButton);
+        QTRY_VERIFY(!visibleLabelContaining(window, u"Operation result unconfirmed"));
     }
     void compactSwitch_data()
     {

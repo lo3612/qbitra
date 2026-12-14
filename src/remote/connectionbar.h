@@ -57,6 +57,20 @@ namespace Remote
         void changeEvent(QEvent *event) override;
 
     private:
+        enum class PrimaryActionKind
+        {
+            None,
+            Connect,
+            Retry,
+            Reauthenticate,
+            ViewCertificate,
+            ViewDetails,
+            CancelAttempt,
+            StopReconnecting,
+            Disconnect
+        };
+        PrimaryActionKind primaryActionKind() const;
+        QString failureReasonText() const;
         void showConnections();
         void triggerPrimaryAction();
         QString serverStatusText() const;

@@ -1393,6 +1393,11 @@ void Remote::MainWindow::updateStatus()
         notice = tr("Synchronizing data");
     else if (!m_connection->dataReady() && m_connection->state() != Connection::State::Disconnected)
         notice = tr("Data unavailable — not synchronized");
+    if (runtime.unconfirmedOperations > 0)
+    {
+        const QString unconfirmed = tr("Operation result unconfirmed — check it after the connection recovers.");
+        notice = notice.isEmpty() ? unconfirmed : notice + u'\n' + unconfirmed;
+    }
     m_dataNoticeText->setText(notice);
     m_dataNotice->setVisible(!notice.isEmpty());
     m_retryConnection->setVisible(stale || !runtime.errorMessage.isEmpty());

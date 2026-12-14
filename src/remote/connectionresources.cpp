@@ -89,7 +89,7 @@ quint64 Remote::Connection::dispatchResource(const Operation operation, const QM
     request(*endpoint, post, parameters, [this, id, binary, operation, allowEmpty = (*kind == ResourceKind::Command)](const Response &response)
     {
         receiveResource(id, response, binary, allowEmpty, operation);
-    }, std::move(multipart));
+    }, std::move(multipart), {}, post ? id : 0);
     return id;
 }
 
@@ -134,15 +134,17 @@ void Remote::Connection::receiveResource(const quint64 id, const Response &respo
     }
     const quint64 generation = m_generation;
     const Failure failure = response.failure();
-    emit resourceFailed(id, failure, response.failureMessage(success
+    const QString message = response.failureMessage(success
         ? tr("The server returned an invalid response. Refresh before repeating the request.")
-        : tr("The remote request failed and was not retried. Refresh before repeating it.")));
+        : tr("The remote request failed and was not retried. Refresh before repeating it."));
+    const bool unconfirmed = (response.status == 0) && response.certificateError.isEmpty();
+    emit resourceFailed(id, failure, unconfirmed
+        ? tr("%1 The result is unconfirmed; verify it after the connection recovers.").arg(message)
+        : message);
     if (generation != m_generation)
         return;
     if (failure == Failure::TLSCertificate)
-        fail(failure, response.failureMessage(success
-            ? tr("The server returned an invalid response. Refresh before repeating the request.")
-            : tr("The remote request failed and was not retried. Refresh before repeating it.")));
+        fail(failure, message);
     else if (failure == Failure::Authentication)
         fail(failure, tr("The session has expired. Reconnect to authenticate."));
 }
