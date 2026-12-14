@@ -136,6 +136,8 @@ namespace Remote
         int reconnectAttempts() const;
         int maxReconnectAttempts() const;
         QString serverDisplayName() const;
+        // Profile identity of the usable session, never the retained target.
+        QString connectedProfileId() const;
         QUrl serverUrl() const;
         const SyncStore *store() const;
         QString applicationVersion() const;

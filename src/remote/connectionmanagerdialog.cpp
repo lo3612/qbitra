@@ -520,7 +520,8 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
             if (m_servers->isEnabled())
                 m_servers->setFocus();
         }
-        else if (m_connection->attemptingConnection())
+        else if (m_connection->attemptingConnection()
+            || (!m_attempt && m_connection->synchronizingData()))
             disconnectProfile();
         else
         {
@@ -753,7 +754,10 @@ void Remote::ConnectionManagerDialog::selectProfile(const QString &id)
 
 void Remote::ConnectionManagerDialog::startInlineProfile(const QString &id, QWidget *parent)
 {
-    if (isVisible() || m_attempt || m_connection->runtimeState().preparingProfile
+    // A confirmed session may still own its first-sync attempt; choosing
+    // another profile explicitly replaces it, as with any switch.
+    const bool confirmedSession = m_connection->state() == Connection::State::Connected;
+    if (isVisible() || (m_attempt && !confirmedSession) || m_connection->runtimeState().preparingProfile
         || m_connection->attemptingConnection() || id.isEmpty() || !parent)
         return;
     m_startupAutoConnectPending = false;
@@ -795,7 +799,12 @@ void Remote::ConnectionManagerDialog::updateSelection()
     const auto *profile = selectedProfile();
     const bool selected = profile != nullptr;
     const bool loadFailed = !m_repository.loadError().isEmpty();
-    const bool externalAttempt = !m_attempt && m_connection->attemptingConnection();
+    // A confirmed session that is still synchronizing keeps its flow ownership
+    // for this window (Disconnect, progress) even though the user may start a
+    // switch from another entry.
+    const bool sharedFlowActive = !m_attempt
+        && (m_connection->attemptingConnection() || m_connection->synchronizingData());
+    const bool externalAttempt = sharedFlowActive;
     const bool busy = m_attempt || externalAttempt || loadFailed || m_connection->runtimeState().preparingProfile;
     const auto state = m_connection->state();
     const bool selectedActive = profile && (m_activeProfileId == profile->id);
@@ -882,7 +891,7 @@ void Remote::ConnectionManagerDialog::refreshStatus()
             const QString heading = m_attempt->switching ? tr("Switching to %1…") : tr("Connection profile: %1");
             connectionStatus.prepend(heading.arg(target) + u'\n');
         }
-        else if (m_connection->attemptingConnection())
+        else if (m_connection->attemptingConnection() || m_connection->synchronizingData())
         {
             // The list selection is only a browsing choice, not the shared target.
             target = m_connection->serverDisplayName();
@@ -1067,7 +1076,7 @@ bool Remote::ConnectionManagerDialog::connectionOptions(ServerProfile &profile, 
 void Remote::ConnectionManagerDialog::connectProfile(const bool reauthenticate, QWidget *inlineParent)
 {
     const auto *selected = selectedProfile();
-    if (!selected || m_attempt)
+    if (!selected || (m_attempt && m_connection->state() != Connection::State::Connected))
         return;
     const QString selectedId = selected->id;
     // Credential entry runs a nested event loop. Reserve before refreshing the

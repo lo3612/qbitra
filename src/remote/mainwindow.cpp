@@ -1390,7 +1390,8 @@ void Remote::MainWindow::updateStatus()
         ? static_cast<QWidget *>(m_disconnectedMessage) : m_view);
     const auto &runtime = m_connection->runtimeState();
     const bool stale = !m_connection->dataReady() && runtime.lastSynchronized.isValid();
-    const bool loading = !m_connection->dataReady() && m_connection->attemptingConnection();
+    const bool loading = !m_connection->dataReady()
+        && (m_connection->attemptingConnection() || m_connection->synchronizingData());
     QString notice;
     if (stale)
     {
@@ -1406,8 +1407,8 @@ void Remote::MainWindow::updateStatus()
     m_dataNoticeText->setText(notice);
     m_dataNotice->setVisible(!notice.isEmpty());
     m_retryConnection->setVisible(stale || !runtime.errorMessage.isEmpty());
-    m_retryConnection->setEnabled(!m_connection->attemptingConnection() && !runtime.preparingProfile
-        && !m_connectionBar->primaryActionText().isEmpty());
+    m_retryConnection->setEnabled(!m_connection->attemptingConnection() && !m_connection->synchronizingData()
+        && !runtime.preparingProfile && !m_connectionBar->primaryActionText().isEmpty());
     m_connectionReason->setVisible(stale || !runtime.errorMessage.isEmpty());
     m_connectionReason->setEnabled(!runtime.errorMessage.isEmpty());
     QString status;

@@ -4095,6 +4095,9 @@ The inputs have been kept. Check the remote task list before submitting again; s
 </context>
     <context>
         <name>Remote::ConnectionBar</name>
+        <message><source>Switch...</source><translation>切换…</translation></message>
+        <message><source>(Current)</source><translation>（当前）</translation></message>
+        <message><source>Unable to read connection profiles.</source><translation>无法读取连接档案。</translation></message>
         <message>
             <source>Connected · Synchronizing</source>
             <translation>已连接 · 正在同步</translation>
