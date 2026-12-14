@@ -48,20 +48,6 @@ namespace
 
 }
 
-QStringList Remote::connectionBarFieldOrder(const QSettings *settings)
-{
-    const QStringList defaults {u"Name"_s, u"Status"_s, u"Address"_s, u"Version"_s, u"Updated"_s};
-    auto order = settings ? settings->value(u"GUI/ConnectionBar/Order"_s, defaults).toStringList() : defaults;
-    order.removeDuplicates();
-    order.removeIf([&defaults](const QString &key) { return !defaults.contains(key); });
-    for (const QString &key : defaults)
-    {
-        if (!order.contains(key))
-            order.append(key);
-    }
-    return order;
-}
-
 Remote::ConnectionBar::ConnectionBar(Connection *connection, QSettings *settings, QWidget *parent)
     : QWidget {parent}
     , m_connection {connection}
@@ -71,7 +57,6 @@ Remote::ConnectionBar::ConnectionBar(Connection *connection, QSettings *settings
     , m_primary {new QPushButton(this)}
     , m_address {new QLabel(this)}
     , m_status {new QLabel(this)}
-    , m_version {new QLabel(this)}
     , m_updated {new QLabel(this)}
     , m_layout {new QHBoxLayout(this)}
 {
@@ -90,10 +75,11 @@ Remote::ConnectionBar::ConnectionBar(Connection *connection, QSettings *settings
     connect(m_primary, &QPushButton::clicked, this, &ConnectionBar::triggerPrimaryAction);
     connect(m_panel, &ConnectionPanel::primaryRequested, this, &ConnectionBar::triggerPrimaryAction);
     connect(m_panel, &ConnectionPanel::manageRequested, this, &ConnectionBar::manageRequested);
+    connect(m_panel, &ConnectionPanel::settingsRequested, this, &ConnectionBar::settingsRequested);
     connect(m_panel, &ConnectionPanel::disconnectRequested, m_connection, &Connection::disconnectFromServer);
     m_status->setObjectName(u"remoteServerIdentity"_s);
     m_address->setObjectName(u"connectionServerAddress"_s);
-    for (auto *label : {m_address, m_status, m_version, m_updated})
+    for (auto *label : {m_address, m_status, m_updated})
     {
         label->setTextFormat(Qt::PlainText);
         label->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
@@ -197,12 +183,23 @@ QUrl Remote::ConnectionBar::displayEndpoint() const
 
 bool Remote::ConnectionBar::detailedTitle() const
 {
-    return m_settings && m_settings->value(u"GUI/ConnectionBar/DetailedTitle"_s, false).toBool();
+    return m_settings && m_settings->value(u"GUI/ConnectionSummary/DetailedTitle"_s, false).toBool();
+}
+
+bool Remote::ConnectionBar::showAddress() const
+{
+    return m_settings && m_settings->value(u"GUI/ConnectionSummary/ShowAddress"_s, false).toBool();
+}
+
+bool Remote::ConnectionBar::showLastSynchronization() const
+{
+    return m_settings && m_settings->value(u"GUI/ConnectionSummary/ShowLastSynchronization"_s, false).toBool();
 }
 
 bool Remote::ConnectionBar::shouldShow() const
 {
-    const int mode = m_settings ? m_settings->value(u"GUI/ConnectionBar/Visibility"_s, 0).toInt() : 0;
+    // 0 always, 1 while connection or data is not ready, 2 hidden.
+    const int mode = m_settings ? m_settings->value(u"GUI/ConnectionSummary/Visibility"_s, 0).toInt() : 0;
     return mode == 0 || (mode == 1 && !m_connection->dataReady());
 }
 
@@ -238,36 +235,32 @@ void Remote::ConnectionBar::updatePresentation()
     m_server->setToolButtonStyle(Qt::ToolButtonIconOnly);
     m_nameIconWidth = m_server->sizeHint().width();
     QString address = m_lastAddress;
-    if (!address.isEmpty() && m_settings && m_settings->value(u"GUI/ConnectionBar/AddressFormat"_s, 0).toInt() == 1)
+    // 0 is host and port, 1 is the filtered full URL.
+    if (!address.isEmpty() && m_settings && m_settings->value(u"GUI/ConnectionSummary/AddressFormat"_s, 0).toInt() == 0)
     {
         const QUrl url(address);
         const QString host = url.host().contains(u':') ? u'[' + url.host() + u']' : url.host();
         address = host + u':' + QString::number(url.port(url.scheme() == u"https" ? 443 : 80));
     }
-    QString status = statusText();
-    if (lastSynchronized().isValid() && m_connection->state() != Connection::State::Connected)
-        status += u" - "_s + tr("Last synchronized: %1").arg(Remote::numberDateLocale().toString(lastSynchronized().toLocalTime().time(), QLocale::ShortFormat));
-    const QString version = m_connection->applicationVersion().isEmpty() || m_connection->apiVersion().isEmpty()
-        ? QString() : Remote::redactSensitiveInfo(tr("qBittorrent %1 / WebAPI %2").arg(
-            m_connection->applicationVersion(), m_connection->apiVersion()));
+    const QString status = statusText();
+    // Versions appear only in the panel's technical details, never in the summary.
     const QString updated = lastSynchronized().isValid() ? tr("Last synchronized: %1").arg(
         Remote::numberDateLocale().toString(lastSynchronized().toLocalTime().time(), QLocale::ShortFormat)) : QString();
-    const QList<QPair<QLabel *, QString>> labels {{m_address, address}, {m_status, status},
-        {m_version, version}, {m_updated, updated}};
+    const QList<QPair<QLabel *, QString>> labels {{m_address, address}, {m_status, status}, {m_updated, updated}};
     for (const auto &[label, text] : labels)
     {
         label->setProperty("fullText", text);
         label->setText(text);
     }
-    const QString details = name + u'\n' + m_lastAddress + u'\n' + status + u'\n' + version + u'\n' + updated
+    const QString details = name + u'\n' + m_lastAddress + u'\n' + status + u'\n' + updated
         + (m_connection->state() == Connection::State::Disconnected ? QString()
             : u'\n' + tr("Server connectivity: %1").arg(serverStatusText()));
     const QString tooltip = u"<qt>"_s + Remote::redactSensitiveInfo(details).toHtmlEscaped().replace(u'\n', u"<br/>"_s) + u"</qt>"_s;
     setToolTip(tooltip);
     m_server->setToolTip(tooltip);
-    const QStringList order {u"Name"_s, u"Status"_s, u"Address"_s, u"Version"_s, u"Updated"_s};
+    const QStringList order {u"Name"_s, u"Status"_s, u"Address"_s, u"Updated"_s};
     const QMap<QString, QWidget *> fields {{u"Name"_s, m_server}, {u"Status"_s, m_status},
-        {u"Address"_s, m_address}, {u"Version"_s, m_version}, {u"Updated"_s, m_updated}};
+        {u"Address"_s, m_address}, {u"Updated"_s, m_updated}};
     if (m_fieldOrder != order)
     {
         m_fieldOrder = order;
@@ -281,8 +274,7 @@ void Remote::ConnectionBar::updatePresentation()
         m_layout->addWidget(m_primary);
         m_layout->addStretch(1);
     }
-    const bool compact = m_settings && m_settings->value(u"GUI/ConnectionBar/Compact"_s, false).toBool();
-    m_layout->setSpacing(compact ? 3 : 8);
+    // Spacing follows the active theme and DPI instead of a stored compact mode.
     updateAdaptiveFields();
     if (previousSizeHint != sizeHint())
         updateGeometry();
@@ -304,12 +296,12 @@ QSize Remote::ConnectionBar::sizeHint() const
     {
         if (key == u"Name" || key == u"Status")
             return true;
-        return m_settings ? m_settings->value(u"GUI/ConnectionBar/"_s + key, fallback).toBool() : fallback;
+        return requestedField(key, fallback);
     };
     if (shown(u"Name"_s, true))
         width += (std::max)(0, m_namePreferredWidth - (std::max)(m_nameIconWidth, style()->pixelMetric(QStyle::PM_SmallIconSize) + 12));
     for (const auto &[key, label] : {std::pair {u"Status"_s, m_status}, std::pair {u"Address"_s, m_address},
-        std::pair {u"Version"_s, m_version}, std::pair {u"Updated"_s, m_updated}})
+        std::pair {u"Updated"_s, m_updated}})
     {
         const QString text = label->property("fullText").toString();
         if (shown(key, key == u"Status") && !text.isEmpty())
@@ -335,16 +327,11 @@ void Remote::ConnectionBar::updateAdaptiveFields()
         int minimum;
         int allocated = 0;
     };
-    const auto requested = [this](const QString &key, const bool fallback)
-    {
-        if (key == u"Name" || key == u"Status")
-            return true;
-        return m_settings ? m_settings->value(u"GUI/ConnectionBar/"_s + key, fallback).toBool() : fallback;
-    };
+    const auto requested = [this](const QString &key, const bool fallback) { return requestedField(key, fallback); };
     QList<Field> fields;
     const QMap<QString, QLabel *> labels {{u"Status"_s, m_status}, {u"Address"_s, m_address},
-        {u"Version"_s, m_version}, {u"Updated"_s, m_updated}};
-    for (const QString &key : connectionBarFieldOrder(m_settings))
+        {u"Updated"_s, m_updated}};
+    for (const QString &key : {u"Name"_s, u"Status"_s, u"Address"_s, u"Updated"_s})
     {
         if (!labels.contains(key))
             continue;
@@ -429,6 +416,17 @@ void Remote::ConnectionBar::changeEvent(QEvent *event)
         updatePresentation();
 }
 
+bool Remote::ConnectionBar::requestedField(const QString &key, const bool fallback) const
+{
+    if (key == u"Name" || key == u"Status")
+        return true;
+    if (key == u"Address")
+        return showAddress();
+    if (key == u"Updated")
+        return showLastSynchronization();
+    return fallback;
+}
+
 bool Remote::ConnectionBar::eventFilter(QObject *watched, QEvent *event)
 {
     if (event->type() == QEvent::Resize)
@@ -508,11 +506,28 @@ void Remote::ConnectionBar::saveSettings(const QVariantMap &values)
     writer.setFallbacksEnabled(m_settings->fallbacksEnabled());
     if (!m_settings->group().isEmpty())
         writer.beginGroup(m_settings->group());
+    QVariantMap previous;
     for (auto it = values.cbegin(); it != values.cend(); ++it)
-        writer.setValue(u"GUI/ConnectionBar/"_s + it.key(), it.value());
+    {
+        const QString key = u"GUI/ConnectionSummary/"_s + it.key();
+        if (writer.contains(key))
+            previous.insert(key, writer.value(key));
+        writer.setValue(key, it.value());
+    }
     writer.sync();
     if (writer.status() != QSettings::NoError)
     {
+        // QSettings shares a cache even after a failed write. Restore only new
+        // preference keys so later presentation updates cannot consume failed input.
+        for (auto it = values.cbegin(); it != values.cend(); ++it)
+        {
+            const QString key = u"GUI/ConnectionSummary/"_s + it.key();
+            if (previous.contains(key))
+                writer.setValue(key, previous.value(key));
+            else
+                writer.remove(key);
+        }
+        writer.sync();
         QMessageBox::warning(this, tr("Connection bar"), tr("Client settings could not be saved."));
         return;
     }
