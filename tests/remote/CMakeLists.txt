@@ -35,6 +35,8 @@ foreach(name parity_network_checks parity_ui_checks stats_checks resource_operat
         add_layout_probe transfer_performance_probe live_transfer_performance_probe)
     remote_check(${name})
 endforeach()
+# Test growth now exceeds 90s wall time; keep RUN_SERIAL to avoid Windows clipboard contention.
+set_tests_properties(reconnect_checks PROPERTIES TIMEOUT 300)
 remote_check(cell_render_checks referencetransferlistdelegate.cpp)
 if (WIN32)
     remote_check(shortcut_association_checks)
