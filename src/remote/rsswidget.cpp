@@ -241,9 +241,9 @@ Remote::RSSWidget::RSSWidget(Connection *connection, QWidget *parent)
         menu.exec(m_ui->articleListWidget->viewport()->mapToGlobal(point));
     });
     connect(m_connection, &Connection::sessionReset, this, &RSSWidget::invalidateSession);
-    connect(m_connection, &Connection::stateChanged, this, [this](const Connection::State state)
+    connect(m_connection, &Connection::dataReadyChanged, this, [this](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
             invalidateSession();
         else if (isVisible())
             refresh();
@@ -350,7 +350,7 @@ Remote::RSSWidget::~RSSWidget() = default;
 
 bool Remote::RSSWidget::available() const
 {
-    return (m_connection->state() == Connection::State::Connected) && m_connection->profile()
+    return (m_connection->dataReady()) && m_connection->profile()
         && m_connection->profile()->supports(Feature::RSS);
 }
 

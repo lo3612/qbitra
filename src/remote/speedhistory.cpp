@@ -43,9 +43,9 @@ Remote::SpeedHistory::SpeedHistory(Connection *connection, QObject *parent, cons
     m_timer.start();
     connect(connection, &Connection::synchronized, this, &SpeedHistory::record);
     connect(connection, &Connection::sessionReset, this, &SpeedHistory::clear);
-    connect(connection, &Connection::stateChanged, this, [this](const Connection::State state)
+    connect(connection, &Connection::dataReadyChanged, this, [this](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
             m_breakBefore = true;
     });
 }

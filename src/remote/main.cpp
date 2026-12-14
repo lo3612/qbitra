@@ -385,14 +385,14 @@ static int runApplication(QApplication &application, QStringList pendingSources,
         if (bringToFront)
             restoreWindow();
         if (!hasEnteredMainWindow || window.isUILocked() || connectionManager.isVisible()
-            || !connection.runtimeState().initialSyncCompleted || pendingSources.isEmpty())
+            || !connection.dataReady() || pendingSources.isEmpty())
             return;
 
         showMainWindow();
         // Showing the window can run handlers that switch sessions. Check
         // the current session again before removing each source from the queue.
         while (!pendingSources.isEmpty() && !window.isUILocked() && !QApplication::activeModalWidget()
-            && connection.runtimeState().initialSyncCompleted)
+            && connection.dataReady())
         {
             window.openExternalTorrent(pendingSources.takeFirst());
         }
@@ -425,9 +425,9 @@ static int runApplication(QApplication &application, QStringList pendingSources,
             toggleWindow();
     });
 
-    QObject::connect(&connection, &Remote::Connection::stateChanged, &tray, [&](const Remote::Connection::State state)
+    QObject::connect(&connection, &Remote::Connection::dataReadyChanged, &tray, [&](const bool ready)
     {
-        if (state != Remote::Connection::State::Connected)
+        if (!ready)
             notifications.reset();
     });
     QObject::connect(&connection, &Remote::Connection::sessionReset, &tray, [&] { notifications.reset(); });

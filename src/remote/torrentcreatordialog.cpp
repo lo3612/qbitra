@@ -161,9 +161,9 @@ Remote::TorrentCreatorDialog::TorrentCreatorDialog(Connection *connection, QWidg
     {
         reject();
     });
-    connect(m_connection, &Connection::stateChanged, this, [this](const Connection::State state)
+    connect(m_connection, &Connection::dataReadyChanged, this, [this](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
             resetLocalState();
         else if (isVisible())
         {
@@ -279,7 +279,7 @@ Remote::TorrentCreatorDialog::TorrentCreatorDialog(Connection *connection, QWidg
         m_status->setText(message);
         readStatus();
     });
-    if (connection->state() == Connection::State::Connected && connection->profile() && connection->profile()->endpoint(Operation::BuildInfo))
+    if (connection->dataReady() && connection->profile() && connection->profile()->endpoint(Operation::BuildInfo))
         m_buildInfoID = connection->readResource(Operation::BuildInfo);
     m_ui->checkIgnoreDotfiles->setVisible(connection->profile() && connection->profile()->apiVersion() >= QVersionNumber(2, 16, 0));
     m_ui->checkIgnoreDotfiles->setChecked(true);
@@ -332,7 +332,7 @@ void Remote::TorrentCreatorDialog::createTorrent()
 void Remote::TorrentCreatorDialog::readStatus()
 {
     const auto &profile = m_connection->profile();
-    if ((m_connection->state() == Connection::State::Connected) && profile && profile->supports(Feature::TorrentCreator)
+    if ((m_connection->dataReady()) && profile && profile->supports(Feature::TorrentCreator)
         && !m_statusID && !m_createID && !m_removeID)
     {
         m_statusID = m_connection->readResource(Operation::CreatorStatus, {});
@@ -487,7 +487,7 @@ void Remote::TorrentCreatorDialog::resetLocalState()
 void Remote::TorrentCreatorDialog::updateControls()
 {
     const auto &profile = m_connection->profile();
-    const bool supported = (m_connection->state() == Connection::State::Connected) && profile && profile->supports(Feature::TorrentCreator);
+    const bool supported = (m_connection->dataReady()) && profile && profile->supports(Feature::TorrentCreator);
     const QJsonObject task = selectedTask();
     const QString status = task.value(u"status"_s).toString();
     const bool busy = m_createID || m_downloadID || m_removeID;
