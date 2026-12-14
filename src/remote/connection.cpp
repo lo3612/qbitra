@@ -438,6 +438,11 @@ QString Remote::Connection::serverDisplayName() const
     return name.isEmpty() ? serverUrl().toDisplayString() : name;
 }
 
+QString Remote::Connection::connectedProfileId() const
+{
+    return m_state == State::Connected ? m_options.profileId : QString();
+}
+
 QUrl Remote::Connection::serverUrl() const
 {
     return m_options.baseUrl.adjusted(QUrl::RemoveUserInfo | QUrl::RemoveQuery | QUrl::RemoveFragment);
