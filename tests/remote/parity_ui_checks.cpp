@@ -8,6 +8,7 @@
 #include <QContextMenuEvent>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QInputDialog>
 #include <QLabel>
@@ -29,6 +30,8 @@
 #include <QTreeView>
 #include <QTreeWidget>
 #include <QUrl>
+
+#include <functional>
 
 #include "dialogtestnavigation.h"
 #include "remote/appearance.h"
@@ -61,6 +64,55 @@ namespace
         for (const auto *label : window.findChildren<QLabel *>())
             if (label->isVisible() && label->text().startsWith(text))
                 return true;
+        return false;
+    }
+
+    // On the Windows platform plugin the clipboard write is routed through
+    // OleSetClipboard, which fails with CLIPBRD_E_CANT_OPEN while another
+    // process (clipboard viewers such as ctfmon/TextInputHost) briefly holds
+    // the clipboard open; Qt does not retry that path, so a single click may
+    // never publish its text and polling only the read side cannot recover.
+    // Re-trigger the (pure, idempotent) copy action until the clipboard either
+    // settles on the expected text or the budget expires, then let callers
+    // assert against the final value.
+    bool copySettles(const std::function<void()> &copy,
+        const std::function<bool(const QString &)> &expected, const QString &staleText = {},
+        const int timeoutMs = 5000)
+    {
+        QElapsedTimer deadline;
+        deadline.start();
+        do
+        {
+            copy();
+            QElapsedTimer attempt;
+            attempt.start();
+            while (attempt.elapsed() < 250)
+            {
+                const QString text = QApplication::clipboard()->text();
+                if ((staleText.isEmpty() || text != staleText) && expected(text))
+                    return true;
+                QTest::qWait(20);
+            }
+        }
+        while (deadline.elapsed() < timeoutMs);
+        return false;
+    }
+
+    // Seeding the clipboard from the test is subject to the same transient
+    // CLIPBRD_E_CANT_OPEN rejection as the product's copy actions, so retry
+    // until the value is actually observed back.
+    bool setClipboardText(const QString &text, const int timeoutMs = 5000)
+    {
+        QElapsedTimer deadline;
+        deadline.start();
+        do
+        {
+            QApplication::clipboard()->setText(text);
+            QTest::qWait(20);
+            if (QApplication::clipboard()->text() == text)
+                return true;
+        }
+        while (deadline.elapsed() < timeoutMs);
         return false;
     }
 
@@ -441,12 +493,17 @@ private slots:
 
         auto *copyAddress = buttonNamed(*panel, u"Copy address");
         QVERIFY(copyAddress && copyAddress->isEnabled());
-        QTest::mouseClick(copyAddress, Qt::LeftButton);
-        QCOMPARE(QApplication::clipboard()->text(), endpoint);
+        QVERIFY2(copySettles([&] { QTest::mouseClick(copyAddress, Qt::LeftButton); },
+                     [&](const QString &text) { return text == endpoint; }),
+            qPrintable(QApplication::clipboard()->text()));
 
         auto *copyDiagnostics = buttonNamed(*panel, u"Copy diagnostic info");
         QVERIFY(copyDiagnostics);
-        QTest::mouseClick(copyDiagnostics, Qt::LeftButton);
+        const QString previousClipboard = QApplication::clipboard()->text();
+        QVERIFY2(copySettles([&] { QTest::mouseClick(copyDiagnostics, Qt::LeftButton); },
+                     [&](const QString &text) { return text.contains(profile.name); },
+                     previousClipboard),
+            qPrintable(QApplication::clipboard()->text()));
         const QString diagnostics = QApplication::clipboard()->text();
         QVERIFY(diagnostics.contains(profile.name));
         QVERIFY(diagnostics.contains(endpoint));
@@ -581,7 +638,11 @@ private slots:
 
         auto *copyDiagnostics = buttonNamed(*panel, u"Copy diagnostic info");
         QVERIFY(copyDiagnostics);
-        QTest::mouseClick(copyDiagnostics, Qt::LeftButton);
+        const QString previousClipboard = QApplication::clipboard()->text();
+        QVERIFY2(copySettles([&] { QTest::mouseClick(copyDiagnostics, Qt::LeftButton); },
+                     [](const QString &text) { return text.contains(u"[redacted]"); },
+                     previousClipboard),
+            qPrintable(QApplication::clipboard()->text()));
         const QString diagnostics = QApplication::clipboard()->text();
         QVERIFY(!diagnostics.contains(secret));
         QVERIFY(!diagnostics.contains(u"fixture-api-key-value"));
@@ -628,7 +689,11 @@ private slots:
         connection.errorOccurred(Remote::Connection::Failure::HTTP, reason);
         auto *copy = buttonNamed(window, u"Copy diagnostic info");
         QVERIFY(copy && copy->isEnabled());
-        QTest::mouseClick(copy, Qt::LeftButton);
+        const QString previousClipboard = QApplication::clipboard()->text();
+        QVERIFY2(copySettles([&] { QTest::mouseClick(copy, Qt::LeftButton); },
+                     [](const QString &text) { return text.contains(u"Problem:"); },
+                     previousClipboard),
+            qPrintable(QApplication::clipboard()->text()));
         const QString diagnostics = QApplication::clipboard()->text();
         QString visible = window.windowTitle() + summary->text() + summary->accessibleName();
         QString tips = bar->toolTip();
@@ -765,15 +830,19 @@ private slots:
         QVERIFY(panel && panel->isVisible());
         QVERIFY(showsMessage(*panel, u"No address available"));
         const QString sentinel = u"clipboard-sentinel"_s;
-        QApplication::clipboard()->setText(sentinel);
+        QVERIFY2(setClipboardText(sentinel), qPrintable(QApplication::clipboard()->text()));
         auto *copyAddress = buttonNamed(*panel, u"Copy address");
         QVERIFY(copyAddress);
         QVERIFY(!copyAddress->isEnabled());
         copyAddress->click();
+        // The disabled copy action must leave the clipboard untouched.
         QCOMPARE(QApplication::clipboard()->text(), sentinel);
         auto *copyDiagnostics = buttonNamed(*panel, u"Copy diagnostic info");
         QVERIFY(copyDiagnostics);
-        QTest::mouseClick(copyDiagnostics, Qt::LeftButton);
+        QVERIFY2(copySettles([&] { QTest::mouseClick(copyDiagnostics, Qt::LeftButton); },
+                     [](const QString &text) { return text.contains(u"Not available"); },
+                     sentinel),
+            qPrintable(QApplication::clipboard()->text()));
         const QString diagnostics = QApplication::clipboard()->text();
         QVERIFY(diagnostics.contains(u"Not available"));
         QVERIFY(!diagnostics.contains(sentinel));
@@ -836,7 +905,11 @@ private slots:
         QTRY_VERIFY(details->isChecked());
         auto *copyDiagnostics = buttonNamed(*panel, u"Copy diagnostic info");
         QVERIFY(copyDiagnostics);
-        QTest::mouseClick(copyDiagnostics, Qt::LeftButton);
+        const QString previousClipboard = QApplication::clipboard()->text();
+        QVERIFY2(copySettles([&] { QTest::mouseClick(copyDiagnostics, Qt::LeftButton); },
+                     [](const QString &text) { return text.contains(u"Problem:"); },
+                     previousClipboard),
+            qPrintable(QApplication::clipboard()->text()));
         const QString diagnostics = QApplication::clipboard()->text();
         QVERIFY2(!diagnostics.contains(jsonSecret), qPrintable(diagnostics));
         QVERIFY2(!diagnostics.contains(bodySecret), qPrintable(diagnostics));
