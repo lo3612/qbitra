@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 
+#include <QDateTime>
 #include <QList>
 #include <QMap>
 #include <QJsonValue>
@@ -109,7 +110,8 @@ namespace Remote
             AttemptKind attemptKind = AttemptKind::Initial;
             bool retriesExhausted = false;
             bool preparingProfile = false;
-            bool initialSyncCompleted = false;
+            bool dataReady = false;
+            QDateTime lastSynchronized;
         };
 
         const RuntimeState &runtimeState() const;
@@ -119,6 +121,11 @@ namespace Remote
         void connectToServer(ConnectionOptions options, AttemptKind kind = AttemptKind::Initial);
         void disconnectFromServer();
         State state() const;
+        bool dataReady() const;
+        // Shared presentation fact: a confirmed session is still awaiting data.
+        bool synchronizingData() const;
+        // Cache ownership includes profile, endpoint and authentication identity.
+        bool canResumeSession(const ConnectionOptions &options) const;
         bool attemptingConnection() const;
         // A direct Qt slot can replace the session before other slots receive
         // the same notification. Ignore the rest of that old delivery.
@@ -166,6 +173,7 @@ namespace Remote
     signals:
         void runtimeStateChanged();
         void stateChanged(Remote::Connection::State state);
+        void dataReadyChanged(bool ready);
         void errorOccurred(Remote::Connection::Failure failure, const QString &message);
         // Sent before requesting the first sync of a handshake, not for steady-state polling.
         void initialSyncStarted();
@@ -204,6 +212,7 @@ namespace Remote
 
         // False when a direct signal handler canceled or replaced this generation.
         bool setState(State state);
+        bool setDataReady(bool ready);
         void cancelRequests();
         void beginHandshake();
         void readApplicationVersion();
