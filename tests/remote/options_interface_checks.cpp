@@ -120,6 +120,27 @@ namespace
             QVERIFY(dialog.grab().save(QDir(layoutDirectory).filePath(screenshot)));
     }
 
+    QComboBox *displayCombo(const QWidget &dialog, const QString &choice)
+    {
+        for (auto *field : dialog.findChildren<QComboBox *>())
+            if (field->findText(choice) >= 0) return field;
+        return nullptr;
+    }
+
+    QCheckBox *displayCheck(const QWidget &dialog, const QString &text)
+    {
+        for (auto *check : dialog.findChildren<QCheckBox *>())
+            if (check->text() == text) return check;
+        return nullptr;
+    }
+
+    QPushButton *displayButton(const QWidget &dialog, const QString &text)
+    {
+        for (auto *button : dialog.findChildren<QPushButton *>())
+            if (button->text() == text) return button;
+        return nullptr;
+    }
+
     QString layoutScaleSuffix()
     {
         const QString scale = qEnvironmentVariable("QT_SCALE_FACTOR", u"1"_s).replace(u'.', u'_');
@@ -149,6 +170,9 @@ private slots:
     void allCategoriesRender();
     void keyboardScrollsToFocusedControl();
     void themeEditorCancelDoesNotWriteFiles();
+    void connectionDisplayDiscardsLegacyPreferences();
+    void connectionDisplayCommitCancelAndReset();
+    void connectionDisplaySaveFailurePreservesDraft();
 
 private:
     Remote::UIThemeDialog *openThemeEditor(Remote::OptionsDialog &options);
@@ -623,6 +647,196 @@ void OptionsInterfaceChecks::themeEditorCancelDoesNotWriteFiles()
     QVERIFY(!themeDirectory.exists()
         || themeDirectory.entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden).isEmpty());
     QVERIFY(!settings.contains(u"GUI/UseCustomUITheme"_s));
+}
+
+void OptionsInterfaceChecks::connectionDisplayDiscardsLegacyPreferences()
+{
+    QTemporaryDir directory;
+    QSettings settings(directory.filePath(u"client.ini"_s), QSettings::IniFormat);
+    for (const QString &key : {u"Name"_s, u"Status"_s, u"Address"_s, u"Version"_s,
+        u"Updated"_s, u"Compact"_s, u"DetailedTitle"_s})
+        settings.setValue(u"GUI/ConnectionBar/"_s + key, true);
+    settings.setValue(u"GUI/ConnectionBar/Visibility"_s, 2);
+    settings.setValue(u"GUI/ConnectionBar/AddressFormat"_s, 1);
+    settings.setValue(u"GUI/ConnectionBar/Order"_s, QStringList {u"Version"_s, u"Address"_s});
+    Remote::Connection connection;
+    Remote::OptionsDialog dialog(&connection, nullptr, &settings);
+    dialog.show();
+    QComboBox *visibility = nullptr;
+    QComboBox *format = nullptr;
+    for (auto *field : dialog.findChildren<QComboBox *>())
+    {
+        if (field->findText(u"Always visible"_s) >= 0) visibility = field;
+        if (field->findText(u"Host and port"_s) >= 0) format = field;
+    }
+    QVERIFY(visibility && format);
+    QCOMPARE(visibility->currentText(), u"Always visible"_s);
+    QCOMPARE(visibility->itemText(1), u"Only when connection or data is not ready"_s);
+    QCOMPARE(format->currentText(), u"Host and port"_s);
+    for (const QString &text : {u"Show address in the summary"_s,
+        u"Show last synchronization in the summary"_s, u"Show connection details in the window title"_s})
+    {
+        QCheckBox *check = nullptr;
+        for (auto *candidate : dialog.findChildren<QCheckBox *>())
+            if (candidate->text() == text) check = candidate;
+        QVERIFY2(check, qPrintable(text));
+        QVERIFY(!check->isChecked());
+    }
+    for (auto *list : dialog.findChildren<QListWidget *>())
+        for (int row = 0; row < list->count(); ++row)
+            QVERIFY(list->item(row)->text() != u"Server versions");
+    for (auto *check : dialog.findChildren<QCheckBox *>())
+        QVERIFY(check->text() != u"Compact spacing");
+}
+
+void OptionsInterfaceChecks::connectionDisplayCommitCancelAndReset()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QSettings settings(directory.filePath(u"client.ini"_s), QSettings::IniFormat);
+    Remote::Connection connection;
+    const auto openForm = [&connection, &settings]
+    {
+        auto *dialog = new Remote::OptionsDialog(&connection, nullptr, &settings);
+        dialog->show();
+        return dialog;
+    };
+    {
+        QScopedPointer<Remote::OptionsDialog> dialog(openForm());
+        QVERIFY(QTest::qWaitForWindowExposed(dialog.data()));
+        auto *visibility = displayCombo(*dialog, u"Always visible"_s);
+        auto *format = displayCombo(*dialog, u"Host and port"_s);
+        auto *address = displayCheck(*dialog, u"Show address in the summary"_s);
+        auto *updated = displayCheck(*dialog, u"Show last synchronization in the summary"_s);
+        auto *details = displayCheck(*dialog, u"Show connection details in the window title"_s);
+        QVERIFY(visibility && format && address && updated && details);
+        QCOMPARE(visibility->currentText(), u"Always visible"_s);
+        QCOMPARE(format->currentText(), u"Host and port"_s);
+        QVERIFY(!address->isChecked() && !updated->isChecked() && !details->isChecked());
+
+        const auto choose = [](QComboBox *field, const QString &text)
+        {
+            field->setCurrentIndex(field->findText(text));
+        };
+        choose(visibility, u"Only when connection or data is not ready"_s);
+        choose(format, u"Full URL"_s);
+        address->setChecked(true);
+        updated->setChecked(true);
+        details->setChecked(true);
+        auto *reset = displayButton(*dialog, u"Restore connection bar defaults"_s);
+        QVERIFY(reset);
+        reset->click();
+        // Restoring defaults only resets the form; it does not write anything.
+        QCOMPARE(visibility->currentText(), u"Always visible"_s);
+        QCOMPARE(format->currentText(), u"Host and port"_s);
+        QVERIFY(!address->isChecked() && !updated->isChecked() && !details->isChecked());
+        QVERIFY(!settings.contains(u"GUI/ConnectionSummary/Visibility"_s));
+
+        choose(visibility, u"Hidden"_s);
+        choose(format, u"Full URL"_s);
+        address->setChecked(true);
+        updated->setChecked(true);
+        details->setChecked(true);
+        dialog->reject();
+        // Cancelling does not commit anything that was not applied.
+        QVERIFY(!settings.contains(u"GUI/ConnectionSummary/Visibility"_s));
+        QVERIFY(!settings.contains(u"GUI/ConnectionSummary/ShowAddress"_s));
+        QVERIFY(!settings.contains(u"GUI/ConnectionSummary/ShowLastSynchronization"_s));
+        QVERIFY(!settings.contains(u"GUI/ConnectionSummary/AddressFormat"_s));
+        QVERIFY(!settings.contains(u"GUI/ConnectionSummary/DetailedTitle"_s));
+    }
+    {
+        QScopedPointer<Remote::OptionsDialog> dialog(openForm());
+        QVERIFY(QTest::qWaitForWindowExposed(dialog.data()));
+        auto *visibility = displayCombo(*dialog, u"Always visible"_s);
+        auto *format = displayCombo(*dialog, u"Host and port"_s);
+        auto *address = displayCheck(*dialog, u"Show address in the summary"_s);
+        auto *updated = displayCheck(*dialog, u"Show last synchronization in the summary"_s);
+        auto *details = displayCheck(*dialog, u"Show connection details in the window title"_s);
+        QVERIFY(visibility && format && address && updated && details);
+        visibility->setCurrentIndex(visibility->findText(u"Only when connection or data is not ready"_s));
+        format->setCurrentIndex(format->findText(u"Full URL"_s));
+        address->setChecked(true);
+        updated->setChecked(true);
+        details->setChecked(true);
+        auto *buttons = dialog->findChild<QDialogButtonBox *>();
+        QVERIFY(buttons);
+        QVERIFY(buttons->button(QDialogButtonBox::Apply)->isEnabled());
+        buttons->button(QDialogButtonBox::Apply)->click();
+        QCOMPARE(settings.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), 1);
+        QCOMPARE(settings.value(u"GUI/ConnectionSummary/AddressFormat"_s).toInt(), 1);
+        QVERIFY(settings.value(u"GUI/ConnectionSummary/ShowAddress"_s).toBool());
+        QVERIFY(settings.value(u"GUI/ConnectionSummary/ShowLastSynchronization"_s).toBool());
+        QVERIFY(settings.value(u"GUI/ConnectionSummary/DetailedTitle"_s).toBool());
+        dialog->reject();
+    }
+    {
+        // A new reader and connection represent a restart; only display preferences survive.
+        QSettings reopened(directory.filePath(u"client.ini"_s), QSettings::IniFormat);
+        Remote::Connection restarted;
+        QScopedPointer<Remote::OptionsDialog> dialog(new Remote::OptionsDialog(&restarted, nullptr, &reopened));
+        dialog->show();
+        QVERIFY(QTest::qWaitForWindowExposed(dialog.data()));
+        auto *visibility = displayCombo(*dialog, u"Always visible"_s);
+        auto *format = displayCombo(*dialog, u"Host and port"_s);
+        auto *address = displayCheck(*dialog, u"Show address in the summary"_s);
+        auto *updated = displayCheck(*dialog, u"Show last synchronization in the summary"_s);
+        auto *details = displayCheck(*dialog, u"Show connection details in the window title"_s);
+        QVERIFY(visibility && format && address && updated && details);
+        QCOMPARE(visibility->currentText(), u"Only when connection or data is not ready"_s);
+        QCOMPARE(format->currentText(), u"Full URL"_s);
+        QVERIFY(address->isChecked() && updated->isChecked() && details->isChecked());
+        auto *reset = displayButton(*dialog, u"Restore connection bar defaults"_s);
+        QVERIFY(reset);
+        reset->click();
+        QCOMPARE(visibility->currentText(), u"Always visible"_s);
+        QVERIFY(!address->isChecked());
+        QCOMPARE(reopened.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), 1);
+        dialog->reject();
+        QVERIFY(reopened.value(u"GUI/ConnectionSummary/ShowAddress"_s).toBool());
+    }
+}
+
+void OptionsInterfaceChecks::connectionDisplaySaveFailurePreservesDraft()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    // A directory at the settings path makes every write fail.
+    const QString path = directory.filePath(u"client.ini"_s);
+    QVERIFY(QDir().mkpath(path));
+    QSettings settings(path, QSettings::IniFormat);
+    Remote::Connection connection;
+    Remote::OptionsDialog dialog(&connection, nullptr, &settings);
+    dialog.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+    auto *visibility = displayCombo(dialog, u"Always visible"_s);
+    auto *address = displayCheck(dialog, u"Show address in the summary"_s);
+    QVERIFY(visibility && address);
+    visibility->setCurrentIndex(visibility->findText(u"Hidden"_s));
+    address->setChecked(true);
+    auto *buttons = dialog.findChild<QDialogButtonBox *>();
+    QVERIFY(buttons);
+    buttons->button(QDialogButtonBox::Apply)->click();
+    QLabel *failure = nullptr;
+    for (auto *label : dialog.findChildren<QLabel *>())
+        if (label->isVisible() && label->text().startsWith(u"Client settings could not be saved"))
+            failure = label;
+    QVERIFY2(failure, "The save failure must be reported in the dialog");
+    // The unapplied draft is preserved and no default value is claimed.
+    QCOMPARE(visibility->currentText(), u"Hidden"_s);
+    QVERIFY(address->isChecked());
+    QVERIFY(dialog.isVisible());
+    QVERIFY(buttons->button(QDialogButtonBox::Apply)->isEnabled());
+    // Repairing the same location allows retry without losing the draft.
+    QVERIFY(QDir().rmdir(path));
+    buttons->button(QDialogButtonBox::Apply)->click();
+    QCOMPARE(visibility->currentText(), u"Hidden"_s);
+    QVERIFY(address->isChecked());
+    QVERIFY(!buttons->button(QDialogButtonBox::Apply)->isEnabled());
+    QSettings saved(path, QSettings::IniFormat);
+    QCOMPARE(saved.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), 2);
+    QVERIFY(saved.value(u"GUI/ConnectionSummary/ShowAddress"_s).toBool());
+    dialog.reject();
 }
 
 QTEST_MAIN(OptionsInterfaceChecks)

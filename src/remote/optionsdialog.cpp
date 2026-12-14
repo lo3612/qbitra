@@ -692,10 +692,9 @@ void Remote::OptionsDialog::configureKeyboardNavigation()
         m_ui->checkUseCustomTheme, themePath->findChild<QLineEdit *>(u"remotePathValue"_s),
         themePath->findChild<QToolButton *>(QString(), Qt::FindDirectChildrenOnly),
         m_chooseThemeFolder, m_reloadTheme, m_ui->checkUseSystemIcon, m_ui->buttonCustomizeUITheme,
-        m_ui->connectionBarVisibility, m_ui->connectionBarFields,
-        m_ui->connectionBarMoveUp, m_ui->connectionBarMoveDown,
-        m_ui->connectionBarAddressFormat, m_ui->connectionBarDetailedTitle,
-        m_ui->connectionBarCompact, m_ui->connectionBarReset,
+        m_ui->connectionBarVisibility, m_ui->connectionBarAddress,
+        m_ui->connectionBarUpdated, m_ui->connectionBarAddressFormat,
+        m_ui->connectionBarDetailedTitle, m_ui->connectionBarReset,
         m_ui->checkMinimizeToSysTray, m_ui->checkCloseToSystray, m_ui->buttonOpenDefaultApps,
         m_ui->checkBoxFreeDiskSpaceStatusBar, m_ui->checkBoxExternalIPStatusBar,
         m_maxConnectionsEnabled, m_maxConnections, m_maxConnectionsPerTorrentEnabled, m_maxConnectionsPerTorrent,
@@ -1011,85 +1010,52 @@ void Remote::OptionsDialog::configureLocalSettings()
     });
 }
 
+void Remote::OptionsDialog::showConnectionBarSettings()
+{
+    m_ui->tabOption->setCurrentWidget(m_ui->tabAppearancePage);
+    for (int row = 0; row < m_ui->tabSelection->count(); ++row)
+    {
+        const auto page = m_ui->tabSelection->item(row)->data(Qt::UserRole);
+        if (page.isValid() && page.toInt() == m_ui->tabOption->indexOf(m_ui->tabAppearancePage))
+        {
+            m_ui->tabSelection->setCurrentRow(row);
+            break;
+        }
+    }
+    m_ui->connectionBarVisibility->setFocus(Qt::OtherFocusReason);
+    for (auto *parent = m_ui->connectionBarVisibility->parentWidget(); parent; parent = parent->parentWidget())
+        if (auto *scroll = qobject_cast<QScrollArea *>(parent))
+        {
+            scroll->ensureWidgetVisible(m_ui->connectionBarVisibility);
+            break;
+        }
+}
+
 void Remote::OptionsDialog::configureConnectionBarSettings()
 {
+    // New summary preferences deliberately never consult legacy ConnectionBar keys.
     m_ui->connectionBarVisibility->setCurrentIndex(qBound(0,
-        m_settings ? m_settings->value(u"GUI/ConnectionBar/Visibility"_s, 0).toInt() : 0, 2));
-    m_ui->connectionBarCompact->setChecked(m_settings
-        && m_settings->value(u"GUI/ConnectionBar/Compact"_s, false).toBool());
+        m_settings ? m_settings->value(u"GUI/ConnectionSummary/Visibility"_s, 0).toInt() : 0, 2));
     m_ui->connectionBarAddressFormat->setCurrentIndex(qBound(0,
-        m_settings ? m_settings->value(u"GUI/ConnectionBar/AddressFormat"_s, 0).toInt() : 0, 1));
-    m_ui->connectionBarDetailedTitle->setChecked(m_settings
-        && m_settings->value(u"GUI/ConnectionBar/DetailedTitle"_s, false).toBool());
-    connect(m_ui->connectionBarAddressFormat, &QComboBox::currentIndexChanged, this, &OptionsDialog::updateControls);
-    connect(m_ui->connectionBarDetailedTitle, &QCheckBox::toggled, this, &OptionsDialog::updateControls);
+        m_settings ? m_settings->value(u"GUI/ConnectionSummary/AddressFormat"_s, 0).toInt() : 0, 1));
+    for (const auto &[check, key] : {std::pair {m_ui->connectionBarAddress, u"ShowAddress"_s},
+        std::pair {m_ui->connectionBarUpdated, u"ShowLastSynchronization"_s},
+        std::pair {m_ui->connectionBarDetailedTitle, u"DetailedTitle"_s}})
+    {
+        check->setChecked(m_settings && m_settings->value(u"GUI/ConnectionSummary/"_s + key, false).toBool());
+        connect(check, &QCheckBox::toggled, this, &OptionsDialog::updateControls);
+    }
     connect(m_ui->connectionBarVisibility, &QComboBox::currentIndexChanged, this, &OptionsDialog::updateControls);
-    connect(m_ui->connectionBarCompact, &QCheckBox::toggled, this, &OptionsDialog::updateControls);
-    const QStringList order = connectionBarFieldOrder(m_settings);
-    const QMap<QString, QString> captions {{u"Name"_s, tr("Server name")}, {u"Status"_s, tr("Connection status")},
-        {u"Address"_s, tr("Server address")}, {u"Version"_s, tr("Server versions")},
-        {u"Updated"_s, tr("Last successful synchronization")}};
-    auto *fields = m_ui->connectionBarFields;
-    for (const QString &key : order)
+    connect(m_ui->connectionBarAddressFormat, &QComboBox::currentIndexChanged, this, &OptionsDialog::updateControls);
+    connect(m_ui->connectionBarReset, &QPushButton::clicked, this, [this]
     {
-        auto *item = new QListWidgetItem(captions.value(key), fields);
-        item->setData(Qt::UserRole, key);
-        item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
-        const bool visible = m_settings ? m_settings->value(u"GUI/ConnectionBar/"_s + key,
-            key == u"Name" || key == u"Status").toBool() : key == u"Name" || key == u"Status";
-        item->setCheckState(visible ? Qt::Checked : Qt::Unchecked);
-    }
-    setThemedIcon(m_ui->connectionBarMoveUp, u"go-up"_s);
-    setThemedIcon(m_ui->connectionBarMoveDown, u"go-down"_s);
-    const auto updateMoves = [this, fields]
-    {
-        const int row = fields->currentRow();
-        m_ui->connectionBarMoveUp->setEnabled(row > 0);
-        m_ui->connectionBarMoveDown->setEnabled(row >= 0 && row + 1 < fields->count());
-    };
-    connect(fields, &QListWidget::currentRowChanged, this, updateMoves);
-    connect(fields, &QListWidget::itemChanged, this, &OptionsDialog::updateControls);
-    connect(fields->model(), &QAbstractItemModel::rowsMoved, this, [this, updateMoves]
-    {
-        updateMoves();
-        updateControls();
-    });
-    for (const auto &[button, direction] : {std::pair {m_ui->connectionBarMoveUp, -1}, std::pair {m_ui->connectionBarMoveDown, 1}})
-    {
-        connect(button, &QPushButton::clicked, this, [this, fields, direction]
-        {
-            const int row = fields->currentRow();
-            if (row < 0 || row + direction < 0 || row + direction >= fields->count())
-                return;
-            auto *item = fields->takeItem(row);
-            fields->insertItem(row + direction, item);
-            fields->setCurrentItem(item);
-            updateControls();
-        });
-    }
-    connect(m_ui->connectionBarReset, &QPushButton::clicked, this, [this, fields]
-    {
-        for (const QString &key : connectionBarFieldOrder(nullptr))
-        {
-            for (int row = 0; row < fields->count(); ++row)
-            {
-                if (fields->item(row)->data(Qt::UserRole).toString() != key)
-                    continue;
-                auto *item = fields->takeItem(row);
-                item->setCheckState(key == u"Name" || key == u"Status" ? Qt::Checked : Qt::Unchecked);
-                fields->addItem(item);
-                break;
-            }
-        }
-        fields->setCurrentRow(0);
         m_ui->connectionBarVisibility->setCurrentIndex(0);
         m_ui->connectionBarAddressFormat->setCurrentIndex(0);
-        m_ui->connectionBarCompact->setChecked(false);
+        m_ui->connectionBarAddress->setChecked(false);
+        m_ui->connectionBarUpdated->setChecked(false);
         m_ui->connectionBarDetailedTitle->setChecked(false);
         updateControls();
     });
-    fields->setCurrentRow(0);
-    updateMoves();
 }
 
 void Remote::OptionsDialog::updateColorSchemeControl()
@@ -1132,19 +1098,11 @@ QJsonObject Remote::OptionsDialog::presentationSettings() const
         {u"GUI/CustomUIThemePath"_s, m_ui->customThemeFilePath->text()},
         {u"GUI/UseSystemIcons"_s, m_ui->checkUseSystemIcon->isChecked()},
         {u"GUI/NumberDateFormat"_s, m_ui->comboNumberDateFormat->currentData().toString()},
-        {u"GUI/ConnectionBar/Visibility"_s, m_ui->connectionBarVisibility->currentIndex()},
-        {u"GUI/ConnectionBar/Compact"_s, m_ui->connectionBarCompact->isChecked()},
-        {u"GUI/ConnectionBar/AddressFormat"_s, m_ui->connectionBarAddressFormat->currentIndex()},
-        {u"GUI/ConnectionBar/DetailedTitle"_s, m_ui->connectionBarDetailedTitle->isChecked()}};
-    QJsonArray order;
-    for (int row = 0; row < m_ui->connectionBarFields->count(); ++row)
-    {
-        const auto *item = m_ui->connectionBarFields->item(row);
-        const QString key = item->data(Qt::UserRole).toString();
-        order.append(key);
-        settings.insert(u"GUI/ConnectionBar/"_s + key, item->checkState() == Qt::Checked);
-    }
-    settings.insert(u"GUI/ConnectionBar/Order"_s, order);
+        {u"GUI/ConnectionSummary/Visibility"_s, m_ui->connectionBarVisibility->currentIndex()},
+        {u"GUI/ConnectionSummary/ShowAddress"_s, m_ui->connectionBarAddress->isChecked()},
+        {u"GUI/ConnectionSummary/ShowLastSynchronization"_s, m_ui->connectionBarUpdated->isChecked()},
+        {u"GUI/ConnectionSummary/AddressFormat"_s, m_ui->connectionBarAddressFormat->currentIndex()},
+        {u"GUI/ConnectionSummary/DetailedTitle"_s, m_ui->connectionBarDetailedTitle->isChecked()}};
 #ifdef Q_OS_WIN
     settings.insert(u"GUI/RunAtSignIn"_s, m_ui->checkStartup->isChecked());
 #endif
