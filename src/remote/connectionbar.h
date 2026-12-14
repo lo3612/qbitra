@@ -66,11 +66,15 @@ namespace Remote
             ViewDetails,
             CancelAttempt,
             StopReconnecting,
-            Disconnect
+            Disconnect,
+            Switch
         };
         PrimaryActionKind primaryActionKind() const;
         QString failureReasonText() const;
-        void showConnections();
+        void populateQuickList();
+        void refreshQuickList();
+        void openQuickList();
+        QString connectedProfileId() const;
         void triggerPrimaryAction();
         QString serverStatusText() const;
         bool showAddress() const;
@@ -92,6 +96,7 @@ namespace Remote
         QLabel *m_updated;
         QHBoxLayout *m_layout;
         QStringList m_fieldOrder;
+        bool m_quickListRebuilding = false;
         int m_namePreferredWidth = 0;
         int m_nameIconWidth = 0;
         int m_nameTextPadding = 0;

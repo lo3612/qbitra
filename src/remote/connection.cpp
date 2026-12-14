@@ -444,8 +444,10 @@ bool Remote::Connection::synchronizingData() const
 
 bool Remote::Connection::attemptingConnection() const
 {
-    return m_state == State::Connecting || m_state == State::Authenticating || m_state == State::Reconnecting
-        || synchronizingData();
+    // A connection attempt ends once the session is confirmed. First-sync
+    // progress is a separate milestone (synchronizingData()) and must not keep
+    // the user locked out of choosing another profile.
+    return m_state == State::Connecting || m_state == State::Authenticating || m_state == State::Reconnecting;
 }
 
 void Remote::Connection::reportProfileError(const QString &message)
@@ -476,6 +478,11 @@ QString Remote::Connection::serverDisplayName() const
 {
     const QString name = m_options.profileName.trimmed();
     return name.isEmpty() ? serverUrl().toDisplayString() : name;
+}
+
+QString Remote::Connection::connectedProfileId() const
+{
+    return m_state == State::Connected ? m_options.profileId : QString();
 }
 
 QUrl Remote::Connection::serverUrl() const

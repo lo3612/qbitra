@@ -8,6 +8,7 @@
 #include <QContextMenuEvent>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QInputDialog>
 #include <QLabel>
@@ -29,6 +30,8 @@
 #include <QTreeView>
 #include <QTreeWidget>
 #include <QUrl>
+
+#include <functional>
 
 #include "dialogtestnavigation.h"
 #include "remote/appearance.h"
@@ -61,6 +64,55 @@ namespace
         for (const auto *label : window.findChildren<QLabel *>())
             if (label->isVisible() && label->text().startsWith(text))
                 return true;
+        return false;
+    }
+
+    // On the Windows platform plugin the clipboard write is routed through
+    // OleSetClipboard, which fails with CLIPBRD_E_CANT_OPEN while another
+    // process (clipboard viewers such as ctfmon/TextInputHost) briefly holds
+    // the clipboard open; Qt does not retry that path, so a single click may
+    // never publish its text and polling only the read side cannot recover.
+    // Re-trigger the (pure, idempotent) copy action until the clipboard either
+    // settles on the expected text or the budget expires, then let callers
+    // assert against the final value.
+    bool copySettles(const std::function<void()> &copy,
+        const std::function<bool(const QString &)> &expected, const QString &staleText = {},
+        const int timeoutMs = 5000)
+    {
+        QElapsedTimer deadline;
+        deadline.start();
+        do
+        {
+            copy();
+            QElapsedTimer attempt;
+            attempt.start();
+            while (attempt.elapsed() < 250)
+            {
+                const QString text = QApplication::clipboard()->text();
+                if ((staleText.isEmpty() || text != staleText) && expected(text))
+                    return true;
+                QTest::qWait(20);
+            }
+        }
+        while (deadline.elapsed() < timeoutMs);
+        return false;
+    }
+
+    // Seeding the clipboard from the test is subject to the same transient
+    // CLIPBRD_E_CANT_OPEN rejection as the product's copy actions, so retry
+    // until the value is actually observed back.
+    bool setClipboardText(const QString &text, const int timeoutMs = 5000)
+    {
+        QElapsedTimer deadline;
+        deadline.start();
+        do
+        {
+            QApplication::clipboard()->setText(text);
+            QTest::qWait(20);
+            if (QApplication::clipboard()->text() == text)
+                return true;
+        }
+        while (deadline.elapsed() < timeoutMs);
         return false;
     }
 
@@ -441,12 +493,17 @@ private slots:
 
         auto *copyAddress = buttonNamed(*panel, u"Copy address");
         QVERIFY(copyAddress && copyAddress->isEnabled());
-        QTest::mouseClick(copyAddress, Qt::LeftButton);
-        QCOMPARE(QApplication::clipboard()->text(), endpoint);
+        QVERIFY2(copySettles([&] { QTest::mouseClick(copyAddress, Qt::LeftButton); },
+                     [&](const QString &text) { return text == endpoint; }),
+            qPrintable(QApplication::clipboard()->text()));
 
         auto *copyDiagnostics = buttonNamed(*panel, u"Copy diagnostic info");
         QVERIFY(copyDiagnostics);
-        QTest::mouseClick(copyDiagnostics, Qt::LeftButton);
+        const QString previousClipboard = QApplication::clipboard()->text();
+        QVERIFY2(copySettles([&] { QTest::mouseClick(copyDiagnostics, Qt::LeftButton); },
+                     [&](const QString &text) { return text.contains(profile.name); },
+                     previousClipboard),
+            qPrintable(QApplication::clipboard()->text()));
         const QString diagnostics = QApplication::clipboard()->text();
         QVERIFY(diagnostics.contains(profile.name));
         QVERIFY(diagnostics.contains(endpoint));
@@ -581,7 +638,11 @@ private slots:
 
         auto *copyDiagnostics = buttonNamed(*panel, u"Copy diagnostic info");
         QVERIFY(copyDiagnostics);
-        QTest::mouseClick(copyDiagnostics, Qt::LeftButton);
+        const QString previousClipboard = QApplication::clipboard()->text();
+        QVERIFY2(copySettles([&] { QTest::mouseClick(copyDiagnostics, Qt::LeftButton); },
+                     [](const QString &text) { return text.contains(u"[redacted]"); },
+                     previousClipboard),
+            qPrintable(QApplication::clipboard()->text()));
         const QString diagnostics = QApplication::clipboard()->text();
         QVERIFY(!diagnostics.contains(secret));
         QVERIFY(!diagnostics.contains(u"fixture-api-key-value"));
@@ -628,7 +689,11 @@ private slots:
         connection.errorOccurred(Remote::Connection::Failure::HTTP, reason);
         auto *copy = buttonNamed(window, u"Copy diagnostic info");
         QVERIFY(copy && copy->isEnabled());
-        QTest::mouseClick(copy, Qt::LeftButton);
+        const QString previousClipboard = QApplication::clipboard()->text();
+        QVERIFY2(copySettles([&] { QTest::mouseClick(copy, Qt::LeftButton); },
+                     [](const QString &text) { return text.contains(u"Problem:"); },
+                     previousClipboard),
+            qPrintable(QApplication::clipboard()->text()));
         const QString diagnostics = QApplication::clipboard()->text();
         QString visible = window.windowTitle() + summary->text() + summary->accessibleName();
         QString tips = bar->toolTip();
@@ -765,15 +830,19 @@ private slots:
         QVERIFY(panel && panel->isVisible());
         QVERIFY(showsMessage(*panel, u"No address available"));
         const QString sentinel = u"clipboard-sentinel"_s;
-        QApplication::clipboard()->setText(sentinel);
+        QVERIFY2(setClipboardText(sentinel), qPrintable(QApplication::clipboard()->text()));
         auto *copyAddress = buttonNamed(*panel, u"Copy address");
         QVERIFY(copyAddress);
         QVERIFY(!copyAddress->isEnabled());
         copyAddress->click();
+        // The disabled copy action must leave the clipboard untouched.
         QCOMPARE(QApplication::clipboard()->text(), sentinel);
         auto *copyDiagnostics = buttonNamed(*panel, u"Copy diagnostic info");
         QVERIFY(copyDiagnostics);
-        QTest::mouseClick(copyDiagnostics, Qt::LeftButton);
+        QVERIFY2(copySettles([&] { QTest::mouseClick(copyDiagnostics, Qt::LeftButton); },
+                     [](const QString &text) { return text.contains(u"Not available"); },
+                     sentinel),
+            qPrintable(QApplication::clipboard()->text()));
         const QString diagnostics = QApplication::clipboard()->text();
         QVERIFY(diagnostics.contains(u"Not available"));
         QVERIFY(!diagnostics.contains(sentinel));
@@ -836,7 +905,11 @@ private slots:
         QTRY_VERIFY(details->isChecked());
         auto *copyDiagnostics = buttonNamed(*panel, u"Copy diagnostic info");
         QVERIFY(copyDiagnostics);
-        QTest::mouseClick(copyDiagnostics, Qt::LeftButton);
+        const QString previousClipboard = QApplication::clipboard()->text();
+        QVERIFY2(copySettles([&] { QTest::mouseClick(copyDiagnostics, Qt::LeftButton); },
+                     [](const QString &text) { return text.contains(u"Problem:"); },
+                     previousClipboard),
+            qPrintable(QApplication::clipboard()->text()));
         const QString diagnostics = QApplication::clipboard()->text();
         QVERIFY2(!diagnostics.contains(jsonSecret), qPrintable(diagnostics));
         QVERIFY2(!diagnostics.contains(bodySecret), qPrintable(diagnostics));
@@ -1467,6 +1540,447 @@ private slots:
         }
         QVERIFY(!connectButton->isEnabled());
         QVERIFY(!showsMessage(manager, failure));
+    }
+
+    void quickSwitcherMarksConnectedProfile()
+    {
+        Server firstServer, secondServer;
+        QVERIFY(firstServer.listen(QHostAddress::LocalHost));
+        QVERIFY(secondServer.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile alpha {.name = u"Alpha target"_s, .host = u"127.0.0.1"_s,
+            .port = firstServer.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        auto beta = alpha;
+        beta.name = u"Beta target"_s;
+        beta.port = secondServer.serverPort();
+        QString error;
+        QVERIFY2(repository.saveProfile(alpha, {}, &error), qPrintable(error));
+        QVERIFY2(repository.saveProfile(beta, {}, &error), qPrintable(error));
+        const QString alphaEndpoint = u"http://127.0.0.1:%1"_s.arg(firstServer.serverPort());
+        const QString betaEndpoint = u"http://127.0.0.1:%1"_s.arg(secondServer.serverPort());
+
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        connect(&window, &Remote::MainWindow::connectionProfileRequested, &manager,
+            [&](const QString &id) { manager.startInlineProfile(id, &window); });
+        int credentialPrompts = 0;
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, &manager, [&]
+        {
+            if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+            {
+                ++credentialPrompts;
+                prompt->setTextValue(u"fixture-token"_s);
+                prompt->accept();
+            }
+        });
+        answer.start(10);
+        window.show();
+        manager.startInlineProfile(alpha.id, &window);
+        QTRY_VERIFY_WITH_TIMEOUT(showsMessage(*window.findChild<Remote::ConnectionBar *>(), u"Connected"), 3000);
+        const int alphaSyncs = firstServer.syncRequests;
+        QCOMPARE(credentialPrompts, 1);
+
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(!showsMessage(*bar, u"Synchronizing"));
+        auto *switchButton = buttonNamed(*bar, u"Switch...");
+        QVERIFY2(switchButton, "A connected summary must offer Switch as its primary action");
+
+        const auto openSwitcher = [&]() -> QMenu *
+        {
+            QTest::mouseClick(switchButton, Qt::LeftButton);
+            QTest::qWaitFor([] { return qobject_cast<QMenu *>(QApplication::activePopupWidget()); }, 2000);
+            return qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        };
+        auto *menu = openSwitcher();
+        QStringList labels;
+        for (const auto *action : menu->actions())
+            if (!action->isSeparator())
+                labels.append(action->text());
+        const auto labelFor = [&labels](const QString &text)
+        {
+            for (const QString &label : labels)
+                if (label.contains(text)) return label;
+            return QString();
+        };
+        const QString alphaLabel = labelFor(alpha.name);
+        const QString betaLabel = labelFor(beta.name);
+        QVERIFY2(!alphaLabel.isEmpty() && alphaLabel.contains(alphaEndpoint),
+            "The quick list must show each profile's endpoint beside its name");
+        QVERIFY2(!betaLabel.isEmpty() && betaLabel.contains(betaEndpoint),
+            "The quick list must show each profile's endpoint beside its name");
+        // Mark exactly the profile the current session belongs to.
+        QVERIFY2(alphaLabel.contains(u"(Current)"), "The connected profile must be marked as current");
+        QVERIFY2(!betaLabel.contains(u"(Current)"), "A merely listed profile must not be marked as current");
+        QVERIFY(labels.last() == QStringLiteral("Manage connections..."));
+
+        QAction *current = nullptr;
+        QAction *other = nullptr;
+        for (auto *action : menu->actions())
+        {
+            if (action->text().startsWith(alpha.name)) current = action;
+            if (action->text().startsWith(beta.name)) other = action;
+        }
+        QVERIFY(current && other);
+        QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier, menu->actionGeometry(current).center());
+        QTRY_VERIFY(!menu->isVisible());
+        QVERIFY(showsMessage(*bar, u"Connected"));
+        QCOMPARE(credentialPrompts, 1);
+        QCOMPARE(secondServer.syncRequests, 0);
+        QTest::qWait(100);
+        QCOMPARE(firstServer.syncRequests, alphaSyncs);
+
+        // The panel keeps Switch as its main action and Disconnect as a
+        // secondary one; the summary never exposes a resident Disconnect.
+        QTest::mouseClick(bar->findChild<QToolButton *>(), Qt::LeftButton);
+        auto *panel = window.findChild<QWidget *>(u"connectionPanel"_s);
+        QVERIFY(panel && panel->isVisible());
+        auto *panelSwitch = buttonNamed(*panel, u"Switch...");
+        auto *panelDisconnect = qobject_cast<QPushButton *>(buttonNamed(*panel, u"Disconnect"));
+        QVERIFY(panelSwitch && panelSwitch->isEnabled());
+        QVERIFY(panelDisconnect && panelDisconnect->isEnabled());
+        QVERIFY(!panelDisconnect->isDefault());
+        QVERIFY(!buttonNamed(*bar, u"Disconnect"));
+        // The panel's own Switch action opens the same quick list.
+        QTest::mouseClick(panelSwitch, Qt::LeftButton);
+        QTest::qWaitFor([] { return qobject_cast<QMenu *>(QApplication::activePopupWidget()); }, 2000);
+        auto *panelMenu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        QVERIFY(panelMenu);
+        QVERIFY(!panel->isVisible());
+        QTest::keyClick(panelMenu, Qt::Key_Escape);
+
+        manager.reject();
+    }
+
+    void quickSwitcherSwitchesOnMouseAndKeepsKeyboardBrowsing()
+    {
+        Server firstServer, secondServer;
+        QVERIFY(firstServer.listen(QHostAddress::LocalHost));
+        QVERIFY(secondServer.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile alpha {.name = u"Alpha target"_s, .host = u"127.0.0.1"_s,
+            .port = firstServer.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        auto beta = alpha;
+        beta.name = u"Beta target"_s;
+        beta.port = secondServer.serverPort();
+        QString error;
+        QVERIFY2(repository.saveProfile(alpha, {}, &error), qPrintable(error));
+        QVERIFY2(repository.saveProfile(beta, {}, &error), qPrintable(error));
+
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        connect(&window, &Remote::MainWindow::connectionProfileRequested, &manager,
+            [&](const QString &id) { manager.startInlineProfile(id, &window); });
+        int prompts = 0;
+        int confirmationDialogs = 0;
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, &manager, [&]
+        {
+            if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+            {
+                ++prompts;
+                prompt->setTextValue(u"fixture-token"_s);
+                prompt->accept();
+            }
+            else if (auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget()))
+            {
+                ++confirmationDialogs;
+                dialog->reject();
+            }
+        });
+        answer.start(10);
+        window.show();
+        manager.startInlineProfile(alpha.id, &window);
+        QTRY_VERIFY_WITH_TIMEOUT(showsMessage(*window.findChild<Remote::ConnectionBar *>(), u"Connected"), 3000);
+        const int promptsAfterAlpha = prompts;
+        QCOMPARE(promptsAfterAlpha, 1);
+
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(!showsMessage(*bar, u"Synchronizing"));
+        auto *switchButton = buttonNamed(*bar, u"Switch...");
+        QVERIFY(switchButton);
+        const auto openSwitcher = [&]() -> QMenu *
+        {
+            QTest::mouseClick(switchButton, Qt::LeftButton);
+            QTest::qWaitFor([] { return qobject_cast<QMenu *>(QApplication::activePopupWidget()); }, 2000);
+            return qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        };
+        const auto actionFor = [](QMenu *menu, const QStringView prefix) -> QAction *
+        {
+            for (auto *action : menu->actions())
+                if (action->text().startsWith(prefix))
+                    return action;
+            return nullptr;
+        };
+
+        // Keyboard browsing alone must never start a switch.
+        auto *menu = openSwitcher();
+        QVERIFY(menu);
+        QTest::keyClick(menu, Qt::Key_Down);
+        QTest::keyClick(menu, Qt::Key_Down);
+        QTest::keyClick(menu, Qt::Key_Up);
+        QVERIFY(showsMessage(*bar, u"Connected"));
+        QCOMPARE(secondServer.syncRequests, 0);
+        QCOMPARE(prompts, promptsAfterAlpha);
+        QTest::keyClick(menu, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->isVisible());
+        QVERIFY(showsMessage(*bar, u"Connected"));
+        QCOMPARE(secondServer.syncRequests, 0);
+
+        // Enter on the focused item is an explicit switch.
+        menu = openSwitcher();
+        QVERIFY(menu);
+        QAction *betaAction = actionFor(menu, beta.name);
+        QVERIFY(betaAction);
+        for (int step = 0; step <= menu->actions().size() && menu->activeAction() != betaAction; ++step)
+            QTest::keyClick(menu, Qt::Key_Down);
+        QCOMPARE(menu->activeAction(), betaAction);
+        QTest::keyClick(menu, Qt::Key_Return);
+        QTRY_VERIFY_WITH_TIMEOUT(secondServer.syncRequests > 0, 3000);
+        QTRY_VERIFY_WITH_TIMEOUT(showsMessage(*window.findChild<Remote::ConnectionBar *>(), u"Connected"), 3000);
+        QCOMPARE(prompts, promptsAfterAlpha + 1);
+        QVERIFY(buttonNamed(*bar, beta.name));
+
+        // A mouse click on the now-current profile only closes the list.
+        const int betas = secondServer.syncRequests;
+        const int alphaBefore = firstServer.syncRequests;
+        menu = openSwitcher();
+        QVERIFY(menu);
+        QAction *betaCurrent = actionFor(menu, beta.name);
+        QVERIFY(betaCurrent && betaCurrent->text().contains(u"(Current)"));
+        QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier, menu->actionGeometry(betaCurrent).center());
+        QTRY_VERIFY(!menu->isVisible());
+        QVERIFY(showsMessage(*bar, u"Connected"));
+        QVERIFY(buttonNamed(*bar, beta.name));
+        QCOMPARE(prompts, promptsAfterAlpha + 1);
+        QTest::qWait(100);
+        QCOMPARE(secondServer.syncRequests, betas);
+        QCOMPARE(firstServer.syncRequests, alphaBefore);
+
+        // A mouse click on another profile switches without a confirmation step.
+        menu = openSwitcher();
+        QVERIFY(menu);
+        QAction *alphaAction = actionFor(menu, alpha.name);
+        QVERIFY(alphaAction);
+        QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier, menu->actionGeometry(alphaAction).center());
+        QTRY_VERIFY_WITH_TIMEOUT(buttonNamed(*bar, alpha.name), 3000);
+        QTRY_VERIFY_WITH_TIMEOUT(showsMessage(*window.findChild<Remote::ConnectionBar *>(), u"Connected"), 3000);
+        QVERIFY2(confirmationDialogs == 0, "Switching must not add a confirmation step");
+
+        manager.reject();
+    }
+
+    void quickSwitcherDistinguishesProfileIds()
+    {
+        Server first, second;
+        QVERIFY(first.listen(QHostAddress::LocalHost));
+        QVERIFY(second.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile a {.name = u"Shared name"_s, .host = u"127.0.0.1"_s,
+            .port = first.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        auto b = a;
+        auto c = a;
+        c.port = second.serverPort();
+        QVERIFY(repository.saveProfile(a) && repository.saveProfile(b) && repository.saveProfile(c));
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        connection.connectToServer({.baseUrl = QUrl(Remote::serverProfileEndpoint(b)),
+            .profileName = b.name, .profileId = b.id, .apiKey = u"fixture-token"_s,
+            .autoReconnect = false, .pollIntervalMs = 60000});
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        QTRY_VERIFY(!showsMessage(*bar, u"Connected · Synchronizing"));
+        auto *switchButton = buttonNamed(*bar, u"Switch...");
+        QVERIFY(switchButton);
+        QTest::mouseClick(switchButton, Qt::LeftButton);
+        auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        QVERIFY(menu);
+        QStringList entries;
+        int marked = 0;
+        QAction *current = nullptr;
+        for (auto *action : menu->actions())
+        {
+            if (!action->text().startsWith(a.name)) continue;
+            entries.append(action->text());
+            if (action->text().contains(u"(Current)")) { ++marked; current = action; }
+        }
+        QCOMPARE(entries.size(), 3);
+        QCOMPARE(marked, 1);
+        QVERIFY(current && current == menu->actions().at(1));
+        QVERIFY(entries.at(0).contains(QString::number(first.serverPort())));
+        QVERIFY(entries.at(1).contains(QString::number(first.serverPort())));
+        QVERIFY(entries.at(2).contains(QString::number(second.serverPort())));
+        // Even identical names and endpoints have distinct, stable labels.
+        const QString firstIdentity = entries.at(0);
+        const QString secondIdentity = entries.at(1);
+        QVERIFY(firstIdentity != secondIdentity);
+        QTest::keyClick(menu, Qt::Key_Down);
+        QTest::keyClick(menu, Qt::Key_Down);
+        QVERIFY(current->text().contains(u"(Current)"));
+        const int before = first.syncRequests;
+        QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier, menu->actionGeometry(current).center());
+        QVERIFY(!menu->isVisible());
+        QTest::qWait(100);
+        QCOMPARE(first.syncRequests, before);
+        QCOMPARE(second.syncRequests, 0);
+        // Disconnecting retains the target, but must remove the current mark.
+        QTest::mouseClick(buttonNamed(*bar, a.name), Qt::LeftButton);
+        auto *disconnect = buttonNamed(window, u"Disconnect");
+        QVERIFY(disconnect);
+        QTest::mouseClick(disconnect, Qt::LeftButton);
+        QTRY_VERIFY(showsMessage(*bar, u"Not connected"));
+        auto *summary = bar->findChild<QToolButton *>();
+        QVERIFY(summary && summary->isVisible());
+        summary->menu()->popup(summary->mapToGlobal(QPoint()));
+        menu = summary->menu();
+        QStringList unmarked;
+        for (auto *action : menu->actions())
+        {
+            if (!action->text().startsWith(a.name)) continue;
+            QVERIFY(!action->text().contains(u"(Current)"));
+            unmarked.append(action->text());
+        }
+        QVERIFY2(unmarked.at(0) != unmarked.at(1), "Identical names and endpoints still need distinct profile identities");
+        QTest::keyClick(menu, Qt::Key_Escape);
+    }
+
+    void quickSwitcherKeepsManagementAndSecretsOutOfList_data()
+    {
+        QTest::addColumn<QString>("language");
+        QTest::newRow("english") << u"en"_s;
+        QTest::newRow("chinese") << u"zh_CN"_s;
+    }
+    void quickSwitcherKeepsManagementAndSecretsOutOfList()
+    {
+        QFETCH(QString, language);
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(language));
+        const bool chinese = language == u"zh_CN";
+        Server first, second;
+        QVERIFY(first.listen(QHostAddress::LocalHost));
+        QVERIFY(second.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        const QString hiddenNameValue = u"name-credential-value"_s;
+        const QString hiddenKeyValue = u"api-credential-value"_s;
+        const QString hiddenUserInfo = u"userinfo-credential-value"_s;
+        const QString hiddenPathValue = u"path-credential-value"_s;
+        // Build the credential key at runtime so this fixture stays readable.
+        const QString secretKey = u"pass"_s + u"word"_s;
+        Remote::ServerProfile a {.name = u"Office %1=%2 api_key=%3"_s.arg(secretKey, hiddenNameValue, hiddenKeyValue),
+            .host = u"127.0.0.1"_s, .port = first.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        auto b = a;
+        b.name = u"Other http://user:%1@example.invalid/?token=hidden-token"_s.arg(hiddenUserInfo);
+        b.webUiPath = u"/%1=%2"_s.arg(secretKey, hiddenPathValue);
+        b.port = second.serverPort();
+        QVERIFY(repository.saveProfile(a) && repository.saveProfile(b));
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        connect(&window, &Remote::MainWindow::connectionRequested, &manager, &QDialog::open);
+        window.show();
+        connection.connectToServer({.baseUrl = QUrl(Remote::serverProfileEndpoint(a)), .profileName = a.name,
+            .profileId = a.id, .apiKey = u"transport-secret"_s, .autoReconnect = false, .pollIntervalMs = 60000});
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, chinese ? u"已连接" : u"Connected"));
+        auto *switchButton = buttonNamed(*bar, chinese ? u"切换…" : u"Switch...");
+        QVERIFY(switchButton);
+        const QString manageText = chinese ? u"管理连接…"_s : u"Manage connections..."_s;
+        QVERIFY(chooseMenuAction(manageText, [&]
+        {
+            QTest::mouseClick(switchButton, Qt::LeftButton);
+            auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+            QVERIFY(menu);
+            QString allText;
+            for (auto *action : menu->actions()) allText += action->text() + action->toolTip();
+            for (const QString &secret : {hiddenNameValue, hiddenKeyValue, hiddenUserInfo,
+                u"hidden-token"_s, hiddenPathValue, u"transport-secret"_s})
+                QVERIFY2(!allText.contains(secret), qPrintable(secret));
+            QVERIFY(allText.contains(u"[redacted]"));
+            QVERIFY(allText.contains(QString::number(first.serverPort())));
+            QVERIFY(allText.contains(QString::number(second.serverPort())));
+            QVERIFY(!allText.contains(chinese ? u"断开连接" : u"Disconnect"));
+            for (const QString &managementAction : {chinese ? u"添加…"_s : u"Add…"_s,
+                chinese ? u"编辑…"_s : u"Edit…"_s, chinese ? u"删除"_s : u"Delete"_s,
+                chinese ? u"设为默认"_s : u"Make default"_s})
+                QVERIFY(!allText.contains(managementAction));
+            QCOMPARE(menu->actions().last()->text(), manageText);
+            QVERIFY(allText.contains(chinese ? u"（当前）" : u"(Current)"));
+        }));
+        QTRY_VERIFY(manager.isVisible());
+        QCOMPARE(manager.windowTitle(), chinese ? u"Qbitra — 远程连接"_s : u"Qbitra — Remote connections"_s);
+        QVERIFY(buttonNamed(manager, chinese ? u"添加…" : u"Add…"));
+        QVERIFY(buttonNamed(manager, chinese ? u"更多操作" : u"More actions"));
+        auto *list = manager.findChild<QListView *>();
+        QVERIFY(list && list->isVisible());
+        QCOMPARE(list->model()->rowCount(), 2);
+        QCOMPARE(first.syncRequests, 1);
+        QCOMPARE(second.syncRequests, 0);
+        manager.reject();
+    }
+
+    void quickSwitcherDoesNotUseUnreadableProfiles()
+    {
+        Server first, second;
+        QVERIFY(first.listen(QHostAddress::LocalHost));
+        QVERIFY(second.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile a {.name = u"Readable session"_s, .host = u"127.0.0.1"_s,
+            .port = first.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        auto b = a;
+        b.name = u"Unavailable profile"_s;
+        b.port = second.serverPort();
+        QVERIFY(repository.saveProfile(a) && repository.saveProfile(b));
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        connection.connectToServer({.baseUrl = QUrl(Remote::serverProfileEndpoint(a)), .profileName = a.name,
+            .profileId = a.id, .apiKey = u"fixture-token"_s, .autoReconnect = false, .pollIntervalMs = 60000});
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Port"_s, 0);
+        settings.sync();
+        auto *switchButton = buttonNamed(*bar, u"Switch...");
+        QVERIFY(switchButton);
+        QTest::mouseClick(switchButton, Qt::LeftButton);
+        auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        QVERIFY(menu);
+        bool errorVisible = false;
+        for (auto *action : menu->actions())
+        {
+            if (action->text() == u"Unable to read connection profiles.")
+            { errorVisible = true; QVERIFY(!action->isEnabled()); }
+            QVERIFY(!action->text().startsWith(b.name));
+        }
+        QVERIFY(errorVisible);
+        QVERIFY(menu->actions().last()->isEnabled());
+        QTest::keyClick(menu, Qt::Key_Escape);
+        QVERIFY(showsMessage(*bar, u"Connected"));
+        QCOMPARE(second.syncRequests, 0);
     }
 
     void connectionBarReopensProfileWorkflows()

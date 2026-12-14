@@ -16,6 +16,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QResizeEvent>
+#include <QScopedValueRollback>
 #include <QSet>
 #include <QSettings>
 #include <QStyle>
@@ -69,7 +70,7 @@ Remote::ConnectionBar::ConnectionBar(Connection *connection, QSettings *settings
     m_server->installEventFilter(this);
     auto *servers = new QMenu(m_server);
     m_server->setMenu(servers);
-    connect(servers, &QMenu::aboutToShow, this, &ConnectionBar::showConnections);
+    connect(servers, &QMenu::aboutToShow, this, &ConnectionBar::populateQuickList);
     connect(m_server, &QToolButton::clicked, this, &ConnectionBar::showPanel);
     m_panel = new ConnectionPanel(this, connection, window());
     connect(m_primary, &QPushButton::clicked, this, &ConnectionBar::triggerPrimaryAction);
@@ -103,16 +104,19 @@ Remote::ConnectionBar::ConnectionBar(Connection *connection, QSettings *settings
 
 Remote::ConnectionBar::PrimaryActionKind Remote::ConnectionBar::primaryActionKind() const
 {
-    if (m_connection->synchronizingData())
-        return PrimaryActionKind::Disconnect;
     if (m_connection->attemptingConnection())
     {
         return m_connection->reconnectAttempts() > 0
             ? PrimaryActionKind::StopReconnecting : PrimaryActionKind::CancelAttempt;
     }
     const auto &runtime = m_connection->runtimeState();
-    if (runtime.preparingProfile || m_connection->state() == Connection::State::Connected
-        || runtime.targetProfileId.isEmpty() || !m_settings || !runtime.profileLoadError.isEmpty()
+    if (runtime.preparingProfile)
+        return PrimaryActionKind::None;
+    // A connected session offers switching even while its first sync runs;
+    // data readiness gates remote operations, not this quick action.
+    if (m_connection->state() == Connection::State::Connected)
+        return PrimaryActionKind::Switch;
+    if (runtime.targetProfileId.isEmpty() || !m_settings || !runtime.profileLoadError.isEmpty()
         || !ServerProfileRepository(m_settings).profile(runtime.targetProfileId))
         return PrimaryActionKind::None;
     if (m_connection->state() == Connection::State::Disconnected)
@@ -148,6 +152,7 @@ QString Remote::ConnectionBar::primaryActionText() const
     case PrimaryActionKind::CancelAttempt: return tr("Cancel connection");
     case PrimaryActionKind::StopReconnecting: return tr("Stop reconnecting");
     case PrimaryActionKind::Disconnect: return tr("Disconnect");
+    case PrimaryActionKind::Switch: return tr("Switch...");
     }
     return {};
 }
@@ -160,6 +165,9 @@ void Remote::ConnectionBar::triggerPrimaryAction()
     case PrimaryActionKind::StopReconnecting:
     case PrimaryActionKind::Disconnect:
         m_connection->disconnectFromServer();
+        break;
+    case PrimaryActionKind::Switch:
+        openQuickList();
         break;
     case PrimaryActionKind::Connect:
     case PrimaryActionKind::Retry:
@@ -198,6 +206,13 @@ QString Remote::ConnectionBar::failureReasonText() const
     case Connection::Failure::Unsupported: return tr("Unsupported server");
     }
     return {};
+}
+
+// The session belongs to the profile it successfully connected to. A retained
+// connection target or a focused list row is not the current profile.
+QString Remote::ConnectionBar::connectedProfileId() const
+{
+    return m_connection->connectedProfileId();
 }
 
 QString Remote::ConnectionBar::statusText() const
@@ -367,6 +382,10 @@ void Remote::ConnectionBar::updatePresentation()
     if (previousSizeHint != sizeHint())
         updateGeometry();
     m_panel->refresh();
+    // Keep an open list truthful without re-reading profiles on sync polling
+    // or rebuilding actions underneath keyboard focus.
+    if (m_server->menu()->isVisible())
+        refreshQuickList();
 }
 
 QSize Remote::ConnectionBar::minimumSizeHint() const
@@ -531,41 +550,88 @@ bool Remote::ConnectionBar::eventFilter(QObject *watched, QEvent *event)
     return QWidget::eventFilter(watched, event);
 }
 
-void Remote::ConnectionBar::showConnections()
+// Each entry is name plus endpoint, and identity is the profile id: same-name
+// profiles and profiles sharing one endpoint remain distinguishable.
+void Remote::ConnectionBar::populateQuickList()
 {
     auto *menu = m_server->menu();
     menu->clear();
+    // Rebuild the whole list before any availability notification can ask an
+    // already visible menu to refresh itself.
+    const QScopedValueRollback rebuilding(m_quickListRebuilding, true);
+    const QString connectedId = connectedProfileId();
+    const bool busy = m_connection->attemptingConnection() || m_connection->runtimeState().preparingProfile;
     if (m_settings)
     {
         ServerProfileRepository repository(m_settings);
-        for (const ServerProfile &profile : repository.profiles())
+        const bool readable = repository.loadError().isEmpty();
+        m_connection->updateProfileAvailability(readable
+            ? std::optional<bool>(!repository.profiles().isEmpty()) : std::nullopt, repository.loadError());
+        if (!readable)
+            menu->addAction(tr("Unable to read connection profiles."))->setEnabled(false);
+        const auto profiles = readable ? repository.profiles() : QList<ServerProfile>();
+        const auto displayLabel = [](const ServerProfile &profile)
         {
-            auto *action = menu->addAction(Remote::redactSensitiveInfo(profile.name));
-            action->setToolTip(Remote::redactSensitiveInfo(serverProfileEndpoint(profile)));
-            action->setEnabled(!m_connection->attemptingConnection() && !m_connection->runtimeState().preparingProfile);
+            return Remote::redactSensitiveInfo(profile.name) + u"  "_s
+                + Remote::redactSensitiveInfo(Remote::filteredEndpoint(QUrl(serverProfileEndpoint(profile))));
+        };
+        for (const ServerProfile &profile : profiles)
+        {
+            QString label = displayLabel(profile);
+            // Only collision labels (same name and endpoint) need an identity
+            // hint; the visible name/endpoint pair stays the normal case.
+            if (std::count_if(profiles.cbegin(), profiles.cend(), [&label, &displayLabel](const ServerProfile &other)
+                { return displayLabel(other) == label; }) > 1)
+                label += u"  ["_s + profile.id.left(8) + u']';
+            auto *action = menu->addAction(label);
+            action->setData(profile.id);
+            action->setProperty("profileLabel", label);
+            if (!connectedId.isEmpty() && profile.id == connectedId)
+                action->setText(label + u"  "_s + tr("(Current)"));
+            action->setToolTip(Remote::redactSensitiveInfo(Remote::filteredEndpoint(QUrl(serverProfileEndpoint(profile)))));
+            action->setEnabled(!busy);
             connect(action, &QAction::triggered, this, [this, id = profile.id]
             {
-                if (!m_connection->attemptingConnection() && !m_connection->runtimeState().preparingProfile)
-                    emit profileRequested(id);
+                if (m_connection->attemptingConnection() || m_connection->runtimeState().preparingProfile)
+                    return;
+                // The current session already serves this profile; only close.
+                if (!id.isEmpty() && (m_connection->connectedProfileId() == id))
+                    return;
+                emit profileRequested(id);
             });
         }
-        if (!repository.profiles().isEmpty()) menu->addSeparator();
+        if (!menu->actions().isEmpty()) menu->addSeparator();
     }
+    // Management belongs to the full manager; the quick list never duplicates
+    // its add/edit/delete forms. Disconnect stays a secondary panel action.
     connect(menu->addAction(tr("Manage connections...")), &QAction::triggered, this, &ConnectionBar::manageRequested);
-    const bool disconnected = m_connection->state() == Connection::State::Disconnected;
-    if (!disconnected)
+}
+
+void Remote::ConnectionBar::refreshQuickList()
+{
+    if (m_quickListRebuilding)
+        return;
+    const bool busy = m_connection->attemptingConnection() || m_connection->runtimeState().preparingProfile;
+    const QString current = connectedProfileId();
+    for (auto *action : m_server->menu()->actions())
     {
-        menu->addSeparator();
-        auto *copy = menu->addAction(tr("Copy server address"));
-        copy->setEnabled(!m_lastAddress.isEmpty());
-        connect(copy, &QAction::triggered, this, [this]
-        {
-            QApplication::clipboard()->setText(Remote::filteredEndpoint(m_connection->serverUrl()));
-        });
+        const QString id = action->data().toString();
+        if (id.isEmpty())
+            continue;
+        action->setEnabled(!busy);
+        const QString label = action->property("profileLabel").toString();
+        action->setText(label + (id == current ? u"  "_s + tr("(Current)") : QString()));
     }
-    auto *disconnect = menu->addAction(tr("Disconnect"));
-    disconnect->setEnabled(m_connection->state() == Connection::State::Connected);
-    connect(disconnect, &QAction::triggered, m_connection, &Connection::disconnectFromServer);
+}
+
+void Remote::ConnectionBar::openQuickList()
+{
+    // The panel action also opens this same list, including when the summary
+    // is hidden. Capture its anchor before dismissing the panel.
+    auto *anchor = m_panel->isVisible() ? static_cast<QWidget *>(m_panel) : m_primary;
+    const QPoint position = anchor->mapToGlobal(QPoint(0, anchor->height()));
+    m_panel->dismiss();
+    m_server->menu()->popup(position);
 }
 
 void Remote::ConnectionBar::showPanel()
