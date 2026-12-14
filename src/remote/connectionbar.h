@@ -6,6 +6,8 @@
 #pragma once
 
 #include <QDateTime>
+#include <QHash>
+#include <QUrl>
 #include <QStringList>
 #include <QVariantMap>
 #include <QWidget>
@@ -22,6 +24,7 @@ namespace Remote
 {
     class Connection;
     class ConnectionPanel;
+    struct ServerProfile;
 
     class ConnectionBar final : public QWidget
     {
@@ -59,6 +62,8 @@ namespace Remote
         enum class PrimaryActionKind
         {
             None,
+            ChooseProfile,
+            RetryRead,
             Connect,
             Retry,
             Reauthenticate,
@@ -71,6 +76,7 @@ namespace Remote
         };
         PrimaryActionKind primaryActionKind() const;
         QString failureReasonText() const;
+        QList<ServerProfile> readProfiles();
         void populateQuickList();
         void refreshQuickList();
         void openQuickList();
@@ -89,6 +95,9 @@ namespace Remote
         QString m_iconName;
         QString m_lastName;
         QString m_lastAddress;
+        // Presentation metadata only; connection submissions always re-read by ID.
+        QHash<QString, QString> m_profileNames;
+        QHash<QString, QUrl> m_profileEndpoints;
         QToolButton *m_server;
         QPushButton *m_primary;
         QLabel *m_address;

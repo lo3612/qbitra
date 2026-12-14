@@ -77,6 +77,7 @@ Remote::ConnectionPanel::ConnectionPanel(ConnectionBar *bar, Connection *connect
     , m_detailsLastSync {panelValue(m_detailsBody)}
     , m_problemTitle {panelTitle(m_detailsBody, tr("Problem:"))}
     , m_problem {panelValue(m_detailsBody)}
+    , m_retryRead {new QPushButton(tr("Retry reading"), this)}
     , m_primary {new QPushButton(this)}
     , m_dismissUnconfirmed {new QPushButton(tr("Dismiss"), this)}
     , m_manage {new QPushButton(tr("Manage connections..."), this)}
@@ -133,6 +134,9 @@ Remote::ConnectionPanel::ConnectionPanel(ConnectionBar *bar, Connection *connect
     layout->addLayout(facts);
     m_error->setObjectName(u"connectionPanelError"_s);
     layout->addWidget(m_error);
+    layout->addWidget(m_retryRead);
+    m_retryRead->setAutoDefault(false);
+    connect(m_retryRead, &QPushButton::clicked, this, &ConnectionPanel::retryReadRequested);
     m_advice->setWordWrap(true);
     layout->addWidget(m_advice);
     m_unconfirmed->setWordWrap(true);
@@ -242,6 +246,9 @@ void Remote::ConnectionPanel::refresh()
         else if (kind == Connection::AttemptKind::Retry)
             status += tr(" · Retrying");
     }
+    if (m_connection->state() == Connection::State::Connected
+        && m_connection->runtimeState().targetProfileId.isEmpty())
+        status += tr(" · Next connection: choose a profile");
     m_status->setText(status);
     m_dataStatus->setText(dataStatusText());
     const QString synchronized = lastSyncText();
@@ -276,7 +283,9 @@ void Remote::ConnectionPanel::refresh()
     m_interval->setText(tr("%1 ms").arg(QString::number(m_connection->synchronizationIntervalMs())));
     m_copyAddress->setEnabled(!endpoint.isEmpty());
     m_primary->setText(m_bar->primaryActionText());
-    m_primary->setVisible(!m_primary->text().isEmpty());
+    const bool readFailed = !m_connection->runtimeState().profileLoadError.isEmpty();
+    m_retryRead->setVisible(readFailed);
+    m_primary->setVisible(!m_primary->text().isEmpty() && m_primary->text() != m_retryRead->text());
     m_disconnect->setVisible(m_connection->state() == Connection::State::Connected);
     if (isVisible())
         reposition();
@@ -332,7 +341,13 @@ QString Remote::ConnectionPanel::incomingStatusText() const
 
 QString Remote::ConnectionPanel::technicalErrorText() const
 {
-    return Remote::redactSensitiveInfo(m_connection->runtimeState().errorMessage);
+    const auto &runtime = m_connection->runtimeState();
+    QStringList errors;
+    if (!runtime.errorMessage.isEmpty())
+        errors.append(runtime.errorMessage);
+    if (!runtime.profileLoadError.isEmpty())
+        errors.append(tr("Unable to read connection profiles.") + u'\n' + runtime.profileLoadError);
+    return Remote::redactSensitiveInfo(errors.join(u'\n'));
 }
 
 void Remote::ConnectionPanel::showNear(const QRect &anchorGlobal, QWidget *anchorWidget)

@@ -648,6 +648,9 @@ bool Remote::ConnectionManagerDialog::reloadProfiles(QString preferredId, const 
         showProfileLoadError();
         return false;
     }
+    if (!m_connection->runtimeState().targetProfileId.isEmpty()
+        && !m_repository.profile(m_connection->runtimeState().targetProfileId))
+        m_connection->clearTargetProfile();
     m_connection->updateProfileAvailability(!m_repository.profiles().isEmpty());
     if (recovering && preferredId.isEmpty())
         preferredId = m_repository.recentProfileId();
@@ -671,15 +674,16 @@ bool Remote::ConnectionManagerDialog::reloadProfiles(QString preferredId, const 
         if (identityChanged)
         {
             m_sessionCredentials.remove(previous.id);
-            if (m_attempt && m_attempt->profile.id == previous.id)
+            if (m_attempt && m_attempt->profile.id == previous.id
+                && m_connection->state() != Connection::State::Connected)
                 disconnectProfile();
         }
         if (m_activeProfileId == previous.id)
         {
-            if (!current)
-                disconnectProfile();
-            else if (identityChanged || previous.autoReconnect != current->autoReconnect
-                || previous.rememberCredentials != current->rememberCredentials)
+            // Local profile removal only invalidates the next target. The
+            // current server session remains usable until explicitly ended.
+            if (current && (identityChanged || previous.autoReconnect != current->autoReconnect
+                || previous.rememberCredentials != current->rememberCredentials))
                 m_profileRequiringReconnect = previous.id;
         }
     }
@@ -718,6 +722,7 @@ bool Remote::ConnectionManagerDialog::reloadProfiles(QString preferredId, const 
 
 void Remote::ConnectionManagerDialog::showProfileLoadError()
 {
+    m_connection->updateProfileAvailability(std::nullopt, m_repository.loadError());
     m_feedback.reset();
     m_operationStatus.clear();
     m_model->setProfiles({});
@@ -788,7 +793,7 @@ void Remote::ConnectionManagerDialog::filterProfiles()
 
 QModelIndex Remote::ConnectionManagerDialog::selectedProfileIndex() const
 {
-    if (!m_repository.loadError().isEmpty())
+    if (!m_connection->runtimeState().profileLoadError.isEmpty())
         return {};
     const auto index = m_servers->selectionModel()->selectedIndexes().value(0);
     return index.isValid() && !m_servers->isRowHidden(index.row()) ? index : QModelIndex();
@@ -803,7 +808,7 @@ void Remote::ConnectionManagerDialog::updateSelection()
 {
     const auto *profile = selectedProfile();
     const bool selected = profile != nullptr;
-    const bool loadFailed = !m_repository.loadError().isEmpty();
+    const bool loadFailed = !m_connection->runtimeState().profileLoadError.isEmpty();
     // A confirmed session that is still synchronizing keeps its flow ownership
     // for this window (Disconnect, progress) even though the user may start a
     // switch from another entry.
@@ -883,9 +888,12 @@ void Remote::ConnectionManagerDialog::refreshStatus()
     }
     m_certificateDetailsButton->setVisible(showCertificate);
 
-    const QString loadError = m_repository.loadError();
+    const QString loadError = m_connection->runtimeState().profileLoadError;
     const QString &operation = loadError.isEmpty() ? m_operationStatus : loadError;
     QString connectionStatus;
+    if (!loadError.isEmpty() && m_connection->state() == Connection::State::Connected)
+        connectionStatus = m_connectionStatus + u'\n'
+            + tr("Connection profile: %1").arg(m_connection->serverDisplayName());
     QString target;
     if (loadError.isEmpty())
     {

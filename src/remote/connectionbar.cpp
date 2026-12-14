@@ -88,12 +88,8 @@ Remote::ConnectionBar::ConnectionBar(Connection *connection, QSettings *settings
         label->setMinimumWidth(1);
         label->installEventFilter(this);
     }
-    if (settings)
-    {
-        ServerProfileRepository repository(settings);
-        connection->updateProfileAvailability(repository.loadError().isEmpty()
-            ? std::optional<bool>(!repository.profiles().isEmpty()) : std::nullopt, repository.loadError());
-    }
+    connect(m_panel, &ConnectionPanel::retryReadRequested, this, [this] { readProfiles(); updatePresentation(); });
+    readProfiles();
     connect(connection, &Connection::runtimeStateChanged, this, &ConnectionBar::updatePresentation);
     connect(connection, &Connection::stateChanged, this, [this] { updatePresentation(); });
     connect(connection->store(), &SyncStore::changed, this, &ConnectionBar::updatePresentation);
@@ -116,9 +112,10 @@ Remote::ConnectionBar::PrimaryActionKind Remote::ConnectionBar::primaryActionKin
     // data readiness gates remote operations, not this quick action.
     if (m_connection->state() == Connection::State::Connected)
         return PrimaryActionKind::Switch;
-    if (runtime.targetProfileId.isEmpty() || !m_settings || !runtime.profileLoadError.isEmpty()
-        || !ServerProfileRepository(m_settings).profile(runtime.targetProfileId))
-        return PrimaryActionKind::None;
+    if (!runtime.profileLoadError.isEmpty())
+        return PrimaryActionKind::RetryRead;
+    if (runtime.targetProfileId.isEmpty() || !m_settings)
+        return PrimaryActionKind::ChooseProfile;
     if (m_connection->state() == Connection::State::Disconnected)
         return PrimaryActionKind::Connect;
     if ((runtime.lastFailure && Connection::isAuthenticationFailure(*runtime.lastFailure))
@@ -144,6 +141,8 @@ QString Remote::ConnectionBar::primaryActionText() const
     switch (primaryActionKind())
     {
     case PrimaryActionKind::None: return {};
+    case PrimaryActionKind::ChooseProfile: return tr("Choose connection...");
+    case PrimaryActionKind::RetryRead: return tr("Retry reading");
     case PrimaryActionKind::Connect: return tr("Connect");
     case PrimaryActionKind::Retry: return tr("Retry");
     case PrimaryActionKind::Reauthenticate: return tr("Re-authenticate…");
@@ -166,8 +165,13 @@ void Remote::ConnectionBar::triggerPrimaryAction()
     case PrimaryActionKind::Disconnect:
         m_connection->disconnectFromServer();
         break;
+    case PrimaryActionKind::ChooseProfile:
     case PrimaryActionKind::Switch:
         openQuickList();
+        break;
+    case PrimaryActionKind::RetryRead:
+        readProfiles();
+        updatePresentation();
         break;
     case PrimaryActionKind::Connect:
     case PrimaryActionKind::Retry:
@@ -258,12 +262,10 @@ QString Remote::ConnectionBar::serverStatusText() const
 QString Remote::ConnectionBar::displayName() const
 {
     const QString id = m_connection->runtimeState().targetProfileId;
-    if (m_settings && !id.isEmpty())
-    {
-        ServerProfileRepository repository(m_settings);
-        if (const auto profile = repository.profile(id))
-            return Remote::redactSensitiveInfo(profile->name);
-    }
+    if (m_connection->state() == Connection::State::Connected)
+        return Remote::redactSensitiveInfo(m_connection->serverDisplayName());
+    if (!id.isEmpty() && m_profileNames.contains(id))
+        return m_profileNames.value(id);
     if (m_connection->state() == Connection::State::Disconnected)
         return tr("Choose connection");
     return m_lastName.isEmpty() ? tr("Choose connection") : Remote::redactSensitiveInfo(m_lastName);
@@ -276,12 +278,9 @@ QDateTime Remote::ConnectionBar::lastSynchronized() const
 
 QUrl Remote::ConnectionBar::displayEndpoint() const
 {
-    if (m_connection->state() == Connection::State::Disconnected && m_settings)
-    {
-        const auto profile = ServerProfileRepository(m_settings).profile(m_connection->runtimeState().targetProfileId);
-        return profile ? QUrl(serverProfileEndpoint(*profile)) : QUrl();
-    }
-    return m_connection->serverUrl();
+    if (m_connection->state() == Connection::State::Connected || m_connection->attemptingConnection())
+        return m_connection->serverUrl();
+    return m_profileEndpoints.value(m_connection->runtimeState().targetProfileId);
 }
 
 bool Remote::ConnectionBar::detailedTitle() const
@@ -550,6 +549,32 @@ bool Remote::ConnectionBar::eventFilter(QObject *watched, QEvent *event)
     return QWidget::eventFilter(watched, event);
 }
 
+QList<Remote::ServerProfile> Remote::ConnectionBar::readProfiles()
+{
+    if (!m_settings)
+        return {};
+    ServerProfileRepository repository(m_settings);
+    if (!repository.loadError().isEmpty())
+    {
+        // Failed reads do not prove that the retained target has disappeared.
+        m_connection->updateProfileAvailability(std::nullopt, repository.loadError());
+        return {};
+    }
+    const auto profiles = repository.profiles();
+    m_profileNames.clear();
+    m_profileEndpoints.clear();
+    for (const auto &profile : profiles)
+    {
+        m_profileNames.insert(profile.id, Remote::redactSensitiveInfo(profile.name));
+        m_profileEndpoints.insert(profile.id, QUrl(Remote::filteredEndpoint(QUrl(serverProfileEndpoint(profile)))));
+    }
+    if (!m_connection->runtimeState().targetProfileId.isEmpty()
+        && !repository.profile(m_connection->runtimeState().targetProfileId))
+        m_connection->clearTargetProfile();
+    m_connection->updateProfileAvailability(!profiles.isEmpty());
+    return profiles;
+}
+
 // Each entry is name plus endpoint, and identity is the profile id: same-name
 // profiles and profiles sharing one endpoint remain distinguishable.
 void Remote::ConnectionBar::populateQuickList()
@@ -563,13 +588,20 @@ void Remote::ConnectionBar::populateQuickList()
     const bool busy = m_connection->attemptingConnection() || m_connection->runtimeState().preparingProfile;
     if (m_settings)
     {
-        ServerProfileRepository repository(m_settings);
-        const bool readable = repository.loadError().isEmpty();
-        m_connection->updateProfileAvailability(readable
-            ? std::optional<bool>(!repository.profiles().isEmpty()) : std::nullopt, repository.loadError());
-        if (!readable)
+        const auto profiles = readProfiles();
+        const auto &runtime = m_connection->runtimeState();
+        if (!runtime.profileLoadError.isEmpty())
+        {
             menu->addAction(tr("Unable to read connection profiles."))->setEnabled(false);
-        const auto profiles = readable ? repository.profiles() : QList<ServerProfile>();
+            connect(menu->addAction(tr("Retry reading")), &QAction::triggered, this, [this]
+            {
+                // Only reload local profiles. Never submit the retained target.
+                readProfiles();
+                updatePresentation();
+            });
+        }
+        else if (runtime.hasProfiles == std::optional<bool>(false))
+            menu->addAction(tr("No saved connections."))->setEnabled(false);
         const auto displayLabel = [](const ServerProfile &profile)
         {
             return Remote::redactSensitiveInfo(profile.name) + u"  "_s
@@ -589,10 +621,11 @@ void Remote::ConnectionBar::populateQuickList()
             if (!connectedId.isEmpty() && profile.id == connectedId)
                 action->setText(label + u"  "_s + tr("(Current)"));
             action->setToolTip(Remote::redactSensitiveInfo(Remote::filteredEndpoint(QUrl(serverProfileEndpoint(profile)))));
-            action->setEnabled(!busy);
+            action->setEnabled(!busy && m_connection->runtimeState().profileLoadError.isEmpty());
             connect(action, &QAction::triggered, this, [this, id = profile.id]
             {
-                if (m_connection->attemptingConnection() || m_connection->runtimeState().preparingProfile)
+                if (m_connection->attemptingConnection() || m_connection->runtimeState().preparingProfile
+                    || !m_connection->runtimeState().profileLoadError.isEmpty())
                     return;
                 // The current session already serves this profile; only close.
                 if (!id.isEmpty() && (m_connection->connectedProfileId() == id))
@@ -618,7 +651,7 @@ void Remote::ConnectionBar::refreshQuickList()
         const QString id = action->data().toString();
         if (id.isEmpty())
             continue;
-        action->setEnabled(!busy);
+        action->setEnabled(!busy && m_connection->runtimeState().profileLoadError.isEmpty());
         const QString label = action->property("profileLabel").toString();
         action->setText(label + (id == current ? u"  "_s + tr("(Current)") : QString()));
     }
@@ -641,6 +674,8 @@ void Remote::ConnectionBar::showPanel()
         m_panel->dismiss();
         return;
     }
+    readProfiles();
+    updatePresentation();
     m_panel->showNear(QRect(m_server->mapToGlobal(QPoint(0, 0)), m_server->size()), m_server);
 }
 
@@ -648,6 +683,8 @@ void Remote::ConnectionBar::showPanelAt(const QPoint &globalAnchor)
 {
     if (m_panel->isVisible())
         m_panel->dismiss();
+    readProfiles();
+    updatePresentation();
     m_panel->showNear(QRect(globalAnchor, QSize(1, 1)));
 }
 
