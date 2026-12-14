@@ -5,6 +5,8 @@
 
 #include "connection.h"
 
+#include <QScopedValueRollback>
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -234,8 +236,7 @@ Remote::Connection::Connection(QObject *parent)
     {
         // Keep one sanitized copy for every consumer: the panel, the
         // connection manager and any later diagnostic export.
-        m_runtime.errorMessage = Remote::redactSensitiveInfo(message);
-        emit runtimeStateChanged();
+        reportProfileError(message);
     });
 }
 
@@ -299,7 +300,7 @@ QString Remote::Connection::Response::failureMessage(const QString &fallback) co
     return fallback;
 }
 
-void Remote::Connection::connectToServer(ConnectionOptions options)
+void Remote::Connection::connectToServer(ConnectionOptions options, const AttemptKind kind)
 {
     if ((m_options.baseUrl == options.baseUrl) && !options.baseUrl.isEmpty()
         && (m_options.username == options.username) && (m_options.password == options.password)
@@ -309,16 +310,25 @@ void Remote::Connection::connectToServer(ConnectionOptions options)
         m_profile.reset();
         m_network.setCookieJar(new QNetworkCookieJar(&m_network));
         m_store.invalidateCursor();
-        setState(State::Disconnected);
+        if (!setState(State::Disconnected))
+            return;
     }
     else
     {
+        const quint64 resetGeneration = m_generation + 1;
         disconnectFromServer();
+        if (m_generation != resetGeneration)
+            return;
     }
+    m_runtime.retriesExhausted = false;
+    m_runtime.attemptKind = kind;
     m_runtime.targetProfileId = options.profileId;
     m_runtime.errorMessage.clear();
     m_options = std::move(options);
+    const quint64 generation = m_generation;
     emit runtimeStateChanged();
+    if (generation != m_generation)
+        return;
     m_options.requestTimeoutMs = std::max(1, m_options.requestTimeoutMs);
     m_options.maxReconnectAttempts = std::max(0, m_options.maxReconnectAttempts);
     m_retryDelayMs = std::clamp(m_options.retryDelayMs, 1, 30000);
@@ -346,13 +356,18 @@ void Remote::Connection::disconnectFromServer()
 {
     cancelRequests();
     m_options = {};
+    m_reconnectAttempts = 0;
+    m_runtime.retriesExhausted = false;
     m_profile.reset();
     m_applicationVersion.clear();
     m_apiVersion.clear();
     m_network.setCookieJar(new QNetworkCookieJar(&m_network));
     m_store.reset();
-    setState(State::Disconnected);
-    emit sessionReset();
+    if (setState(State::Disconnected))
+    {
+        const QScopedValueRollback notification(m_notificationGeneration, std::optional {m_generation});
+        emit sessionReset();
+    }
 }
 
 const Remote::Connection::RuntimeState &Remote::Connection::runtimeState() const
@@ -372,6 +387,39 @@ void Remote::Connection::updateProfileAvailability(const std::optional<bool> has
 Remote::Connection::State Remote::Connection::state() const
 {
     return m_state;
+}
+
+bool Remote::Connection::currentNotification() const
+{
+    return !m_notificationGeneration || *m_notificationGeneration == m_generation;
+}
+
+bool Remote::Connection::reserveProfile()
+{
+    if (m_runtime.preparingProfile || attemptingConnection())
+        return false;
+    m_runtime.preparingProfile = true;
+    emit runtimeStateChanged();
+    return true;
+}
+
+void Remote::Connection::releaseProfile()
+{
+    if (!m_runtime.preparingProfile)
+        return;
+    m_runtime.preparingProfile = false;
+    emit runtimeStateChanged();
+}
+
+bool Remote::Connection::attemptingConnection() const
+{
+    return m_state == State::Connecting || m_state == State::Authenticating || m_state == State::Reconnecting;
+}
+
+void Remote::Connection::reportProfileError(const QString &message)
+{
+    m_runtime.errorMessage = Remote::redactSensitiveInfo(message);
+    emit runtimeStateChanged();
 }
 
 int Remote::Connection::reconnectAttempts() const
@@ -420,15 +468,26 @@ int Remote::Connection::synchronizationIntervalMs() const
     return m_pollTimer.interval();
 }
 
-void Remote::Connection::setState(const State state)
+bool Remote::Connection::setState(const State state)
 {
     if (m_state == state)
-        return;
+        return true;
+    const quint64 generation = m_generation;
     m_state = state;
+    // Hand off exclusivity before notifying listeners: canceling this handshake
+    // must immediately allow another profile to start in the same event loop.
+    if (state == State::Connecting)
+        m_runtime.preparingProfile = false;
+    if (state != State::Connected)
+        m_runtime.initialSyncCompleted = false;
     if (state == State::Connected || state == State::Disconnected)
         m_runtime.errorMessage.clear();
+    const QScopedValueRollback notification(m_notificationGeneration, std::optional {generation});
     emit stateChanged(state);
+    if (generation != m_generation)
+        return false;
     emit runtimeStateChanged();
+    return generation == m_generation;
 }
 
 QString Remote::Connection::path(const QString &v2, const QString &legacy) const
@@ -444,8 +503,8 @@ void Remote::Connection::beginHandshake()
     m_profile.reset();
     // Keep the last known view visible during an outage, but request a new full view.
     m_store.invalidateCursor();
-    setState(State::Connecting);
-    readApplicationVersion();
+    if (setState(State::Connecting))
+        readApplicationVersion();
 }
 
 QNetworkReply *Remote::Connection::request(const QString &endpoint, const bool post,
@@ -588,7 +647,8 @@ void Remote::Connection::authenticate()
         return;
     }
     m_authenticatedAttempt = true;
-    setState(State::Authenticating);
+    if (!setState(State::Authenticating))
+        return;
     request(path(u"/api/v2/auth/login"_s, u"/login"_s), true,
             {{u"username"_s, m_options.username}, {u"password"_s, m_options.password}}, [this](const Response &response)
     {
@@ -656,16 +716,20 @@ void Remote::Connection::fail(const Failure failure, const QString &message)
     if (autoReconnect && (m_reconnectAttempts < m_options.maxReconnectAttempts))
     {
         ++m_reconnectAttempts;
-        setState(State::Reconnecting);
+        if (!setState(State::Reconnecting))
+            return;
         m_retryTimer.start(m_retryDelayMs);
         m_retryDelayMs = std::min(m_retryDelayMs * 2, 30000);
     }
     else
     {
+        m_runtime.retriesExhausted = autoReconnect && m_reconnectAttempts > 0;
         const bool authenticationRequired = (reportedFailure == Failure::Authentication)
             || (reportedFailure == Failure::InvalidCredentials) || (reportedFailure == Failure::SessionExpired);
-        setState(authenticationRequired ? State::AuthenticationRequired : State::Failed);
+        if (!setState(authenticationRequired ? State::AuthenticationRequired : State::Failed))
+            return;
     }
+    const QScopedValueRollback notification(m_notificationGeneration, std::optional {m_generation});
     if (autoReconnect && (m_state == State::Reconnecting))
     {
         emit errorOccurred(reportedFailure, tr("Retrying (%1/%2)… %3")
@@ -690,6 +754,7 @@ void Remote::Connection::refresh()
     if (m_state != State::Connected)
     {
         const quint64 generation = m_generation;
+        const QScopedValueRollback notification(m_notificationGeneration, std::optional {generation});
         emit initialSyncStarted();
         if (generation != m_generation)
             return;
@@ -728,6 +793,8 @@ void Remote::Connection::refresh()
         const int interval = (m_options.pollIntervalMs > 0) ? m_options.pollIntervalMs
             : m_store.serverState().value(u"refresh_interval"_s).toInt(1500);
         m_pollTimer.start(std::clamp(interval, (m_options.pollIntervalMs > 0) ? 10 : 250, 60000));
+        m_runtime.initialSyncCompleted = true;
+        const QScopedValueRollback notification(m_notificationGeneration, std::optional {generation});
         emit synchronized();
     });
 }

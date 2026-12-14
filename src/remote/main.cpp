@@ -350,7 +350,7 @@ static int runApplication(QApplication &application, QStringList pendingSources,
     {
         if (hasEnteredMainWindow)
         {
-            connectionManager.execProfile(id, &window);
+            connectionManager.startInlineProfile(id, &window);
             scheduleActivation();
             return;
         }
@@ -385,16 +385,17 @@ static int runApplication(QApplication &application, QStringList pendingSources,
         if (bringToFront)
             restoreWindow();
         if (!hasEnteredMainWindow || window.isUILocked() || connectionManager.isVisible()
-            || (connection.state() != Remote::Connection::State::Connected) || pendingSources.isEmpty())
+            || !connection.runtimeState().initialSyncCompleted || pendingSources.isEmpty())
             return;
 
         showMainWindow();
-        do
+        // Showing the window can run handlers that switch sessions. Check
+        // the current session again before removing each source from the queue.
+        while (!pendingSources.isEmpty() && !window.isUILocked() && !QApplication::activeModalWidget()
+            && connection.runtimeState().initialSyncCompleted)
         {
             window.openExternalTorrent(pendingSources.takeFirst());
         }
-        while (!pendingSources.isEmpty() && !window.isUILocked() && !QApplication::activeModalWidget()
-            && (connection.state() == Remote::Connection::State::Connected));
         scheduleActivation();
     });
     const auto toggleWindow = [&]
@@ -432,6 +433,8 @@ static int runApplication(QApplication &application, QStringList pendingSources,
     QObject::connect(&connection, &Remote::Connection::sessionReset, &tray, [&] { notifications.reset(); });
     QObject::connect(&connection, &Remote::Connection::synchronized, &tray, [&]
     {
+        if (!connection.currentNotification())
+            return;
         notifications.setInitialSnapshot(connection.store()->torrents());
         scheduleActivation();
     });

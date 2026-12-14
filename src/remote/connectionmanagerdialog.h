@@ -21,7 +21,6 @@ class QListView;
 class QPlainTextEdit;
 class QPushButton;
 class QProgressBar;
-class QProgressDialog;
 class QSettings;
 class QShowEvent;
 
@@ -35,7 +34,7 @@ namespace Remote
     public:
         explicit ConnectionManagerDialog(Connection *connection, QSettings *settings, QWidget *parent = nullptr);
         void selectProfile(const QString &id);
-        int execProfile(const QString &id, QWidget *parent);
+        void startInlineProfile(const QString &id, QWidget *parent);
 
     protected:
         bool eventFilter(QObject *watched, QEvent *event) override;
@@ -48,6 +47,7 @@ namespace Remote
             ServerProfile profile;
             std::optional<StoredCredential> pendingCredential;
             QString status;
+            bool inlineAttempt;
             bool switching;
             bool reauthenticateIfRejected;
         };
@@ -73,7 +73,7 @@ namespace Remote
         void editProfile();
         void removeProfile();
         void setDefaultProfile();
-        void connectProfile(bool reauthenticate = false);
+        void connectProfile(bool reauthenticate = false, QWidget *inlineParent = nullptr);
         void disconnectProfile();
         void updateSelection();
         void updateConnectionState(Connection::State state);
@@ -85,7 +85,7 @@ namespace Remote
         QModelIndex selectedProfileIndex() const;
         const ServerProfile *selectedProfile() const;
         bool connectionOptions(ServerProfile &profile, ConnectionOptions &options, QString &error,
-            std::optional<StoredCredential> &enteredCredential, bool reauthenticate, bool &usedSavedCredential);
+            std::optional<StoredCredential> &enteredCredential, bool reauthenticate, bool &usedSavedCredential, QWidget *promptParent);
         void showError(const QString &message);
 
         Connection *m_connection;
@@ -107,7 +107,6 @@ namespace Remote
         QPushButton *m_add = nullptr;
         QPushButton *m_more = nullptr;
         QPushButton *m_retryRead = nullptr;
-        QProgressDialog *m_connectionProgress = nullptr;
         QHash<QString, StoredCredential> m_sessionCredentials;
         QHash<QString, CredentialRejection> m_reauthenticationErrors;
         std::optional<ConnectionAttempt> m_attempt;

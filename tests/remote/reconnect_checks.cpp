@@ -17,7 +17,6 @@
 #include <QPlainTextEdit>
 #include <QPointer>
 #include <QPushButton>
-#include <QProgressDialog>
 #include <QProgressBar>
 #include <QMessageBox>
 #include <QScopeGuard>
@@ -39,6 +38,7 @@
 #include "remote/appearance.h"
 #include "remote/connection.h"
 #include "remote/connectionbar.h"
+#include "remote/connectionpanel.h"
 #include "remote/connectionmanagerdialog.h"
 #include "remote/mainwindow.h"
 #include "remote/uitememanager.h"
@@ -62,6 +62,7 @@ public:
     QByteArray requiredApiKey;
     int requestCount = 0;
     int syncRequestCount = 0;
+    int versionRequests = 0;
     int syncDelayMs = 0;
     bool holdSync = false;
     FakeServer()
@@ -87,6 +88,7 @@ public:
                     const auto path = input.split(' ').value(1).split('?').first();
                     ++requestCount;
                     const bool version = path == "/api/v2/app/version";
+                    if (version) ++versionRequests;
                     const bool sync = path == "/api/v2/sync/maindata";
                     if (sync)
                         ++syncRequestCount;
@@ -870,6 +872,538 @@ private slots:
         QCOMPARE(repository.recentProfileId(), profile.id);
         qApp->removeTranslator(&translator);
     }
+    void inlineCancelAndReplaceDuringStart()
+    {
+        FakeServer first, second;
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile a {.name = u"Old"_s, .host = u"127.0.0.1"_s, .port = first.serverPort(),
+            .authentication = Remote::Authentication::ApiKey, .rememberCredentials = false};
+        auto b = a;
+        b.name = u"New"_s;
+        b.port = second.serverPort();
+        QVERIFY(repository.saveProfile(a) && repository.saveProfile(b));
+        Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, &manager, []
+        {
+            if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+            {
+                prompt->setTextValue(u"test-key"_s);
+                prompt->accept();
+            }
+        });
+        answer.start(10);
+        bool switched = false;
+        connect(&connection, &Connection::stateChanged, &window, [&](Connection::State state)
+        {
+            if (switched || state != Connection::State::Connecting) return;
+            switched = true;
+            auto *cancel = visibleButtonNamed(*bar, u"Cancel connection");
+            QVERIFY(cancel);
+            cancel->click();
+            manager.startInlineProfile(b.id, &window);
+        });
+        manager.startInlineProfile(a.id, &window);
+        QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::Connected, 1500);
+        QCOMPARE(first.requestCount, 0);
+        QCOMPARE(second.versionRequests, 1);
+        QVERIFY(repository.reload());
+        QCOMPARE(repository.recentProfileId(), b.id);
+    }
+    void oldResultCannotCompleteNextProfile_data()
+    {
+        QTest::addColumn<bool>("fail");
+        QTest::newRow("synchronized") << false;
+        QTest::newRow("error") << true;
+    }
+    void oldResultCannotCompleteNextProfile()
+    {
+        QFETCH(bool, fail);
+        FakeServer first, second;
+        first.expireSession = fail;
+        second.holdSync = true;
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile a {.name = u"Old"_s, .host = u"127.0.0.1"_s, .port = first.serverPort(),
+            .authentication = Remote::Authentication::ApiKey, .rememberCredentials = false};
+        auto b = a;
+        b.name = u"Next"_s;
+        b.port = second.serverPort();
+        QVERIFY(repository.saveProfile(a) && repository.saveProfile(b));
+        Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        bool switched = false;
+        // A listener earlier than the manager can end A and start B while
+        // Qt is still dispatching A's result to the remaining listeners.
+        const auto replace = [&]
+        {
+            if (switched) return;
+            switched = true;
+            connection.disconnectFromServer();
+            emit window.connectionProfileRequested(b.id);
+        };
+        connect(&connection, &Connection::synchronized, &window, replace);
+        connect(&connection, &Connection::errorOccurred, &window, replace);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        connect(&window, &Remote::MainWindow::connectionProfileRequested, &manager,
+            [&](const QString &id) { manager.startInlineProfile(id, &window); });
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, &manager, []
+        {
+            if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+            {
+                prompt->setTextValue(u"test-key"_s);
+                prompt->accept();
+            }
+        });
+        answer.start(10);
+        manager.startInlineProfile(a.id, &window);
+        QTRY_COMPARE(second.syncRequestCount, 1);
+        QVERIFY(visibleButtonNamed(*bar, u"Cancel connection"));
+        QVERIFY(repository.reload());
+        QVERIFY(repository.recentProfileId() != b.id);
+        manager.show();
+        QVERIFY(visibleButtonNamed(manager, u"Cancel connection"));
+        QVERIFY(second.releaseSync());
+        QTRY_COMPARE(connection.state(), Connection::State::Connected);
+        QVERIFY(manager.isVisible());
+        QVERIFY(repository.reload());
+        QCOMPARE(repository.recentProfileId(), b.id);
+        manager.reject();
+    }
+    void externalSourceWaitsForSynchronization()
+    {
+        FakeServer server;
+        server.holdSync = true;
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        const QString magnet = u"magnet:?xt=urn:btih:"_s + QString(40, u'a');
+        QSignalSpy sync(&connection, &Connection::synchronized);
+        bool retained = false;
+        connect(&connection, &Connection::stateChanged, &window, [&](Connection::State state)
+        {
+            if (state != Connection::State::Connected) return;
+            window.openExternalTorrent(magnet);
+            QCoreApplication::processEvents();
+            retained = sync.isEmpty() && window.pendingTorrentSources().contains(magnet);
+        });
+        connection.connectToServer(server.options());
+        QTRY_COMPARE(server.syncRequestCount, 1);
+        QVERIFY(server.releaseSync());
+        QTRY_COMPARE(sync.size(), 1);
+        QVERIFY(retained);
+        QTRY_VERIFY(window.pendingTorrentSources().isEmpty());
+    }
+    void credentialsReserveAttemptAcrossEntries()
+    {
+        FakeServer first, second;
+        first.holdSync = true;
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile a {.name = u"First"_s, .host = u"127.0.0.1"_s, .port = first.serverPort(),
+            .authentication = Remote::Authentication::ApiKey, .rememberCredentials = false};
+        auto b = a;
+        b.name = u"Second"_s;
+        b.port = second.serverPort();
+        QVERIFY(repository.saveProfile(a) && repository.saveProfile(b));
+        Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        Remote::ConnectionManagerDialog observer(&connection, &settings);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        int prompts = 0;
+        bool observerBlocked = false;
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, &manager, [&]
+        {
+            auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget());
+            if (!prompt) return;
+            ++prompts;
+            prompt->setTextValue(u"test-key"_s);
+            prompt->accept();
+            if (prompts == 1)
+            {
+                observer.show();
+                auto *button = visibleButtonNamed(observer, u"Connect");
+                observerBlocked = button && !button->isEnabled();
+                observer.reject();
+                QTimer::singleShot(0, &answer, [&]
+                {
+                    if (auto *extra = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+                    {
+                        ++prompts;
+                        extra->reject();
+                    }
+                });
+                manager.startInlineProfile(b.id, &window);
+            }
+        });
+        answer.start(10);
+        manager.startInlineProfile(a.id, &window);
+        QCOMPARE(prompts, 1);
+        QVERIFY(observerBlocked);
+        QTRY_COMPARE(first.syncRequestCount, 1);
+        QCOMPARE(second.requestCount, 0);
+        observer.show();
+        auto *cancel = visibleButtonNamed(observer, u"Cancel connection");
+        QVERIFY(cancel && cancel->isEnabled());
+        cancel->click();
+        QCOMPARE(connection.state(), Connection::State::Disconnected);
+        QVERIFY(visibleButtonNamed(*bar, u"Connect"));
+        observer.reject();
+        QVERIFY(first.releaseSync());
+        manager.startInlineProfile(b.id, &window);
+        QTRY_COMPARE(connection.state(), Connection::State::Connected);
+        QCOMPARE(connection.serverDisplayName(), b.name);
+        QCOMPARE(prompts, 2);
+    }
+    void managerStopsItsOwnAutomaticRecovery()
+    {
+        FakeServer server;
+        server.failVersion = true;
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile target {.name = u"Recovery target"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false};
+        QVERIFY(repository.saveProfile(target));
+        Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        window.show();
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, &manager, []
+        {
+            if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+            {
+                prompt->setTextValue(u"test-key"_s);
+                prompt->accept();
+            }
+        });
+        answer.start(10);
+        manager.show();
+        auto *connectButton = visibleButtonNamed(manager, u"Connect");
+        QVERIFY(connectButton);
+        connectButton->click();
+        QTRY_VERIFY(visibleLabelContaining(manager, u"Retrying (1/3)"));
+        const auto *status = visibleLabelContaining(manager, u"closed the connection");
+        QVERIFY(status && status->text().contains(target.name));
+        auto *stop = visibleButtonNamed(manager, u"Stop reconnecting");
+        QVERIFY(stop && stop->isEnabled());
+        QVERIFY(!visibleButtonNamed(manager, u"Cancel connection"));
+        const int requests = server.requestCount;
+        stop->click();
+        QVERIFY(manager.isVisible() && visibleButtonNamed(manager, u"Connect"));
+        manager.reject();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTest::mouseClick(bar->findChild<QToolButton *>(), Qt::LeftButton);
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel && visibleLabelContaining(*panel, target.name));
+        QVERIFY(visibleLabelContaining(*panel, u"Not connected"));
+        QVERIFY(visibleButtonNamed(*panel, u"Connect"));
+        QTest::qWait(1200);
+        QCOMPARE(server.requestCount, requests);
+    }
+    void managerObservesAttemptWithoutChangingSelection()
+    {
+        FakeServer first, second;
+        second.holdSync = true;
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile a {.name = u"Default profile"_s, .host = u"127.0.0.1"_s, .port = first.serverPort(),
+            .authentication = Remote::Authentication::ApiKey, .rememberCredentials = false, .isDefault = true};
+        auto b = a;
+        b.name = u"Destination profile"_s;
+        b.port = second.serverPort();
+        b.isDefault = false;
+        QVERIFY(repository.saveProfile(a) && repository.saveProfile(b));
+        Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog owner(&connection, &settings);
+        window.show();
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, &owner, []
+        {
+            if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+            {
+                prompt->setTextValue(u"test-key"_s);
+                prompt->accept();
+            }
+        });
+        answer.start(10);
+        owner.startInlineProfile(b.id, &window);
+        QTRY_COMPARE(second.syncRequestCount, 1);
+        Remote::ConnectionManagerDialog observer(&connection, &settings);
+        observer.show();
+        auto *list = observer.findChild<QListView *>();
+        QVERIFY(list && list->currentIndex().data().toString().startsWith(a.name));
+        const auto *status = visibleLabelContaining(observer, u"Connection profile: Destination profile");
+        QVERIFY(status && status->text().contains(u"Connecting"));
+        auto *cancel = visibleButtonNamed(observer, u"Cancel connection");
+        QVERIFY(cancel && cancel->isEnabled() && !list->isEnabled());
+        QTest::keyClick(list, Qt::Key_Return);
+        QCOMPARE(first.requestCount, 0);
+        QCOMPARE(second.syncRequestCount, 1);
+        observer.reject();
+        QTRY_VERIFY(visibleButtonNamed(window, u"Cancel connection"));
+        QVERIFY(second.releaseSync());
+        QTRY_VERIFY(visibleLabelContaining(window, u"Connected"));
+        QCOMPARE(first.requestCount, 0);
+    }
+    void inlineSwitchAndRetry()
+    {
+        FakeServer first, second, edited;
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile a {.name = u"Original"_s, .host = u"127.0.0.1"_s, .port = first.serverPort(),
+            .authentication = Remote::Authentication::ApiKey, .rememberCredentials = false,
+            .autoReconnect = false, .isDefault = true};
+        auto b = a;
+        b.name = u"Destination"_s;
+        b.port = second.serverPort();
+        b.isDefault = false;
+        QVERIFY(repository.saveProfile(a) && repository.saveProfile(b));
+        Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        connect(&window, &Remote::MainWindow::connectionProfileRequested, &manager,
+            [&](const QString &id) { manager.startInlineProfile(id, &window); });
+        connect(&window, &Remote::MainWindow::connectionRequested, &manager, &QDialog::open);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(bar && panel);
+        auto *summary = bar->findChild<QToolButton *>();
+        auto *menu = summary->menu();
+        bool rejectSwitch = false;
+        int prompts = 0;
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, &manager, [&]
+        {
+            auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget());
+            if (!prompt) return;
+            ++prompts;
+            if (rejectSwitch) prompt->reject();
+            else { prompt->setTextValue(u"test-key"_s); prompt->accept(); }
+        });
+        answer.start(10);
+        manager.startInlineProfile(a.id, &window);
+        QTRY_COMPARE(connection.state(), Connection::State::Connected);
+        rejectSwitch = true;
+        manager.startInlineProfile(b.id, &window);
+        QCOMPARE(connection.state(), Connection::State::Connected);
+        QCOMPARE(connection.serverDisplayName(), a.name);
+        QCOMPARE(second.requestCount, 0);
+        rejectSwitch = false;
+        second.holdSync = true;
+        second.expireSession = true;
+        manager.startInlineProfile(b.id, &window);
+        QTRY_COMPARE(second.syncRequestCount, 1);
+        const int originalRequests = first.requestCount;
+        QTest::mouseClick(summary, Qt::LeftButton);
+        QVERIFY(visibleLabelContaining(*panel, u"Switching"));
+        QAction *connectionMenu = nullptr;
+        bool localEnabled = false, remoteDisabled = false;
+        for (auto *action : window.findChildren<QAction *>())
+        {
+            if (action->text() == u"Connection") connectionMenu = action;
+            if (action->shortcut() == QKeySequence::Open) remoteDisabled = !action->isEnabled();
+            if (action->shortcut() == QKeySequence(Qt::ALT | Qt::Key_O)) localEnabled = action->isEnabled();
+        }
+        QVERIFY(localEnabled && remoteDisabled && connectionMenu);
+        connectionMenu->trigger();
+        QVERIFY(visibleButtonNamed(*panel, u"Cancel connection"));
+        menu->popup(summary->mapToGlobal(QPoint()));
+        QVERIFY(!menu->actions().first()->isEnabled());
+        menu->close();
+        connectionMenu->trigger();
+        visibleButtonNamed(*panel, u"Manage connections...")->click();
+        QTRY_VERIFY(manager.isVisible());
+        QVERIFY(visibleButtonNamed(manager, u"Cancel connection"));
+        manager.selectProfile(a.id);
+        QTest::keyClick(manager.findChild<QListView *>(), Qt::Key_Return);
+        manager.reject();
+        QCOMPARE(second.syncRequestCount, 1);
+        QVERIFY(second.releaseSync());
+        QTRY_COMPARE(connection.state(), Connection::State::AuthenticationRequired);
+        QCOMPARE(first.requestCount, originalRequests);
+        QVERIFY(repository.reload());
+        QCOMPARE(repository.recentProfileId(), a.id);
+        b.port = edited.serverPort();
+        b.name = u"Edited destination"_s;
+        QVERIFY(repository.saveProfile(b));
+        edited.holdSync = true;
+        auto *retry = visibleButtonNamed(*bar, u"Retry");
+        QVERIFY(retry);
+        retry->click();
+        QTRY_COMPARE(edited.syncRequestCount, 1);
+        connectionMenu->trigger();
+        QVERIFY(visibleLabelContaining(*panel, u"Retrying"));
+        QVERIFY(visibleLabelContaining(*panel, b.name));
+        QVERIFY(visibleButtonNamed(*bar, u"Cancel connection"));
+        visibleButtonNamed(*bar, u"Cancel connection")->click();
+        QCOMPARE(connection.state(), Connection::State::Disconnected);
+        QVERIFY(visibleLabelContaining(*panel, b.name));
+        QVERIFY(visibleLabelContaining(*panel, QString::number(edited.serverPort())));
+        QVERIFY(visibleButtonNamed(*panel, u"Connect"));
+        first.holdSync = true;
+        manager.startInlineProfile(a.id, &window);
+        QTRY_COMPARE(first.syncRequestCount, 2);
+        manager.show();
+        QVERIFY(edited.releaseSync());
+        QTest::qWait(100);
+        QVERIFY(manager.isVisible() && visibleButtonNamed(manager, u"Cancel connection"));
+        QVERIFY(first.releaseSync());
+        QTRY_COMPARE(connection.state(), Connection::State::Connected);
+        QVERIFY(manager.isVisible());
+        manager.reject();
+        QCOMPARE(connection.serverDisplayName(), a.name);
+        QCOMPARE(second.syncRequestCount, 1);
+        QCOMPARE(prompts, 4);
+    }
+    void cancelDuringNotification_data()
+    {
+        QTest::addColumn<Connection::State>("phase");
+        QTest::newRow("start") << Connection::State::Connecting;
+        QTest::newRow("login") << Connection::State::Authenticating;
+        QTest::newRow("recover") << Connection::State::Reconnecting;
+    }
+    void cancelDuringNotification()
+    {
+        QFETCH(Connection::State, phase);
+        FakeServer first, second;
+        first.versionForbiddenUntilLogin = phase == Connection::State::Authenticating;
+        first.failVersion = phase == Connection::State::Reconnecting;
+        second.holdSync = true;
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QSignalSpy errors(&connection, &Connection::errorOccurred);
+        bool canceled = false;
+        connect(&connection, &Connection::stateChanged, &window, [&](Connection::State state)
+        {
+            if (state != phase || canceled) return;
+            auto *stop = visibleButtonNamed(*bar, state == Connection::State::Reconnecting
+                ? u"Stop reconnecting" : u"Cancel connection");
+            QVERIFY(stop);
+            canceled = true;
+            stop->click();
+            QCOMPARE(connection.state(), Connection::State::Disconnected);
+            connection.connectToServer(second.options());
+        });
+        auto options = first.options();
+        options.apiKey.clear();
+        options.username = u"test"_s;
+        options.password = u"test"_s;
+        connection.connectToServer(options);
+        QTRY_VERIFY(canceled);
+        QTRY_VERIFY(second.syncRequestCount > 0);
+        QTest::qWait(60);
+        QCOMPARE(errors.size(), 0);
+        QCOMPARE(second.versionRequests, 1);
+        QCOMPARE(second.syncRequestCount, 1);
+        QCOMPARE(second.requestCount, 3);
+        QVERIFY(second.releaseSync());
+        QTRY_COMPARE(connection.state(), Connection::State::Connected);
+        QCOMPARE(connection.serverUrl(), second.options().baseUrl);
+    }
+    void inlineRecovery_data()
+    {
+        QTest::addColumn<QString>("phase");
+        for (const auto *phase : {"backoff", "handshake", "exhausted", "manager"})
+            QTest::newRow(phase) << QString::fromLatin1(phase);
+    }
+    void inlineRecovery()
+    {
+        QFETCH(QString, phase);
+        FakeServer server;
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile target {.name = u"Recovery"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey};
+        QVERIFY(repository.saveProfile(target));
+        Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(bar && panel);
+        auto options = server.options();
+        options.profileId = target.id;
+        options.retryDelayMs = 250;
+        options.maxReconnectAttempts = 1;
+        options.requestTimeoutMs = 3000;
+        connection.connectToServer(options);
+        QTRY_COMPARE(connection.state(), Connection::State::Connected);
+        server.failSync = true;
+        server.timeoutVersion = phase == u"handshake";
+        connection.refresh();
+        QTRY_COMPARE(connection.state(), Connection::State::Reconnecting);
+        QTest::mouseClick(bar->findChild<QToolButton *>(), Qt::LeftButton);
+        if (phase == u"exhausted")
+        {
+            QTRY_COMPARE(connection.state(), Connection::State::Failed);
+            QVERIFY(visibleLabelContaining(*panel, u"Not connected · Reconnection stopped"));
+            QVERIFY(visibleButtonNamed(*bar, u"Retry"));
+            QVERIFY(visibleButtonNamed(*panel, u"Retry"));
+            return;
+        }
+        if (phase == u"handshake")
+        {
+            QTRY_COMPARE(server.versionRequests, 2);
+            QCOMPARE(connection.state(), Connection::State::Connecting);
+        }
+        QVERIFY(visibleLabelContaining(*panel, u"1/1"));
+        QVERIFY(visibleLabelContaining(*panel, u"closed the connection"));
+        QVERIFY(visibleButtonNamed(*panel, u"Stop reconnecting"));
+        QVERIFY(visibleButtonNamed(*bar, u"Stop reconnecting"));
+        const int requests = server.requestCount;
+        if (phase == u"manager")
+        {
+            manager.show();
+            QVERIFY(!visibleButtonNamed(manager, u"Connect"));
+            auto *stop = visibleButtonNamed(manager, u"Stop reconnecting");
+            QVERIFY(stop && stop->isEnabled());
+            stop->click();
+            manager.reject();
+        }
+        else
+            visibleButtonNamed(phase == u"backoff" ? static_cast<QWidget &>(*panel) : *bar, u"Stop reconnecting")->click();
+        QCOMPARE(connection.state(), Connection::State::Disconnected);
+        QVERIFY(visibleLabelContaining(*panel, target.name));
+        QVERIFY(visibleButtonNamed(*bar, u"Connect"));
+        QTest::qWait(400);
+        QCOMPARE(server.requestCount, requests);
+    }
     void compactSwitch_data()
     {
         QTest::addColumn<QString>("scenario");
@@ -898,100 +1432,104 @@ private slots:
         Connection connection;
         QSignalSpy synchronized(&connection, &Connection::synchronized);
         Remote::ConnectionManagerDialog manager(&connection, &settings);
-        QWidget parent;
-        parent.resize(780, 460);
-        parent.show();
-        bool sawProgress = false;
-        bool sawSyncWaiting = false;
-        bool sawFullManager = false;
-        bool canceled = false;
-        bool timedOut = false;
-        bool layoutFits = true;
-        QString failureMessage;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(bar && panel);
+        connect(&window, &Remote::MainWindow::connectionProfileRequested, &manager,
+            [&](const QString &id) { manager.startInlineProfile(id, &window); });
+        bool unexpectedDialog = false;
+        int prompts = 0;
         QTimer poll;
         connect(&poll, &QTimer::timeout, &manager, [&]
         {
-            sawFullManager |= manager.isVisible();
             if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
             {
+                ++prompts;
                 if (scenario == u"credential-cancel") prompt->reject();
                 else { prompt->setTextValue(u"test-key"_s); prompt->accept(); }
             }
-            if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget()))
+            else if (auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget()))
             {
-                failureMessage = box->text();
-                box->accept();
-            }
-            auto *progress = parent.findChild<QProgressDialog *>(u"connectionSwitchProgress"_s);
-            if (!progress || !progress->isVisible()) return;
-            auto *bar = progress->findChild<QProgressBar *>();
-            sawProgress |= bar && bar->isVisible() && bar->minimum() == 0 && bar->maximum() == 0;
-            const auto *label = progress->findChild<QLabel *>();
-            layoutFits &= label && label->textFormat() == Qt::PlainText
-                && label->text().contains(profile.name)
-                && label->height() >= 2 * label->fontMetrics().lineSpacing();
-            if (server.syncRequestCount > 0 && synchronized.isEmpty())
-            {
-                sawSyncWaiting = true;
-                if (!qEnvironmentVariableIsEmpty("QBITRA_SWITCH_CAPTURE") && scenario == u"success")
-                    progress->grab().save(qEnvironmentVariable("QBITRA_SWITCH_CAPTURE"));
-                if (server.holdSync && !canceled)
-                {
-                    canceled = true;
-                    if (scenario == u"escape") QTest::keyClick(progress, Qt::Key_Escape);
-                    else if (scenario == u"close") progress->close();
-                    else progress->findChild<QPushButton *>()->click();
-                }
+                unexpectedDialog = true;
+                dialog->reject();
             }
         });
         poll.start(10);
-        QTimer watchdog;
-        watchdog.setSingleShot(true);
-        connect(&watchdog, &QTimer::timeout, &manager, [&]
+        auto *summary = bar->findChild<QToolButton *>();
+        QVERIFY(summary && summary->menu());
+        auto *menu = summary->menu();
+        menu->popup(summary->mapToGlobal(QPoint()));
+        auto *choose = menu->actions().first();
+        QCOMPARE(choose->text(), profile.name);
+        QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier, menu->actionGeometry(choose).center());
+        QVERIFY(!unexpectedDialog);
+        QCOMPARE(prompts, 1);
+        QVERIFY(!manager.isVisible() && !QApplication::activeModalWidget());
+        QVERIFY(window.isVisible() && window.isEnabled());
+        if (scenario == u"credential-cancel")
         {
-            timedOut = true;
-            if (auto *modal = qobject_cast<QDialog *>(QApplication::activeModalWidget())) modal->reject();
-        });
-        watchdog.start(6000);
-        const int result = manager.execProfile(profile.id, &parent);
-        watchdog.stop();
-        QVERIFY(!timedOut);
-        QVERIFY(!sawFullManager);
-        QVERIFY(parent.isVisible());
-        if (scenario == u"success")
+            QCOMPARE(connection.state(), Connection::State::Disconnected);
+            QCOMPARE(server.requestCount, 0);
+            return;
+        }
+        QTest::mouseClick(summary, Qt::LeftButton);
+        QVERIFY(panel->isVisible());
+        QVERIFY(visibleLabelContaining(*panel, profile.name));
+        if (scenario == u"failure")
         {
-            QCOMPARE(result, int(QDialog::Accepted));
-            QCOMPARE(connection.state(), Connection::State::Connected);
-            QCOMPARE(synchronized.size(), 1);
-            QVERIFY(sawSyncWaiting);
-            QVERIFY(layoutFits);
-            QCOMPARE(manager.execProfile(profile.id, &parent), int(QDialog::Accepted));
-            QCOMPARE(synchronized.size(), 1);
-            manager.show();
-            QVERIFY(manager.findChild<QListView *>(u"serverProfilesList"_s)->isVisible());
-            manager.reject();
-            QCOMPARE(connection.state(), Connection::State::Connected);
+            QTRY_COMPARE(connection.state(), Connection::State::Failed);
+            QVERIFY(visibleButtonNamed(*bar, u"重试"));
+            QVERIFY(visibleButtonNamed(*panel, u"重试"));
+            QVERIFY(visibleLabelContaining(*panel, u"服务器意外关闭了连接。"));
         }
         else
         {
-            QCOMPARE(result, int(QDialog::Rejected));
-            QCOMPARE(synchronized.size(), 0);
-            if (scenario == u"failure")
+            QTRY_COMPARE(server.syncRequestCount, 1);
+            QVERIFY(synchronized.isEmpty());
+            QVERIFY(repository.reload() && repository.recentProfileId().isEmpty());
+            QVERIFY(visibleLabelContaining(*panel, u"连接中"));
+            QVERIFY(visibleButtonNamed(*bar, u"取消连接"));
+            QVERIFY(visibleButtonNamed(*panel, u"取消连接"));
+            if (scenario == u"cancel")
             {
-                QCOMPARE(connection.state(), Connection::State::Failed);
-                QVERIFY(!failureMessage.isEmpty());
+                visibleButtonNamed(*panel, u"取消连接")->click();
+                QCOMPARE(connection.state(), Connection::State::Disconnected);
+                QVERIFY(visibleButtonNamed(*bar, u"连接"));
+                QVERIFY(visibleButtonNamed(*panel, u"连接"));
+                QVERIFY(visibleLabelContaining(*panel, profile.name));
+                const int requests = server.requestCount;
+                QVERIFY(server.releaseSync());
+                QTest::qWait(200);
+                QCOMPARE(server.requestCount, requests);
+                QVERIFY(synchronized.isEmpty());
             }
             else
             {
-                QCOMPARE(connection.state(), Connection::State::Disconnected);
-                if (scenario == u"credential-cancel") QCOMPARE(server.requestCount, 0);
-                else { QVERIFY(canceled); QVERIFY(sawSyncWaiting); }
-                const int requests = server.requestCount;
-                QTest::qWait(200);
-                QCOMPARE(server.requestCount, requests);
+                if (server.holdSync)
+                {
+                    if (scenario == u"escape") QTest::keyClick(panel, Qt::Key_Escape);
+                    else panel->close();
+                    QVERIFY(!panel->isVisible());
+                    QTest::mouseClick(summary, Qt::LeftButton);
+                    QVERIFY(visibleButtonNamed(*panel, u"取消连接"));
+                    QVERIFY(server.releaseSync());
+                }
+                QTRY_COMPARE(synchronized.size(), 1);
+                QCOMPARE(connection.state(), Connection::State::Connected);
+                QVERIFY(repository.reload());
+                QCOMPARE(repository.recentProfileId(), profile.id);
+                manager.startInlineProfile(profile.id, &window);
+                QCOMPARE(synchronized.size(), 1);
+                manager.show();
+                QVERIFY(manager.findChild<QListView *>()->isVisible());
+                manager.reject();
+                QCOMPARE(connection.state(), Connection::State::Connected);
             }
         }
-        QVERIFY(sawProgress);
+        QVERIFY(!unexpectedDialog);
+        QCOMPARE(prompts, 1);
         qApp->removeTranslator(&translator);
     }
     void reopenedManagerSwitchesOneSessionAtATime_data()
@@ -1106,8 +1644,8 @@ private slots:
         if (networkFailure)
         {
             QTRY_VERIFY_WITH_TIMEOUT(visibleLabelContaining(manager, u"Retrying"), 5000);
-            const auto *cancel = visibleButtonNamed(manager, u"Cancel connection");
-            QVERIFY(cancel && cancel->isEnabled());
+            const auto *stop = visibleButtonNamed(manager, u"Stop reconnecting");
+            QVERIFY(stop && stop->isEnabled());
         }
         else
             QTRY_COMPARE_WITH_TIMEOUT(secondServer.syncRequestCount, 1, 3000);
@@ -1170,9 +1708,9 @@ private slots:
         {
             QTest::mouseClick(connectButton, Qt::LeftButton);
             QTRY_VERIFY_WITH_TIMEOUT(visibleLabelContaining(manager, u"Retrying"), 5000);
-            auto *cancel = visibleButtonNamed(manager, u"Cancel connection");
-            QVERIFY(cancel && cancel->isEnabled());
-            QTest::mouseClick(cancel, Qt::LeftButton);
+            auto *stop = visibleButtonNamed(manager, u"Stop reconnecting");
+            QVERIFY(stop && stop->isEnabled());
+            QTest::mouseClick(stop, Qt::LeftButton);
             QVERIFY(visibleLabelContaining(manager, u"Connection canceled."));
             QCOMPARE(connection.state(), Connection::State::Disconnected);
             QCOMPARE(firstServer.requestCount, firstRequests);

@@ -12,6 +12,7 @@
 
 class QLabel;
 class QToolButton;
+class QPushButton;
 class QHBoxLayout;
 class QSettings;
 class QMenu;
@@ -35,7 +36,9 @@ namespace Remote
         bool shouldShow() const;
         bool detailedTitle() const;
         QString displayName() const;
+        QUrl displayEndpoint() const;
         QString statusText() const;
+        QString primaryActionText() const;
         QDateTime lastSynchronized() const;
         void showPanel();
         void showPanelAt(const QPoint &globalAnchor);
@@ -55,6 +58,7 @@ namespace Remote
 
     private:
         void showConnections();
+        void triggerPrimaryAction();
         QString serverStatusText() const;
         void updateAdaptiveFields();
         void updateNameText();
@@ -67,6 +71,7 @@ namespace Remote
         QString m_lastName;
         QString m_lastAddress;
         QToolButton *m_server;
+        QPushButton *m_primary;
         QLabel *m_address;
         QLabel *m_status;
         QLabel *m_version;

@@ -4079,6 +4079,11 @@ The inputs have been kept. Check the remote task list before submitting again; s
 </context>
     <context>
         <name>Remote::ConnectionBar</name>
+        <message><source>Not connected · Reconnection stopped</source><translation>未连接 · 重连已停止</translation></message>
+        <message><source>Stop reconnecting</source><translation>停止重连</translation></message>
+        <message><source>Connect</source><translation>连接</translation></message>
+        <message><source>Retry</source><translation>重试</translation></message>
+        <message><source>Cancel connection</source><translation>取消连接</translation></message>
         <message>
             <source>Not configured</source>
             <translation>未配置</translation>
@@ -4334,6 +4339,8 @@ The inputs have been kept. Check the remote task list before submitting again; s
     </context>
     <context>
         <name>Remote::ConnectionPanel</name>
+        <message><source> · Switching server</source><translation> · 正在切换服务器</translation></message>
+        <message><source> · Retrying</source><translation> · 正在重试</translation></message>
         <message>
             <source>Connection</source>
             <translation>连接</translation>
@@ -4517,6 +4524,7 @@ The inputs have been kept. Check the remote task list before submitting again; s
     </context>
     <context>
         <name>Remote::ConnectionManagerDialog</name>
+        <message><source>Stop reconnecting</source><translation>停止重连</translation></message>
         <message>
             <source>Switching server</source>
             <translation>切换服务端</translation>
