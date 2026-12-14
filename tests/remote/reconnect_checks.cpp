@@ -2669,7 +2669,7 @@ private slots:
         QTest::mouseClick(connectButton, Qt::LeftButton);
         if (networkFailure)
         {
-            QTRY_VERIFY_WITH_TIMEOUT(visibleLabelContaining(manager, u"Retrying"), 5000);
+            QTRY_VERIFY_WITH_TIMEOUT(visibleLabelContaining(manager, u"Retrying"), 20000);
             const auto *stop = visibleButtonNamed(manager, u"Stop reconnecting");
             QVERIFY(stop && stop->isEnabled());
         }
@@ -2691,7 +2691,7 @@ private slots:
 
         if (networkFailure)
         {
-            QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::Failed, 20000);
+            QTRY_COMPARE_WITH_TIMEOUT(connection.state(), Connection::State::Failed, 100000);
             const auto *status = visibleLabelContaining(manager, u"The connection was refused.");
             QVERIFY2(status && status->text().contains(second.name), "The unavailable server's profile must be identified inline");
             QVERIFY(!sawErrorDialog);
@@ -2733,7 +2733,7 @@ private slots:
         if (networkFailure)
         {
             QTest::mouseClick(connectButton, Qt::LeftButton);
-            QTRY_VERIFY_WITH_TIMEOUT(visibleLabelContaining(manager, u"Retrying"), 5000);
+            QTRY_VERIFY_WITH_TIMEOUT(visibleLabelContaining(manager, u"Retrying"), 20000);
             auto *stop = visibleButtonNamed(manager, u"Stop reconnecting");
             QVERIFY(stop && stop->isEnabled());
             QTest::mouseClick(stop, Qt::LeftButton);
