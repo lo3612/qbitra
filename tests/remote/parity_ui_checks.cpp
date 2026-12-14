@@ -267,6 +267,61 @@ private slots:
         QVERIFY(buttonNamed(*bar, chinese ? u"选择连接" : u"Choose connection"));
     }
 
+    void connectionBarMenuSaveFailureKeepsCommittedVisibility()
+    {
+        QTemporaryDir temporary;
+        const QString path = temporary.filePath(u"client.ini"_s);
+        QVERIFY(QDir().mkpath(path));
+        QSettings settings(path, QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar && bar->isVisible());
+        QAction *toggle = nullptr;
+        for (auto *action : window.findChildren<QAction *>())
+            if (action->text() == u"Connection bar") toggle = action;
+        QVERIFY(toggle && toggle->isChecked());
+        bool warned = false;
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, &window, [&]
+        {
+            if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget()))
+            {
+                warned = box->text() == u"Client settings could not be saved" || box->text() == u"Client settings could not be saved.";
+                box->accept();
+            }
+        });
+        answer.start(10);
+        toggle->trigger();
+        QVERIFY(warned);
+        QVERIFY(bar->isVisible());
+        QVERIFY(toggle->isChecked());
+    }
+
+    void connectionPanelOpensDisplaySettings()
+    {
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"client.ini"_s), QSettings::IniFormat);
+        settings.setValue(u"GUI/ConnectionSummary/Visibility"_s, 2);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        QAction *entry = nullptr;
+        for (auto *action : window.findChildren<QAction *>())
+            if (action->text() == u"Connection") entry = action;
+        QVERIFY(entry && entry->isEnabled());
+        entry->trigger();
+        auto *openSettings = buttonNamed(window, u"Connection bar settings...");
+        QVERIFY(openSettings && openSettings->isEnabled());
+        QTest::mouseClick(openSettings, Qt::LeftButton);
+        QComboBox *visibility = nullptr;
+        for (auto *field : window.findChildren<QComboBox *>())
+            if (field->isVisible() && field->findText(u"Always visible"_s) >= 0) visibility = field;
+        QTRY_VERIFY(visibility && visibility->isVisible());
+        QCOMPARE(visibility->currentText(), u"Hidden"_s);
+    }
+
     void connectionSummarySurvivesTemporaryMessages()
     {
         QTemporaryDir temporary;
@@ -424,6 +479,55 @@ private slots:
         QCOMPARE(server.syncRequests, requests);
     }
 
+    void summaryAddressUsesFilteredEndpoint_data()
+    {
+        QTest::addColumn<int>("format");
+        QTest::newRow("host-port") << 0;
+        QTest::newRow("full-url") << 1;
+    }
+    void summaryAddressUsesFilteredEndpoint()
+    {
+        QFETCH(int, format);
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"client.ini"_s), QSettings::IniFormat);
+        settings.setValue(u"GUI/ConnectionSummary/ShowAddress"_s, true);
+        settings.setValue(u"GUI/ConnectionSummary/AddressFormat"_s, format);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        // Give optional fields room; narrow-window field priority belongs to ticket 09.
+        window.resize(window.width() * 2, window.height());
+        const QString hostPort = u"127.0.0.1:%1"_s.arg(server.serverPort());
+        const QString filtered = u"http://%1/root"_s.arg(hostPort);
+        // Real request construction rejects userinfo and credential query endpoints.
+        // Keep this UI fixture valid; raw-URL filtering is covered below at its public boundary.
+        connection.connectToServer({.baseUrl = QUrl(filtered),
+            .profileName = u"Fixture"_s, .apiKey = u"fixture-key"_s, .autoReconnect = false, .pollIntervalMs = 60000});
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        const auto summaryText = [bar]
+        {
+            QString text;
+            for (auto *label : bar->findChildren<QLabel *>())
+                if (label->isVisible()) text += label->text() + u'\n';
+            return text;
+        };
+        QTRY_VERIFY2(showsMessage(*bar, format == 0 ? QStringView(hostPort) : QStringView(u"http://")), qPrintable(summaryText()));
+        QAction *entry = nullptr;
+        for (auto *action : window.findChildren<QAction *>())
+            if (action->text() == u"Connection") entry = action;
+        QVERIFY(entry && entry->isEnabled());
+        entry->trigger();
+        QTRY_VERIFY(showsMessage(window, filtered));
+        QString output = window.windowTitle() + bar->toolTip();
+        for (auto *label : window.findChildren<QLabel *>())
+            if (label->isVisible()) output += label->text() + label->toolTip();
+        QVERIFY(!output.contains(u"fixture-key"));
+    }
+
     void connectionPanelFiltersSensitiveErrors()
     {
         Server server;
@@ -503,7 +607,7 @@ private slots:
         QTemporaryDir temporary;
         QVERIFY(temporary.isValid());
         QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
-        settings.setValue(u"GUI/ConnectionBar/DetailedTitle"_s, true);
+        settings.setValue(u"GUI/ConnectionSummary/DetailedTitle"_s, true);
         Remote::Connection connection;
         Remote::MainWindow window(&connection, nullptr, &settings);
         window.show();
@@ -680,13 +784,12 @@ private slots:
         Server server;
         QVERIFY(server.listen(QHostAddress::LocalHost));
         const QString versionSecret = u"fixture-version-sentinel"_s;
-        // The summary's visible version label must filter credential values in
-        // both reported versions, not only in the tooltip.
+        // Versions are available only in technical details and must filter
+        // credential values in reported versions.
         server.apiVersionReply = QByteArray("2.16.2?client_secret=") + versionSecret.toUtf8();
         QTemporaryDir temporary;
         QVERIFY(temporary.isValid());
         QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
-        settings.setValue(u"GUI/ConnectionBar/Version"_s, true);
         Remote::Connection connection;
         Remote::MainWindow window(&connection, nullptr, &settings);
         window.show();
@@ -706,7 +809,7 @@ private slots:
         barText += bar->toolTip() + window.windowTitle();
         QVERIFY2(!barText.contains(versionSecret), qPrintable(barText));
         QVERIFY(!barText.contains(u"fixture-api-key-value"));
-        QVERIFY2(barText.contains(u"v5.3.0"), qPrintable(barText));
+        QVERIFY(!barText.contains(u"v5.3.0"));
 
         QTest::mouseClick(buttonNamed(*bar, u"Version fixture"), Qt::LeftButton);
         auto *panel = window.findChild<QWidget *>(u"connectionPanel"_s);
@@ -721,6 +824,7 @@ private slots:
             if (label->isVisible())
                 panelText += label->text() + label->toolTip();
         QVERIFY(!panelText.contains(versionSecret));
+        QVERIFY2(panelText.contains(u"v5.3.0"), qPrintable(panelText));
 
         const QString jsonSecret = u"fixture-json-sentinel"_s;
         const QString bodySecret = u"fixture-body-sentinel"_s;

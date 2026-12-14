@@ -6,6 +6,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QComboBox>
+#include <QCheckBox>
 #include <QDialogButtonBox>
 #include <QFile>
 #include <QInputDialog>
@@ -42,6 +43,7 @@
 #include "remote/connectionpanel.h"
 #include "remote/connectionmanagerdialog.h"
 #include "remote/mainwindow.h"
+#include "remote/optionsdialog.h"
 #include "remote/uitememanager.h"
 
 using namespace Qt::Literals::StringLiterals;
@@ -298,6 +300,145 @@ class ReconnectChecks : public QObject
 {
     Q_OBJECT
 private slots:
+    void displaySettingsRespectReadinessWithoutNetworkActions_data()
+    {
+        QTest::addColumn<int>("mode");
+        QTest::newRow("always") << 0;
+        QTest::newRow("not-ready") << 1;
+        QTest::newRow("hidden") << 2;
+    }
+    void displaySettingsRespectReadinessWithoutNetworkActions()
+    {
+        QFETCH(int, mode);
+        FakeServer server;
+        server.versionForbiddenUntilLogin = true;
+        server.holdSync = true;
+        server.syncBody = R"({"rid":1,"full_update":true,"torrents":{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":{"name":"Cached display fixture","state":"downloading"}},"server_state":{}})";
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"client.ini"_s), QSettings::IniFormat);
+        // Every legacy preference conflicts with the new default; none may win.
+        settings.setValue(u"GUI/ConnectionBar/Visibility"_s, 2);
+        settings.setValue(u"GUI/ConnectionBar/AddressFormat"_s, 1);
+        settings.setValue(u"GUI/ConnectionBar/DetailedTitle"_s, true);
+        settings.setValue(u"GUI/ConnectionBar/Address"_s, true);
+        settings.setValue(u"GUI/ConnectionBar/Updated"_s, true);
+        settings.setValue(u"GUI/ConnectionBar/Order"_s, QStringList {u"Updated"_s, u"Address"_s});
+        Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(bar->isVisible());
+        QVERIFY(visibleLabelContaining(*bar, u"Not configured"));
+        auto *optionsAction = actionNamed(window, u"Options..."_s);
+        QVERIFY(optionsAction && optionsAction->isEnabled());
+        optionsAction->trigger();
+        auto *dialog = window.findChild<Remote::OptionsDialog *>();
+        QVERIFY(dialog);
+        QComboBox *visibility = nullptr;
+        QComboBox *format = nullptr;
+        for (auto *field : dialog->findChildren<QComboBox *>())
+        {
+            if (field->findText(u"Always visible"_s) >= 0) visibility = field;
+            if (field->findText(u"Host and port"_s) >= 0) format = field;
+        }
+        QVERIFY(visibility && format);
+        QTest::qWait(50); // Let the offline initial settings read finish without requests.
+        visibility->setCurrentIndex(mode);
+        auto *buttons = dialog->findChild<QDialogButtonBox *>();
+        QVERIFY(buttons);
+        if (buttons->button(QDialogButtonBox::Apply)->isEnabled())
+        buttons->button(QDialogButtonBox::Apply)->click();
+        QTRY_COMPARE(bar->isVisible(), mode != 2);
+        QCOMPARE(server.requestCount, 0);
+        // Keep a pending local draft through the existing session-reset lifecycle.
+        format->setCurrentIndex(format->findText(u"Full URL"_s));
+        auto options = server.options();
+        options.apiKey.clear();
+        options.username = u"fixture"_s;
+        options.password = u"fixture-secret"_s;
+        options.profileName = u"Display fixture"_s;
+        options.requestTimeoutMs = 3000;
+        options.autoReconnect = false;
+        connection.connectToServer(options);
+        QTRY_VERIFY(server.syncRequestCount > 0);
+        // Explicit login confirms Connected, but the first synchronization is held.
+        QVERIFY(!actionNamed(window, u"Add Torrent File..."_s)->isEnabled());
+        QTRY_COMPARE(bar->isVisible(), mode != 2);
+        if (mode != 2) QVERIFY(visibleLabelContaining(*bar, u"Connected · Synchronizing"));
+        QVERIFY(server.releaseSync());
+        QTRY_VERIFY(actionNamed(window, u"Add Torrent File..."_s)->isEnabled());
+        QTRY_COMPARE(bar->isVisible(), mode == 0);
+        QTest::qWait(50);
+        const int readyRequests = server.requestCount;
+        if (mode == 0)
+        {
+            QVERIFY(!visibleLabelContaining(*bar, u"127.0.0.1"));
+            QVERIFY(!visibleLabelContaining(*bar, u"Last synchronized"));
+        }
+        // Apply every display preference, including visibility, while the session is ready.
+        visibility->setCurrentIndex((mode + 1) % 3);
+        format->setCurrentIndex(format->findText(u"Full URL"_s));
+        for (auto *check : dialog->findChildren<QCheckBox *>())
+            if (check->text() == u"Show address in the summary"
+                || check->text() == u"Show last synchronization in the summary"
+                || check->text() == u"Show connection details in the window title")
+                check->setChecked(true);
+        QVERIFY(buttons->button(QDialogButtonBox::Apply)->isEnabled());
+        buttons->button(QDialogButtonBox::Apply)->click();
+        QTest::qWait(50);
+        QCOMPARE(server.requestCount, readyRequests);
+        QCOMPARE(server.taskPosts, 0);
+        QVERIFY(actionNamed(window, u"Add Torrent File..."_s)->isEnabled());
+        QTRY_COMPARE(bar->isVisible(), (mode + 1) % 3 == 0);
+        QVERIFY(window.windowTitle().contains(u"Display fixture"));
+        QVERIFY(window.windowTitle().contains(u"Connected"));
+        // Restore this row's mode; turning the optional sync field off cannot suppress cache notices.
+        visibility->setCurrentIndex(mode);
+        for (auto *check : dialog->findChildren<QCheckBox *>())
+            if (check->text() == u"Show last synchronization in the summary") check->setChecked(false);
+        buttons->button(QDialogButtonBox::Apply)->click();
+        QTest::qWait(50);
+        QCOMPARE(server.requestCount, readyRequests);
+        dialog->hide();
+        server.failSync = true;
+        connection.refresh();
+        QTRY_VERIFY(visibleLabelContaining(window, u"Not updated · Last synchronized"));
+        QTRY_COMPARE(bar->isVisible(), mode != 2);
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel && !panel->isVisible()); // No fault forces the panel open.
+        auto *entry = actionNamed(window, u"Connection"_s);
+        QVERIFY(entry && entry->isEnabled());
+        const int failedRequests = server.requestCount;
+        entry->trigger();
+        QTRY_VERIFY(panel->isVisible());
+        QTest::qWait(50);
+        QCOMPARE(server.requestCount, failedRequests);
+        panel->dismiss();
+        auto *toggle = actionNamed(window, u"Connection bar"_s);
+        QVERIFY(toggle && toggle->isEnabled());
+        QCOMPARE(toggle->isChecked(), mode != 2);
+        toggle->trigger();
+        QTRY_COMPARE(bar->isVisible(), mode == 2);
+        QTest::qWait(50);
+        QCOMPARE(server.requestCount, failedRequests);
+        dialog->show();
+        // Reopening after the menu toggle shows the committed visibility.
+        dialog->reject();
+        QTest::qWait(20);
+        optionsAction->trigger();
+        dialog = window.findChild<Remote::OptionsDialog *>();
+        QVERIFY(dialog);
+        QComboBox *reopened = nullptr;
+        for (auto *field : dialog->findChildren<QComboBox *>())
+            if (field->findText(u"Always visible"_s) >= 0) reopened = field;
+        QVERIFY(reopened);
+        QCOMPARE(reopened->currentText(), mode == 2 ? u"Always visible"_s : u"Hidden"_s);
+        dialog->reject();
+        connection.disconnectFromServer();
+        QTRY_COMPARE(bar->isVisible(), mode == 2);
+    }
+
     void authenticatedSessionWaitsForData_data()
     {
         QTest::addColumn<bool>("explicitAcknowledgement");
@@ -384,7 +525,7 @@ private slots:
         server.syncBody = R"({"rid":1,"full_update":true,"torrents":{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":{"name":"Cached A","state":"downloading","progress":0.2}},"server_state":{"queueing":true}})";
         QTemporaryDir temporary;
         QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
-        settings.setValue(u"GUI/ConnectionBar/Visibility"_s, 2);
+        settings.setValue(u"GUI/ConnectionSummary/Visibility"_s, 2);
         Remote::ServerProfileRepository repository(&settings);
         Remote::ServerProfile profile {.name = u"Cache owner"_s, .host = u"127.0.0.1"_s,
             .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
