@@ -4092,6 +4092,14 @@ The inputs have been kept. Check the remote task list before submitting again; s
         <source>The partial file does not match the server. Retry to download it again.</source>
         <translation>部分文件与服务端不匹配，重试将重新下载。</translation>
     </message>
+    <message>
+        <source>%1 The command result is unconfirmed; verify it after the connection recovers.</source>
+        <translation>%1 命令结果未确认，连接恢复后请核对。</translation>
+    </message>
+    <message>
+        <source>%1 The result is unconfirmed; verify it after the connection recovers.</source>
+        <translation>%1 结果未确认，连接恢复后请核对。</translation>
+    </message>
 </context>
     <context>
         <name>Remote::ConnectionBar</name>
@@ -4362,6 +4370,50 @@ The inputs have been kept. Check the remote task list before submitting again; s
             <source>Server connectivity: %1</source>
             <translation>服务器连接状态：%1</translation>
         </message>
+        <message>
+            <source>Re-authenticate…</source>
+            <translation>重新认证…</translation>
+        </message>
+        <message>
+            <source>View certificate problem</source>
+            <translation>查看证书问题</translation>
+        </message>
+        <message>
+            <source>View details</source>
+            <translation>查看详情</translation>
+        </message>
+        <message>
+            <source>Server unreachable</source>
+            <translation>服务器不可达</translation>
+        </message>
+        <message>
+            <source>Credentials rejected</source>
+            <translation>凭据被拒</translation>
+        </message>
+        <message>
+            <source>Session expired</source>
+            <translation>会话已失效</translation>
+        </message>
+        <message>
+            <source>Certificate problem</source>
+            <translation>证书问题</translation>
+        </message>
+        <message>
+            <source>Access denied</source>
+            <translation>访问被拒</translation>
+        </message>
+        <message>
+            <source>Server error</source>
+            <translation>服务器错误</translation>
+        </message>
+        <message>
+            <source>Unexpected server response</source>
+            <translation>服务器响应异常</translation>
+        </message>
+        <message>
+            <source>Unsupported server</source>
+            <translation>不支持的服务器</translation>
+        </message>
     </context>
     <context>
         <name>Remote::ConnectionPanel</name>
@@ -4557,6 +4609,30 @@ The inputs have been kept. Check the remote task list before submitting again; s
             <message>
             <source>Connection bar settings...</source>
             <translation>连接栏设置…</translation>
+        </message>
+        <message>
+            <source>Operation result unconfirmed — check it after the connection recovers.</source>
+            <translation>操作结果未确认，连接恢复后请核对。</translation>
+        </message>
+        <message>
+            <source>Dismiss</source>
+            <translation>关闭提示</translation>
+        </message>
+        <message>
+            <source>Check the host name, server certificate chain and your system's certificate trust settings.</source>
+            <translation>请检查主机名、服务器证书链和系统的证书信任设置。</translation>
+        </message>
+        <message>
+            <source>Re-authenticate to enter updated credentials for this connection.</source>
+            <translation>请重新认证，为该连接输入新的凭据。</translation>
+        </message>
+        <message>
+            <source>Check the server address and network before retrying.</source>
+            <translation>重试前请检查服务器地址和网络。</translation>
+        </message>
+        <message>
+            <source>Check the connection settings in Manage connections or select another server.</source>
+            <translation>请在“管理连接”中检查连接设置，或选择另一台服务器。</translation>
         </message>
 </context>
     <context>
@@ -6108,6 +6184,10 @@ The server may also remove its subcategories. All affected torrents are reassign
             <source>Qbitra — %1 — %2</source>
             <translation>Qbitra — %1 — %2</translation>
         </message>
+    <message>
+        <source>Operation result unconfirmed — check it after the connection recovers.</source>
+        <translation>操作结果未确认，连接恢复后请核对。</translation>
+    </message>
 </context>
     <context>
         <name>Remote::OptionsDialog</name>

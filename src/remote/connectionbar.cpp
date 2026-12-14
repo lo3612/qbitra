@@ -98,39 +98,118 @@ Remote::ConnectionBar::ConnectionBar(Connection *connection, QSettings *settings
     updatePresentation();
 }
 
-QString Remote::ConnectionBar::primaryActionText() const
+Remote::ConnectionBar::PrimaryActionKind Remote::ConnectionBar::primaryActionKind() const
 {
+    if (m_connection->attemptingConnection())
+    {
+        return m_connection->reconnectAttempts() > 0
+            ? PrimaryActionKind::StopReconnecting : PrimaryActionKind::CancelAttempt;
+    }
     const auto &runtime = m_connection->runtimeState();
     if (runtime.preparingProfile)
-        return {};
+        return PrimaryActionKind::None;
     // A connected session offers switching even while its first sync runs;
     // data readiness gates remote operations, not this quick action.
     if (m_connection->state() == Connection::State::Connected)
-        return tr("Switch...");
-    if (m_connection->attemptingConnection())
-        return m_connection->reconnectAttempts() > 0 ? tr("Stop reconnecting") : tr("Cancel connection");
+        return PrimaryActionKind::Switch;
     if (!runtime.profileLoadError.isEmpty())
-        return tr("Retry reading");
+        return PrimaryActionKind::RetryRead;
     if (runtime.targetProfileId.isEmpty() || !m_settings)
-        return tr("Choose connection...");
-    return m_connection->state() == Connection::State::Disconnected ? tr("Connect") : tr("Retry");
+        return PrimaryActionKind::ChooseProfile;
+    if (m_connection->state() == Connection::State::Disconnected)
+        return PrimaryActionKind::Connect;
+    if ((runtime.lastFailure && Connection::isAuthenticationFailure(*runtime.lastFailure))
+        || m_connection->state() == Connection::State::AuthenticationRequired)
+        return PrimaryActionKind::Reauthenticate;
+    if (runtime.lastFailure)
+    {
+        switch (*runtime.lastFailure)
+        {
+        case Connection::Failure::TLSCertificate: return PrimaryActionKind::ViewCertificate;
+        case Connection::Failure::AccessDenied:
+        case Connection::Failure::HTTP:
+        case Connection::Failure::InvalidResponse:
+        case Connection::Failure::Unsupported: return PrimaryActionKind::ViewDetails;
+        default: break;
+        }
+    }
+    return PrimaryActionKind::Retry;
+}
+
+QString Remote::ConnectionBar::primaryActionText() const
+{
+    switch (primaryActionKind())
+    {
+    case PrimaryActionKind::None: return {};
+    case PrimaryActionKind::ChooseProfile: return tr("Choose connection...");
+    case PrimaryActionKind::RetryRead: return tr("Retry reading");
+    case PrimaryActionKind::Connect: return tr("Connect");
+    case PrimaryActionKind::Retry: return tr("Retry");
+    case PrimaryActionKind::Reauthenticate: return tr("Re-authenticate…");
+    case PrimaryActionKind::ViewCertificate: return tr("View certificate problem");
+    case PrimaryActionKind::ViewDetails: return tr("View details");
+    case PrimaryActionKind::CancelAttempt: return tr("Cancel connection");
+    case PrimaryActionKind::StopReconnecting: return tr("Stop reconnecting");
+    case PrimaryActionKind::Disconnect: return tr("Disconnect");
+    case PrimaryActionKind::Switch: return tr("Switch...");
+    }
+    return {};
 }
 
 void Remote::ConnectionBar::triggerPrimaryAction()
 {
-    if (m_connection->state() == Connection::State::Connected)
-        openQuickList();
-    else if (m_connection->attemptingConnection())
-        m_connection->disconnectFromServer();
-    else if (!m_connection->runtimeState().profileLoadError.isEmpty())
+    switch (primaryActionKind())
     {
+    case PrimaryActionKind::CancelAttempt:
+    case PrimaryActionKind::StopReconnecting:
+    case PrimaryActionKind::Disconnect:
+        m_connection->disconnectFromServer();
+        break;
+    case PrimaryActionKind::ChooseProfile:
+    case PrimaryActionKind::Switch:
+        openQuickList();
+        break;
+    case PrimaryActionKind::RetryRead:
         readProfiles();
         updatePresentation();
-    }
-    else if (m_connection->runtimeState().targetProfileId.isEmpty())
-        openQuickList();
-    else if (!primaryActionText().isEmpty())
+        break;
+    case PrimaryActionKind::Connect:
+    case PrimaryActionKind::Retry:
+    case PrimaryActionKind::Reauthenticate:
         emit profileRequested(m_connection->runtimeState().targetProfileId);
+        break;
+    case PrimaryActionKind::ViewCertificate:
+    case PrimaryActionKind::ViewDetails:
+        if (!m_panel->isVisible())
+            showPanel();
+        m_panel->expandDetails();
+        break;
+    case PrimaryActionKind::None:
+        break;
+    }
+}
+
+QString Remote::ConnectionBar::failureReasonText() const
+{
+    const auto &runtime = m_connection->runtimeState();
+    if (!runtime.lastFailure)
+    {
+        return m_connection->state() == Connection::State::AuthenticationRequired
+            ? tr("Authentication required") : QString();
+    }
+    switch (*runtime.lastFailure)
+    {
+    case Connection::Failure::Transport: return tr("Server unreachable");
+    case Connection::Failure::Authentication: return tr("Authentication required");
+    case Connection::Failure::InvalidCredentials: return tr("Credentials rejected");
+    case Connection::Failure::SessionExpired: return tr("Session expired");
+    case Connection::Failure::TLSCertificate: return tr("Certificate problem");
+    case Connection::Failure::AccessDenied: return tr("Access denied");
+    case Connection::Failure::HTTP: return tr("Server error");
+    case Connection::Failure::InvalidResponse: return tr("Unexpected server response");
+    case Connection::Failure::Unsupported: return tr("Unsupported server");
+    }
+    return {};
 }
 
 // The session belongs to the profile it successfully connected to. A retained
@@ -150,8 +229,19 @@ QString Remote::ConnectionBar::statusText() const
     case Connection::State::Authenticating:
     case Connection::State::Reconnecting: return tr("Connecting");
     case Connection::State::AuthenticationRequired:
-    case Connection::State::Failed: return m_connection->runtimeState().retriesExhausted
-        ? tr("Not connected · Reconnection stopped") : tr("Not connected");
+    {
+        const QString reason = failureReasonText();
+        return reason.isEmpty() ? tr("Not connected") : tr("Not connected") + u" · "_s + reason;
+    }
+    case Connection::State::Failed:
+    {
+        QString status = m_connection->runtimeState().retriesExhausted
+            ? tr("Not connected · Reconnection stopped") : tr("Not connected");
+        const QString reason = failureReasonText();
+        if (!reason.isEmpty())
+            status += u" · "_s + reason;
+        return status;
+    }
     case Connection::State::Disconnected:
         return m_connection->runtimeState().hasProfiles == std::optional<bool>(false)
             ? tr("Not configured") : tr("Not connected");
@@ -409,8 +499,11 @@ void Remote::ConnectionBar::updateAdaptiveFields()
         if (field.allocated > 0)
         {
             field.label->setFixedWidth(field.allocated);
+            // The status must keep its leading state word visible; the brief
+            // reason may be truncated at the end on narrow layouts.
             field.label->setText(field.label->fontMetrics().elidedText(
-                field.label->property("fullText").toString(), Qt::ElideMiddle, field.allocated));
+                field.label->property("fullText").toString(),
+                field.key == u"Status" ? Qt::ElideRight : Qt::ElideMiddle, field.allocated));
         }
         field.label->setVisible(field.allocated > 0);
     }
@@ -450,7 +543,8 @@ bool Remote::ConnectionBar::eventFilter(QObject *watched, QEvent *event)
         if (watched == m_server)
             updateNameText();
         else if (auto *label = qobject_cast<QLabel *>(watched))
-            label->setText(label->fontMetrics().elidedText(label->property("fullText").toString(), Qt::ElideMiddle, label->width()));
+            label->setText(label->fontMetrics().elidedText(label->property("fullText").toString(),
+                label == m_status ? Qt::ElideRight : Qt::ElideMiddle, label->width()));
     }
     return QWidget::eventFilter(watched, event);
 }

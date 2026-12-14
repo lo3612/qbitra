@@ -240,6 +240,12 @@ Remote::Connection::Connection(QObject *parent)
     });
 }
 
+bool Remote::Connection::isAuthenticationFailure(const Failure failure)
+{
+    return (failure == Failure::Authentication) || (failure == Failure::InvalidCredentials)
+        || (failure == Failure::SessionExpired);
+}
+
 Remote::Connection::Failure Remote::Connection::Response::failure() const
 {
     if (!certificateError.isEmpty())
@@ -320,6 +326,7 @@ void Remote::Connection::connectToServer(ConnectionOptions options, const Attemp
     m_runtime.attemptKind = kind;
     m_runtime.targetProfileId = options.profileId;
     m_runtime.errorMessage.clear();
+    m_runtime.lastFailure.reset();
     m_options = std::move(options);
     const quint64 generation = m_generation;
     emit runtimeStateChanged();
@@ -343,6 +350,14 @@ void Remote::Connection::cancelRequests()
     m_pollTimer.stop();
     m_retryTimer.stop();
     m_syncInFlight = false;
+    if (!m_inFlightWrites.isEmpty())
+    {
+        // The session ended while these writes awaited a reply. The server may
+        // or may not have executed them; keep that fact instead of claiming an
+        // outcome, and never resend them automatically.
+        m_runtime.unconfirmedOperations += m_inFlightWrites.size();
+        m_inFlightWrites.clear();
+    }
     const auto replies = m_replies;
     for (QNetworkReply *reply : replies)
         reply->abort();
@@ -449,6 +464,14 @@ void Remote::Connection::reportProfileError(const QString &message)
     emit runtimeStateChanged();
 }
 
+void Remote::Connection::dismissUnconfirmedOperations()
+{
+    if (m_runtime.unconfirmedOperations == 0)
+        return;
+    m_runtime.unconfirmedOperations = 0;
+    emit runtimeStateChanged();
+}
+
 int Remote::Connection::reconnectAttempts() const
 {
     return m_reconnectAttempts;
@@ -513,7 +536,10 @@ bool Remote::Connection::setState(const State state)
     if (state != State::Connected && !setDataReady(false))
         return false;
     if (state == State::Connected || state == State::Disconnected)
+    {
         m_runtime.errorMessage.clear();
+        m_runtime.lastFailure.reset();
+    }
     const QScopedValueRollback notification(m_notificationGeneration, std::optional {generation});
     emit stateChanged(state);
     if (generation != m_generation)
@@ -555,7 +581,8 @@ void Remote::Connection::beginHandshake()
 
 QNetworkReply *Remote::Connection::request(const QString &endpoint, const bool post,
         const QMap<QString, QString> &parameters, std::function<void(Response)> callback,
-        std::unique_ptr<QHttpMultiPart> multipart, std::function<bool(QNetworkReply *)> stream)
+        std::unique_ptr<QHttpMultiPart> multipart, std::function<bool(QNetworkReply *)> stream,
+        const quint64 writeRequestID)
 {
     auto networkRequest = buildRequest(m_options.baseUrl, endpoint);
     if (!networkRequest)
@@ -589,6 +616,8 @@ QNetworkReply *Remote::Connection::request(const QString &endpoint, const bool p
     }
     const quint64 generation = m_generation;
     m_replies.insert(reply);
+    if (writeRequestID)
+        m_inFlightWrites.insert(writeRequestID);
     const auto certificateErrors = std::make_shared<QStringList>();
     connect(reply, &QNetworkReply::sslErrors, reply, [certificateErrors](const QList<QSslError> &errors)
     {
@@ -628,7 +657,7 @@ QNetworkReply *Remote::Connection::request(const QString &endpoint, const bool p
         });
     }
     connect(reply, &QNetworkReply::finished, this, [this, reply, generation, certificateErrors, timedOut,
-        timeout, callback = std::move(callback), stream = std::move(stream)]
+        timeout, callback = std::move(callback), stream = std::move(stream), writeRequestID]
     {
         timeout->stop();
         int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
@@ -646,6 +675,13 @@ QNetworkReply *Remote::Connection::request(const QString &endpoint, const bool p
             reply->errorString(), *timedOut, m_state == State::Connected};
         m_replies.remove(reply);
         reply->deleteLater();
+        const bool writeUnsettled = writeRequestID && m_inFlightWrites.remove(writeRequestID)
+            && (status == 0) && certificateError.isEmpty();
+        if (writeUnsettled && (generation == m_generation))
+        {
+            ++m_runtime.unconfirmedOperations;
+            emit runtimeStateChanged();
+        }
         if (generation == m_generation)
             callback(response);
     });
@@ -762,6 +798,7 @@ void Remote::Connection::fail(const Failure failure, const QString &message)
     cancelRequests();
     const Failure reportedFailure = (failure == Failure::Authentication && (m_state == State::Connected))
         ? Failure::SessionExpired : failure;
+    m_runtime.lastFailure = reportedFailure;
     const bool autoReconnect = (reportedFailure == Failure::Transport) && m_options.autoReconnect;
     if (autoReconnect && (m_reconnectAttempts < m_options.maxReconnectAttempts))
     {
@@ -774,9 +811,7 @@ void Remote::Connection::fail(const Failure failure, const QString &message)
     else
     {
         m_runtime.retriesExhausted = autoReconnect && m_reconnectAttempts > 0;
-        const bool authenticationRequired = (reportedFailure == Failure::Authentication)
-            || (reportedFailure == Failure::InvalidCredentials) || (reportedFailure == Failure::SessionExpired);
-        if (!setState(authenticationRequired ? State::AuthenticationRequired : State::Failed))
+        if (!setState(isAuthenticationFailure(reportedFailure) ? State::AuthenticationRequired : State::Failed))
             return;
     }
     const QScopedValueRollback notification(m_notificationGeneration, std::optional {m_generation});
@@ -935,19 +970,22 @@ void Remote::Connection::sendCommand(const quint64 requestID, const QString &end
         else
         {
             const Failure failure = response.failure();
-            emit commandFailed(requestID, failure, response.failureMessage(
-                tr("The command failed; it was not retried. Refresh the server state before repeating it.")));
+            const QString message = response.failureMessage(
+                tr("The command failed; it was not retried. Refresh the server state before repeating it."));
+            const bool unconfirmed = (response.status == 0) && response.certificateError.isEmpty();
+            emit commandFailed(requestID, failure, unconfirmed
+                ? tr("%1 The command result is unconfirmed; verify it after the connection recovers.").arg(message)
+                : message);
             if (generation != m_generation)
                 return;
             if (failure == Failure::TLSCertificate)
-                fail(failure, response.failureMessage(
-                    tr("The command failed; it was not retried. Refresh the server state before repeating it.")));
+                fail(failure, message);
             else if (failure == Failure::Authentication)
                 fail(failure, tr("The session has expired. Reconnect to authenticate."));
             else
                 refresh();
         }
-    }, std::move(multipart));
+    }, std::move(multipart), {}, requestID);
 }
 
 std::optional<QString> Remote::Connection::normalizedPeerEndpoint(const QString &endpoint)
@@ -1007,14 +1045,17 @@ quint64 Remote::Connection::addPeers(const QString &torrentID, const QStringList
         else
         {
             const Failure failure = response.failure();
-            emit commandFailed(requestID, failure, response.failureMessage(
-                tr("The command failed; it was not retried. Refresh the server state before repeating it.")));
+            const QString message = response.failureMessage(
+                tr("The command failed; it was not retried. Refresh the server state before repeating it."));
+            const bool unconfirmed = (response.status == 0) && response.certificateError.isEmpty();
+            emit commandFailed(requestID, failure, unconfirmed
+                ? tr("%1 The command result is unconfirmed; verify it after the connection recovers.").arg(message)
+                : message);
             if (generation != m_generation)
                 return;
             if (failure == Failure::TLSCertificate)
             {
-                fail(failure, response.failureMessage(
-                    tr("The command failed; it was not retried. Refresh the server state before repeating it.")));
+                fail(failure, message);
                 return;
             }
             if (failure == Failure::Authentication)
@@ -1025,7 +1066,7 @@ quint64 Remote::Connection::addPeers(const QString &torrentID, const QStringList
         }
         if (generation == m_generation)
             refresh();
-    });
+    }, {}, {}, requestID);
     return requestID;
 }
 
@@ -1488,7 +1529,7 @@ void Remote::Connection::sendLegacyURLAdd(const quint64 requestID, const QString
                 tr("The add request failed and was not retried. Check the remote task list before submitting again.")));
         if (generation == m_generation)
             refresh();
-    });
+    }, {}, {}, requestID);
 }
 
 void Remote::Connection::sendTorrentAdd(const quint64 requestID, const QString &endpoint, std::unique_ptr<QHttpMultiPart> multipart,
@@ -1560,7 +1601,7 @@ void Remote::Connection::sendTorrentAdd(const quint64 requestID, const QString &
         // Reconcile accepted, asynchronous and possibly partial outcomes without replaying a write.
         if (generation == m_generation)
             refresh();
-    }, std::move(multipart));
+    }, std::move(multipart), {}, requestID);
 }
 
 quint64 Remote::Connection::readPreferences()

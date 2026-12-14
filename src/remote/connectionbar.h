@@ -59,6 +59,23 @@ namespace Remote
         void changeEvent(QEvent *event) override;
 
     private:
+        enum class PrimaryActionKind
+        {
+            None,
+            ChooseProfile,
+            RetryRead,
+            Connect,
+            Retry,
+            Reauthenticate,
+            ViewCertificate,
+            ViewDetails,
+            CancelAttempt,
+            StopReconnecting,
+            Disconnect,
+            Switch
+        };
+        PrimaryActionKind primaryActionKind() const;
+        QString failureReasonText() const;
         QList<ServerProfile> readProfiles();
         void populateQuickList();
         void refreshQuickList();

@@ -65,6 +65,8 @@ Remote::ConnectionPanel::ConnectionPanel(ConnectionBar *bar, Connection *connect
     , m_dataStatus {panelValue(this)}
     , m_lastSync {panelValue(this)}
     , m_error {panelValue(this)}
+    , m_advice {panelValue(this)}
+    , m_unconfirmed {panelValue(this)}
     , m_details {new QToolButton(this)}
     , m_detailsBody {new QWidget(this)}
     , m_transport {panelValue(m_detailsBody)}
@@ -77,6 +79,7 @@ Remote::ConnectionPanel::ConnectionPanel(ConnectionBar *bar, Connection *connect
     , m_problem {panelValue(m_detailsBody)}
     , m_retryRead {new QPushButton(tr("Retry reading"), this)}
     , m_primary {new QPushButton(this)}
+    , m_dismissUnconfirmed {new QPushButton(tr("Dismiss"), this)}
     , m_manage {new QPushButton(tr("Manage connections..."), this)}
     , m_copyAddress {new QPushButton(tr("Copy address"), this)}
     , m_copyDiagnostics {new QPushButton(tr("Copy diagnostic info"), this)}
@@ -134,6 +137,15 @@ Remote::ConnectionPanel::ConnectionPanel(ConnectionBar *bar, Connection *connect
     layout->addWidget(m_retryRead);
     m_retryRead->setAutoDefault(false);
     connect(m_retryRead, &QPushButton::clicked, this, &ConnectionPanel::retryReadRequested);
+    m_advice->setWordWrap(true);
+    layout->addWidget(m_advice);
+    m_unconfirmed->setWordWrap(true);
+    auto *unconfirmedRow = new QHBoxLayout;
+    unconfirmedRow->setContentsMargins(0, 0, 0, 0);
+    unconfirmedRow->addWidget(m_unconfirmed, 1);
+    unconfirmedRow->addWidget(m_dismissUnconfirmed);
+    layout->addLayout(unconfirmedRow);
+    connect(m_dismissUnconfirmed, &QPushButton::clicked, m_connection, &Connection::dismissUnconfirmedOperations);
     layout->addWidget(m_primary);
     connect(m_primary, &QPushButton::clicked, this, &ConnectionPanel::primaryRequested);
 
@@ -189,7 +201,7 @@ Remote::ConnectionPanel::ConnectionPanel(ConnectionBar *bar, Connection *connect
     m_detailsBody->setVisible(false);
     layout->addWidget(m_detailsBody);
 
-    for (auto *button : {m_primary, m_manage, m_copyAddress, m_copyDiagnostics, m_disconnect, m_close})
+    for (auto *button : {m_primary, m_manage, m_copyAddress, m_copyDiagnostics, m_disconnect, m_close, m_dismissUnconfirmed})
         button->setAutoDefault(false);
     setTabOrder(m_close, m_primary);
     setTabOrder(m_primary, m_manage);
@@ -243,8 +255,17 @@ void Remote::ConnectionPanel::refresh()
     m_lastSync->setText(synchronized);
     m_detailsLastSync->setText(synchronized);
     const QString error = technicalErrorText();
+    const QString advice = adviceText();
     m_error->setText(error);
     m_error->setVisible(!error.isEmpty());
+    m_advice->setText(advice);
+    m_advice->setVisible(!advice.isEmpty());
+    const bool unconfirmed = m_connection->runtimeState().unconfirmedOperations > 0;
+    m_unconfirmed->setText(unconfirmed
+        ? tr("Operation result unconfirmed — check it after the connection recovers.") : QString());
+    m_unconfirmed->setVisible(unconfirmed);
+    m_dismissUnconfirmed->setVisible(unconfirmed);
+    m_dismissUnconfirmed->setAutoDefault(false);
     m_problemTitle->setVisible(!error.isEmpty());
     m_problem->setVisible(!error.isEmpty());
     m_problem->setText(error);
@@ -359,6 +380,26 @@ void Remote::ConnectionPanel::dismiss()
     hide();
 }
 
+QString Remote::ConnectionPanel::adviceText() const
+{
+    const auto failure = m_connection->runtimeState().lastFailure;
+    if (!failure || m_connection->attemptingConnection())
+        return {};
+    if (*failure == Connection::Failure::TLSCertificate)
+        return tr("Check the host name, server certificate chain and your system's certificate trust settings.");
+    if (Connection::isAuthenticationFailure(*failure))
+        return tr("Re-authenticate to enter updated credentials for this connection.");
+    if (*failure == Connection::Failure::Transport)
+        return tr("Check the server address and network before retrying.");
+    return tr("Check the connection settings in Manage connections or select another server.");
+}
+
+void Remote::ConnectionPanel::expandDetails()
+{
+    m_details->setChecked(true);
+    m_details->setFocus();
+}
+
 bool Remote::ConnectionPanel::detailsExpanded() const
 {
     return m_details->isChecked();
@@ -427,6 +468,8 @@ void Remote::ConnectionPanel::copyDiagnostics()
     const QString error = technicalErrorText();
     if (!error.isEmpty())
         lines.append(tr("Problem: %1").arg(error));
+    if (m_connection->runtimeState().unconfirmedOperations > 0)
+        lines.append(tr("Operation result unconfirmed — check it after the connection recovers."));
     QApplication::clipboard()->setText(Remote::redactSensitiveInfo(lines.join(u'\n')));
 }
 

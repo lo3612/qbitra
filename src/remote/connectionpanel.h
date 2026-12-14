@@ -32,6 +32,7 @@ namespace Remote
         void refresh();
         void showNear(const QRect &anchorGlobal, QWidget *anchorWidget = nullptr);
         void dismiss();
+        void expandDetails();
         bool detailsExpanded() const;
 
     signals:
@@ -55,6 +56,7 @@ namespace Remote
         QString lastSyncText() const;
         QString incomingStatusText() const;
         QString technicalErrorText() const;
+        QString adviceText() const;
 
         ConnectionBar *m_bar;
         Connection *m_connection;
@@ -66,6 +68,8 @@ namespace Remote
         QLabel *m_dataStatus;
         QLabel *m_lastSync;
         QLabel *m_error;
+        QLabel *m_advice;
+        QLabel *m_unconfirmed;
         QToolButton *m_details;
         QWidget *m_detailsBody;
         QLabel *m_transport;
@@ -78,6 +82,7 @@ namespace Remote
         QLabel *m_problem;
         QPushButton *m_retryRead;
         QPushButton *m_primary;
+        QPushButton *m_dismissUnconfirmed;
         QPushButton *m_manage;
         QPushButton *m_copyAddress;
         QPushButton *m_copyDiagnostics;
