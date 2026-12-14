@@ -799,7 +799,7 @@ private slots:
         connection.connectToServer(options);
         auto *bar = window.findChild<Remote::ConnectionBar *>();
         QVERIFY(bar);
-        QTRY_VERIFY(connection.state() == Remote::Connection::State::Failed);
+        QTRY_VERIFY(showsMessage(*bar, u"Not connected"));
         QTRY_VERIFY(buttonNamed(*bar, u"Version fixture"));
         QString barText;
         for (const auto *label : bar->findChildren<QLabel *>())
@@ -812,10 +812,10 @@ private slots:
         QVERIFY(!barText.contains(u"v5.3.0"));
 
         QTest::mouseClick(buttonNamed(*bar, u"Version fixture"), Qt::LeftButton);
-        auto *panel = window.findChild<QWidget *>(u"connectionPanel"_s);
-        QVERIFY(panel && panel->isVisible());
-        auto *details = buttonNamed(*panel, u"Technical details");
+        auto *details = buttonNamed(window, u"Technical details");
         QVERIFY(details);
+        auto *panel = details->parentWidget();
+        QVERIFY(panel && panel->isVisible());
         if (!details->isChecked())
             QTest::mouseClick(details, Qt::LeftButton);
         QTRY_VERIFY(details->isChecked());
