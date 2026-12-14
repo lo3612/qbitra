@@ -98,21 +98,34 @@ namespace Remote
         };
         Q_ENUM(Failure)
 
+        enum class AttemptKind { Initial, Retry, Switch };
+
         struct RuntimeState
         {
             QString targetProfileId;
             QString errorMessage;
             std::optional<bool> hasProfiles;
             QString profileLoadError;
+            AttemptKind attemptKind = AttemptKind::Initial;
+            bool retriesExhausted = false;
+            bool preparingProfile = false;
+            bool initialSyncCompleted = false;
         };
 
         const RuntimeState &runtimeState() const;
         void updateProfileAvailability(std::optional<bool> hasProfiles, const QString &error = {});
 
         explicit Connection(QObject *parent = nullptr);
-        void connectToServer(ConnectionOptions options);
+        void connectToServer(ConnectionOptions options, AttemptKind kind = AttemptKind::Initial);
         void disconnectFromServer();
         State state() const;
+        bool attemptingConnection() const;
+        // A direct Qt slot can replace the session before other slots receive
+        // the same notification. Ignore the rest of that old delivery.
+        bool currentNotification() const;
+        bool reserveProfile();
+        void releaseProfile();
+        void reportProfileError(const QString &message);
         int reconnectAttempts() const;
         int maxReconnectAttempts() const;
         QString serverDisplayName() const;
@@ -189,7 +202,8 @@ namespace Remote
             QString failureMessage(const QString &fallback) const;
         };
 
-        void setState(State state);
+        // False when a direct signal handler canceled or replaced this generation.
+        bool setState(State state);
         void cancelRequests();
         void beginHandshake();
         void readApplicationVersion();
@@ -226,6 +240,7 @@ namespace Remote
         State m_state = State::Disconnected;
         APIFamily m_family = APIFamily::V2;
         quint64 m_generation = 0;
+        std::optional<quint64> m_notificationGeneration;
         quint64 m_nextCommandID = 0;
         int m_retryDelayMs = 1000;
         int m_reconnectAttempts = 0;

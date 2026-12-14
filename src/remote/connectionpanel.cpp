@@ -75,6 +75,7 @@ Remote::ConnectionPanel::ConnectionPanel(ConnectionBar *bar, Connection *connect
     , m_detailsLastSync {panelValue(m_detailsBody)}
     , m_problemTitle {panelTitle(m_detailsBody, tr("Problem:"))}
     , m_problem {panelValue(m_detailsBody)}
+    , m_primary {new QPushButton(this)}
     , m_manage {new QPushButton(tr("Manage connections..."), this)}
     , m_copyAddress {new QPushButton(tr("Copy address"), this)}
     , m_copyDiagnostics {new QPushButton(tr("Copy diagnostic info"), this)}
@@ -129,6 +130,8 @@ Remote::ConnectionPanel::ConnectionPanel(ConnectionBar *bar, Connection *connect
     layout->addLayout(facts);
     m_error->setObjectName(u"connectionPanelError"_s);
     layout->addWidget(m_error);
+    layout->addWidget(m_primary);
+    connect(m_primary, &QPushButton::clicked, this, &ConnectionPanel::primaryRequested);
 
     auto *secondary = new QHBoxLayout;
     secondary->setContentsMargins(0, 0, 0, 0);
@@ -174,9 +177,10 @@ Remote::ConnectionPanel::ConnectionPanel(ConnectionBar *bar, Connection *connect
     m_detailsBody->setVisible(false);
     layout->addWidget(m_detailsBody);
 
-    for (auto *button : {m_manage, m_copyAddress, m_copyDiagnostics, m_disconnect, m_close})
+    for (auto *button : {m_primary, m_manage, m_copyAddress, m_copyDiagnostics, m_disconnect, m_close})
         button->setAutoDefault(false);
-    setTabOrder(m_close, m_manage);
+    setTabOrder(m_close, m_primary);
+    setTabOrder(m_primary, m_manage);
     setTabOrder(m_manage, m_copyAddress);
     setTabOrder(m_copyAddress, m_copyDiagnostics);
     setTabOrder(m_copyDiagnostics, m_disconnect);
@@ -209,7 +213,16 @@ void Remote::ConnectionPanel::refresh()
     const QString endpoint = endpointText();
     m_endpoint->setText(endpoint.isEmpty() ? tr("No address available") : endpoint);
     m_endpoint->setToolTip(endpoint);
-    m_status->setText(m_bar->statusText());
+    QString status = m_bar->statusText();
+    if (m_connection->attemptingConnection() && !m_connection->reconnectAttempts())
+    {
+        const auto kind = m_connection->runtimeState().attemptKind;
+        if (kind == Connection::AttemptKind::Switch)
+            status += tr(" · Switching server");
+        else if (kind == Connection::AttemptKind::Retry)
+            status += tr(" · Retrying");
+    }
+    m_status->setText(status);
     m_dataStatus->setText(dataStatusText());
     const QString synchronized = lastSyncText();
     m_lastSync->setText(synchronized);
@@ -220,7 +233,7 @@ void Remote::ConnectionPanel::refresh()
     m_problemTitle->setVisible(!error.isEmpty());
     m_problem->setVisible(!error.isEmpty());
     m_problem->setText(error);
-    const QUrl url = m_connection->serverUrl();
+    const QUrl url = m_bar->displayEndpoint();
     const bool hasTransport = url.isValid() && !url.scheme().isEmpty();
     m_transport->setText(!hasTransport ? tr("N/A")
         : (url.scheme() == u"https" ? tr("HTTPS (TLS)") : tr("HTTP (unencrypted)")));
@@ -233,14 +246,16 @@ void Remote::ConnectionPanel::refresh()
     // UI language uses non-Latin numerals.
     m_interval->setText(tr("%1 ms").arg(QString::number(m_connection->synchronizationIntervalMs())));
     m_copyAddress->setEnabled(!endpoint.isEmpty());
-    const bool disconnected = m_connection->state() == Connection::State::Disconnected;
-    m_disconnect->setVisible(!disconnected);
-    m_disconnect->setEnabled(!disconnected);
+    m_primary->setText(m_bar->primaryActionText());
+    m_primary->setVisible(!m_primary->text().isEmpty());
+    m_disconnect->setVisible(m_connection->state() == Connection::State::Connected);
+    if (isVisible())
+        reposition();
 }
 
 QString Remote::ConnectionPanel::endpointText() const
 {
-    return Remote::filteredEndpoint(m_connection->serverUrl());
+    return Remote::filteredEndpoint(m_bar->displayEndpoint());
 }
 
 QString Remote::ConnectionPanel::dataStatusText() const

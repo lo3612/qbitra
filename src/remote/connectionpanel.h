@@ -35,6 +35,7 @@ namespace Remote
         bool detailsExpanded() const;
 
     signals:
+        void primaryRequested();
         void manageRequested();
         void disconnectRequested();
 
@@ -73,6 +74,7 @@ namespace Remote
         QLabel *m_detailsLastSync;
         QLabel *m_problemTitle;
         QLabel *m_problem;
+        QPushButton *m_primary;
         QPushButton *m_manage;
         QPushButton *m_copyAddress;
         QPushButton *m_copyDiagnostics;

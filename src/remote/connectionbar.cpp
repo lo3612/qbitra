@@ -14,6 +14,7 @@
 #include <QLocale>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QResizeEvent>
 #include <QSet>
 #include <QSettings>
@@ -67,6 +68,7 @@ Remote::ConnectionBar::ConnectionBar(Connection *connection, QSettings *settings
     , m_settings {settings}
     , m_panel {nullptr}
     , m_server {new QToolButton(this)}
+    , m_primary {new QPushButton(this)}
     , m_address {new QLabel(this)}
     , m_status {new QLabel(this)}
     , m_version {new QLabel(this)}
@@ -85,6 +87,8 @@ Remote::ConnectionBar::ConnectionBar(Connection *connection, QSettings *settings
     connect(servers, &QMenu::aboutToShow, this, &ConnectionBar::showConnections);
     connect(m_server, &QToolButton::clicked, this, &ConnectionBar::showPanel);
     m_panel = new ConnectionPanel(this, connection, window());
+    connect(m_primary, &QPushButton::clicked, this, &ConnectionBar::triggerPrimaryAction);
+    connect(m_panel, &ConnectionPanel::primaryRequested, this, &ConnectionBar::triggerPrimaryAction);
     connect(m_panel, &ConnectionPanel::manageRequested, this, &ConnectionBar::manageRequested);
     connect(m_panel, &ConnectionPanel::disconnectRequested, m_connection, &Connection::disconnectFromServer);
     m_status->setObjectName(u"remoteServerIdentity"_s);
@@ -113,10 +117,32 @@ Remote::ConnectionBar::ConnectionBar(Connection *connection, QSettings *settings
     });
     connect(connection, &Connection::synchronized, this, [this]
     {
+        if (!m_connection->currentNotification())
+            return;
         m_lastSync = QDateTime::currentDateTimeUtc();
         updatePresentation();
     });
     updatePresentation();
+}
+
+QString Remote::ConnectionBar::primaryActionText() const
+{
+    if (m_connection->attemptingConnection())
+        return m_connection->reconnectAttempts() > 0 ? tr("Stop reconnecting") : tr("Cancel connection");
+    const auto &runtime = m_connection->runtimeState();
+    if (runtime.preparingProfile || m_connection->state() == Connection::State::Connected || runtime.targetProfileId.isEmpty()
+        || !m_settings || !runtime.profileLoadError.isEmpty()
+        || !ServerProfileRepository(m_settings).profile(runtime.targetProfileId))
+        return {};
+    return m_connection->state() == Connection::State::Disconnected ? tr("Connect") : tr("Retry");
+}
+
+void Remote::ConnectionBar::triggerPrimaryAction()
+{
+    if (m_connection->attemptingConnection())
+        m_connection->disconnectFromServer();
+    else if (!primaryActionText().isEmpty())
+        emit profileRequested(m_connection->runtimeState().targetProfileId);
 }
 
 QString Remote::ConnectionBar::statusText() const
@@ -128,7 +154,8 @@ QString Remote::ConnectionBar::statusText() const
     case Connection::State::Authenticating:
     case Connection::State::Reconnecting: return tr("Connecting");
     case Connection::State::AuthenticationRequired:
-    case Connection::State::Failed: return tr("Not connected");
+    case Connection::State::Failed: return m_connection->runtimeState().retriesExhausted
+        ? tr("Not connected · Reconnection stopped") : tr("Not connected");
     case Connection::State::Disconnected:
         return m_connection->runtimeState().hasProfiles == std::optional<bool>(false)
             ? tr("Not configured") : tr("Not connected");
@@ -165,6 +192,16 @@ QDateTime Remote::ConnectionBar::lastSynchronized() const
     return m_lastSync;
 }
 
+QUrl Remote::ConnectionBar::displayEndpoint() const
+{
+    if (m_connection->state() == Connection::State::Disconnected && m_settings)
+    {
+        const auto profile = ServerProfileRepository(m_settings).profile(m_connection->runtimeState().targetProfileId);
+        return profile ? QUrl(serverProfileEndpoint(*profile)) : QUrl();
+    }
+    return m_connection->serverUrl();
+}
+
 bool Remote::ConnectionBar::detailedTitle() const
 {
     return m_settings && m_settings->value(u"GUI/ConnectionBar/DetailedTitle"_s, false).toBool();
@@ -190,6 +227,8 @@ void Remote::ConnectionBar::updatePresentation()
         m_lastAddress = Remote::filteredEndpoint(m_connection->serverUrl());
         m_lastName = m_connection->serverDisplayName();
     }
+    m_primary->setText(primaryActionText());
+    m_primary->setVisible(!m_primary->text().isEmpty());
     const QString iconName = connectionIconName(m_connection);
     if (m_iconName != iconName)
     {
@@ -247,6 +286,7 @@ void Remote::ConnectionBar::updatePresentation()
             if (fields.contains(key))
                 m_layout->addWidget(fields.value(key));
         }
+        m_layout->addWidget(m_primary);
         m_layout->addStretch(1);
     }
     const bool compact = m_settings && m_settings->value(u"GUI/ConnectionBar/Compact"_s, false).toBool();
@@ -259,8 +299,10 @@ void Remote::ConnectionBar::updatePresentation()
 
 QSize Remote::ConnectionBar::minimumSizeHint() const
 {
-    return {(std::max)(m_nameIconWidth, style()->pixelMetric(QStyle::PM_SmallIconSize) + 12),
-        m_server->sizeHint().height()};
+    const auto action = m_primary->isHidden() ? QSize(0, 0) : m_primary->sizeHint();
+    return {(std::max)(m_nameIconWidth, style()->pixelMetric(QStyle::PM_SmallIconSize) + 12)
+        + action.width() + (action.width() ? m_layout->spacing() : 0),
+        (std::max)(m_server->sizeHint().height(), action.height())};
 }
 
 QSize Remote::ConnectionBar::sizeHint() const
@@ -324,7 +366,7 @@ void Remote::ConnectionBar::updateAdaptiveFields()
     const int spacing = m_layout->spacing();
     const int iconWidth = (std::max)(m_nameIconWidth, style()->pixelMetric(QStyle::PM_SmallIconSize) + 12);
     int nameWidth = iconWidth;
-    int used = iconWidth;
+    int used = minimumSizeHint().width();
     // Keep a readable connection status before adding optional information.
     for (auto &field : fields)
     {
@@ -418,7 +460,12 @@ void Remote::ConnectionBar::showConnections()
         {
             auto *action = menu->addAction(Remote::redactSensitiveInfo(profile.name));
             action->setToolTip(Remote::redactSensitiveInfo(serverProfileEndpoint(profile)));
-            connect(action, &QAction::triggered, this, [this, id = profile.id] { emit profileRequested(id); });
+            action->setEnabled(!m_connection->attemptingConnection() && !m_connection->runtimeState().preparingProfile);
+            connect(action, &QAction::triggered, this, [this, id = profile.id]
+            {
+                if (!m_connection->attemptingConnection() && !m_connection->runtimeState().preparingProfile)
+                    emit profileRequested(id);
+            });
         }
         if (!repository.profiles().isEmpty()) menu->addSeparator();
     }
@@ -435,7 +482,7 @@ void Remote::ConnectionBar::showConnections()
         });
     }
     auto *disconnect = menu->addAction(tr("Disconnect"));
-    disconnect->setEnabled(!disconnected);
+    disconnect->setEnabled(m_connection->state() == Connection::State::Connected);
     connect(disconnect, &QAction::triggered, m_connection, &Connection::disconnectFromServer);
 }
 

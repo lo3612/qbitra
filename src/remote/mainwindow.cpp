@@ -251,7 +251,10 @@ Remote::MainWindow::MainWindow(Connection *connection, QWidget *parent, QSetting
         }
         updateActions();
         updateStatus();
-        if (state == Connection::State::Connected)
+    });
+    connect(connection, &Connection::synchronized, this, [this]
+    {
+        if (!m_queuedExternalTorrents.isEmpty())
             QTimer::singleShot(0, this, &MainWindow::openQueuedTorrents);
     });
     connect(connection, &Connection::sessionReset, this, [this]
@@ -275,7 +278,8 @@ Remote::MainWindow::MainWindow(Connection *connection, QWidget *parent, QSetting
     });
     connect(connection, &Connection::errorOccurred, this, [this](Connection::Failure, const QString &message)
     {
-        statusBar()->showMessage(redactSensitiveInfo(message));
+        if (m_connection->currentNotification())
+            statusBar()->showMessage(redactSensitiveInfo(message));
     });
     connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, [this]
     {
@@ -2365,7 +2369,7 @@ void Remote::MainWindow::queueExternalTorrents(const QStringList &sources)
 
 void Remote::MainWindow::openQueuedTorrents()
 {
-    if (m_uiLocked || m_addTorrentDialog || (m_connection->state() != Connection::State::Connected)
+    if (m_uiLocked || m_addTorrentDialog || !m_connection->runtimeState().initialSyncCompleted
         || m_queuedExternalTorrents.isEmpty())
         return;
     const bool files = isLocalTorrent(m_queuedExternalTorrents.first());
