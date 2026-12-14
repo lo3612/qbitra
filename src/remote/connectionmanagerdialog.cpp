@@ -822,10 +822,11 @@ void Remote::ConnectionManagerDialog::updateSelection()
     m_remove->setEnabled(selected && !busy);
     m_default->setEnabled(selected && !busy && !profile->isDefault);
     m_connect->setEnabled(m_attempt || externalAttempt || (selected && !busy));
-    const bool active = selectedActive && (state == Connection::State::Connected);
+    const bool active = selectedActive && m_connection->dataReady();
     const bool needsReconnect = profile && (m_profileRequiringReconnect == profile->id);
     const bool needsReauthentication = profile && m_reauthenticationErrors.contains(profile->id);
-    m_connect->setText((m_attempt || externalAttempt) && m_connection->reconnectAttempts() > 0 ? tr("Stop reconnecting")
+    m_connect->setText((m_attempt || externalAttempt) && state == Connection::State::Connected ? tr("Disconnect")
+        : (m_attempt || externalAttempt) && m_connection->reconnectAttempts() > 0 ? tr("Stop reconnecting")
         : m_attempt || externalAttempt ? tr("Cancel connection") : needsReauthentication ? tr("Re-authenticate")
         : needsReconnect ? tr("Reconnect") : active ? tr("Use connection") : tr("Connect"));
     m_add->setDefault(empty && !busy);
@@ -888,6 +889,11 @@ void Remote::ConnectionManagerDialog::refreshStatus()
             const auto &error = m_connection->runtimeState().errorMessage;
             connectionStatus = error.isEmpty() ? m_connectionStatus : error;
             connectionStatus += u'\n' + tr("Connection profile: %1").arg(target);
+        }
+        else if (m_connection->state() == Connection::State::Connected)
+        {
+            connectionStatus = m_connectionStatus;
+            connectionStatus += u'\n' + tr("Connection profile: %1").arg(m_connection->serverDisplayName());
         }
         else if (feedback)
             connectionStatus = feedback->message;
@@ -1079,7 +1085,7 @@ void Remote::ConnectionManagerDialog::connectProfile(const bool reauthenticate, 
     if (!selected || selected->id != selectedId || (reauthenticate && !m_reauthenticationErrors.contains(selectedId)))
         return;
     auto profile = *selected;
-    if ((m_connection->state() == Connection::State::Connected) && (m_activeProfileId == profile.id)
+    if (m_connection->dataReady() && (m_activeProfileId == profile.id)
         && (m_profileRequiringReconnect != profile.id))
     {
         if (!inlineParent)
@@ -1112,8 +1118,9 @@ void Remote::ConnectionManagerDialog::connectProfile(const bool reauthenticate, 
     const bool retrying = m_connection->runtimeState().targetProfileId == profile.id
         && (m_connection->state() == Connection::State::Failed
             || m_connection->state() == Connection::State::AuthenticationRequired);
-    // Even two profiles on the same endpoint have distinct session ownership.
-    if (m_connection->state() != Connection::State::Disconnected)
+    // Let the connection layer decide cache ownership. A retry of the same
+    // profile, endpoint and identity keeps its view; a switch never does.
+    if (!m_connection->canResumeSession(options))
         m_connection->disconnectFromServer();
     m_attempt = ConnectionAttempt {std::move(profile), std::move(enteredCredential), tr("Connecting…"),
         inlineParent != nullptr, switching, usedSavedCredential || reauthenticate};
@@ -1163,7 +1170,8 @@ void Remote::ConnectionManagerDialog::updateConnectionState(const Connection::St
     case Connection::State::Connected:
     {
         const auto profile = m_repository.profile(m_activeProfileId);
-        status = m_attempt ? tr("Synchronizing…")
+        status = !m_connection->dataReady() ? tr("Connected · Synchronizing…")
+            : m_attempt ? tr("Synchronizing…")
             : profile ? tr("Connected to %1.").arg(profile->name) : tr("Connected and synchronized.");
         break;
     }
@@ -1230,7 +1238,16 @@ void Remote::ConnectionManagerDialog::onSynchronized()
         return;
     const auto attempt = std::exchange(m_attempt, std::nullopt);
     if (!attempt)
+    {
+        // An observing manager must follow shared readiness without accepting
+        // itself or writing recent/credentials for someone else's attempt.
+        if (m_connection->dataReady())
+        {
+            m_connectionStatus = tr("Connected and synchronized.");
+            updateSelection();
+        }
         return;
+    }
     m_activeProfile = attempt->profile;
     m_activeProfileId = attempt->profile.id;
     m_reauthenticationErrors.remove(m_activeProfileId);
@@ -1257,7 +1274,7 @@ void Remote::ConnectionManagerDialog::onSynchronized()
         else
             showError(warnings.join(u"\n\n"_s));
     }
-    if (!attempt->inlineAttempt && (m_connection->state() == Connection::State::Connected) && (m_activeProfileId == connectedProfileId))
+    if (!attempt->inlineAttempt && m_connection->dataReady() && (m_activeProfileId == connectedProfileId))
         accept();
 }
 void Remote::ConnectionManagerDialog::showError(const QString &message)
