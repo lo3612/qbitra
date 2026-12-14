@@ -232,9 +232,9 @@ Remote::RSSRulesDialog::RSSRulesDialog(Connection *connection, QWidget *parent)
     connect(m_list, &QListWidget::currentRowChanged, this, &RSSRulesDialog::updateControls);
     connect(m_list, &QListWidget::itemDoubleClicked, this, [this] { editRule(EditMode::Existing); });
     connect(m_connection, &Connection::sessionReset, this, &RSSRulesDialog::invalidateSession);
-    connect(m_connection, &Connection::stateChanged, this, [this](const Connection::State state)
+    connect(m_connection, &Connection::dataReadyChanged, this, [this](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
             invalidateSession();
         updateControls();
     });
@@ -346,7 +346,7 @@ Remote::RSSRulesDialog::RSSRulesDialog(Connection *connection, QWidget *parent)
 
 bool Remote::RSSRulesDialog::available() const
 {
-    return (m_connection->state() == Connection::State::Connected) && m_connection->profile()
+    return (m_connection->dataReady()) && m_connection->profile()
         && m_connection->profile()->supports(Feature::RSS);
 }
 

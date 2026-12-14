@@ -31,6 +31,7 @@
 #include <QTest>
 #include <QTimer>
 #include <QToolButton>
+#include <QTreeView>
 #include <QTranslator>
 #include <QUuid>
 
@@ -58,10 +59,13 @@ public:
     bool timeoutVersion = false;
     bool versionForbiddenUntilLogin = false;
     bool loggedIn = false;
+    bool emptyLoginReply = false;
     QByteArray requiredLoginSecret;
     QByteArray requiredApiKey;
     int requestCount = 0;
     int syncRequestCount = 0;
+    int taskPosts = 0;
+    QByteArray syncBody = R"({"rid":1,"full_update":true,"torrents":{},"server_state":{}})";
     int versionRequests = 0;
     int syncDelayMs = 0;
     bool holdSync = false;
@@ -93,6 +97,7 @@ public:
                     if (sync)
                         ++syncRequestCount;
                     const bool login = path == "/api/v2/auth/login";
+                    if (input.startsWith("POST ") && !login) ++taskPosts;
                     if ((version && failVersion) || (sync && failSync))
                     {
                         socket->abort();
@@ -124,9 +129,10 @@ public:
                         status = "401 Unauthorized";
                         body = "Unauthorized";
                     }
+                    else if (login && emptyLoginReply) status = "204 No Content";
                     else if (version) body = "v5.3.0";
                     else if (path == "/api/v2/app/webapiVersion") body = "2.16.2";
-                    else if (sync) body = R"({"rid":1,"full_update":true,"torrents":{},"server_state":{}})";
+                    else if (sync) body = syncBody;
                     else body = "Ok.";
                     if (rejectAuthentication)
                         status = "403 Forbidden";
@@ -257,6 +263,29 @@ static QPushButton *visibleButtonNamed(const QWidget &widget, const QStringView 
     return nullptr;
 }
 
+static QAction *actionNamed(const QWidget &widget, const QString &text)
+{
+    for (auto *action : widget.findChildren<QAction *>())
+        if (action->text().remove(u'&') == text) return action;
+    return nullptr;
+}
+
+static void verifyRemoteActionsDisabled(const Remote::MainWindow &window)
+{
+    for (const QString &text : {u"Add Torrent File..."_s, u"Add Torrent Link..."_s,
+        u"Start"_s, u"Stop"_s, u"Remove"_s, u"Force start"_s, u"Pause Session"_s, u"Resume Session"_s,
+        u"Top of Queue"_s, u"Bottom of Queue"_s, u"Move Up Queue"_s, u"Move Down Queue"_s,
+        u"Alternative Speed Limits"_s, u"Set Global Speed Limits..."_s, u"Torrent Creator"_s,
+        u"RSS Reader"_s, u"Manage Cookies..."_s, u"Statistics"_s, u"Shut down remote qBittorrent…"_s})
+    {
+        const auto *action = actionNamed(window, text);
+        QVERIFY2(action, qPrintable(text));
+        QVERIFY2(!action->isEnabled(), qPrintable(text));
+    }
+    QVERIFY(actionNamed(window, u"Options..."_s)->isEnabled());
+    QVERIFY(actionNamed(window, u"About"_s)->isEnabled());
+}
+
 static int countState(const QSignalSpy &spy, Connection::State state)
 {
     int count = 0;
@@ -269,6 +298,353 @@ class ReconnectChecks : public QObject
 {
     Q_OBJECT
 private slots:
+    void authenticatedSessionWaitsForData_data()
+    {
+        QTest::addColumn<bool>("explicitAcknowledgement");
+        QTest::newRow("explicit-login") << true;
+        QTest::newRow("ambiguous-204") << false;
+    }
+    void authenticatedSessionWaitsForData()
+    {
+        QFETCH(bool, explicitAcknowledgement);
+        FakeServer server;
+        server.versionForbiddenUntilLogin = true;
+        server.emptyLoginReply = !explicitAcknowledgement;
+        server.holdSync = true;
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        auto options = server.options();
+        options.apiKey.clear();
+        options.username = u"test-user"_s;
+        options.password = u"test-secret"_s;
+        options.requestTimeoutMs = 10000;
+        connection.connectToServer(options);
+        QTRY_VERIFY(server.syncRequestCount > 0);
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QVERIFY(visibleLabelContaining(*bar, explicitAcknowledgement ? u"Connected" : u"Connecting"));
+        QVERIFY(visibleLabelContaining(window, u"Synchronizing data"));
+        bar->showPanel();
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel && panel->isVisible());
+        if (explicitAcknowledgement) QVERIFY(visibleLabelContaining(*panel, u"Connected · Synchronizing"));
+        QVERIFY(visibleButtonNamed(*panel, explicitAcknowledgement ? u"Disconnect" : u"Cancel connection"));
+        QVERIFY(!visibleButtonNamed(*panel, explicitAcknowledgement ? u"Cancel connection" : u"Disconnect"));
+        // Every direct transport route must reject work, including extension writes.
+        const int handshakeRequests = server.requestCount;
+        connection.submit(Remote::Operation::Stop, {{u"hashes"_s, u"all"_s}});
+        connection.submit(Remote::Operation::Delete, {{u"hashes"_s, u"all"_s}});
+        connection.addTorrents({u"magnet:?xt=urn:btih:0123456789012345678901234567890123456789"_s}, {});
+        connection.createCategory(u"new-category"_s);
+        connection.createTags({u"new-tag"_s});
+        const QString torrentID = u"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"_s;
+        connection.addPeers(torrentID, {u"127.0.0.1:6881"_s});
+        connection.banPeers({u"127.0.0.1:6881"_s});
+        connection.setTorrentCategory({torrentID}, {});
+        connection.changeTorrentTags({torrentID}, {u"new-tag"_s}, true);
+        connection.editCategory(u"new-category"_s, u"/srv"_s);
+        connection.removeCategories({u"new-category"_s});
+        connection.deleteTags({u"new-tag"_s});
+        connection.readPreferences();
+        connection.readTorrentDetails(Remote::Operation::TorrentProperties, torrentID);
+        connection.readResource(Remote::Operation::ServerCookies);
+        connection.readBinaryResource(Remote::Operation::ExportTorrent, {{u"hash"_s, torrentID}});
+        connection.importRSSRules("{}");
+        connection.downloadTorrentFile(torrentID, 0, temporary.filePath(u"remote-file"_s));
+        connection.fetchTorrentMetadata(u"magnet:?xt=urn:btih:"_s + torrentID);
+        connection.parseTorrentMetadata(temporary.filePath(u"absent.torrent"_s));
+        connection.postResource(Remote::Operation::ShutdownServer);
+        window.runOperation(Remote::Operation::PauseSession);
+        verifyRemoteActionsDisabled(window);
+        QTest::qWait(50);
+        QCOMPARE(server.taskPosts, 0);
+        QCOMPARE(server.requestCount, handshakeRequests);
+        QVERIFY(server.releaseSync());
+        QTRY_VERIFY(!visibleLabelContaining(window, u"Synchronizing data"));
+        QCOMPARE(server.taskPosts, 0); // No rejected operation was queued or replayed.
+        QVERIFY(actionNamed(window, u"Add Torrent File..."_s)->isEnabled());
+        connection.submit(Remote::Operation::PauseSession, {});
+        QTRY_COMPARE(server.taskPosts, 1);
+    }
+
+    void cacheSurvivesRetryButNotIdentityChange_data()
+    {
+        QTest::addColumn<QString>("outage");
+        QTest::newRow("transport") << u"transport"_s;
+        QTest::newRow("invalid-sync") << u"invalid-sync"_s;
+        QTest::newRow("expired-session") << u"expired-session"_s;
+    }
+    void cacheSurvivesRetryButNotIdentityChange()
+    {
+        QFETCH(QString, outage);
+        FakeServer server;
+        server.syncBody = R"({"rid":1,"full_update":true,"torrents":{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":{"name":"Cached A","state":"downloading","progress":0.2}},"server_state":{"queueing":true}})";
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        settings.setValue(u"GUI/ConnectionBar/Visibility"_s, 2);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Cache owner"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        QVERIFY(repository.saveProfile(profile));
+        Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        QString secret = u"first-key"_s;
+        QTimer credentials;
+        connect(&credentials, &QTimer::timeout, &manager, [&]
+        {
+            if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+            { prompt->setTextValue(secret); prompt->accept(); }
+        });
+        credentials.start(10);
+        connect(&window, &Remote::MainWindow::connectionProfileRequested, &manager,
+            [&](const QString &id) { manager.startInlineProfile(id, &window); });
+        window.show();
+        manager.startInlineProfile(profile.id, &window);
+        auto *add = actionNamed(window, u"Add Torrent File..."_s);
+        QTRY_VERIFY(add && add->isEnabled());
+        auto *view = window.taskView();
+        QCOMPARE(view->model()->rowCount(), 1);
+        QVERIFY(view->isVisible());
+        view->selectionModel()->select(view->model()->index(0, 0), QItemSelectionModel::Select | QItemSelectionModel::Rows);
+        QVERIFY(actionNamed(window, u"Stop"_s)->isEnabled());
+        const QByteArray validSync = server.syncBody;
+        server.failSync = outage == u"transport";
+        server.expireSession = outage == u"expired-session";
+        if (outage == u"invalid-sync") server.syncBody = "{invalid";
+        connection.refresh();
+        QTRY_VERIFY(visibleLabelContaining(window, u"Not updated · Last synchronized"));
+        const QString staleText = visibleLabelContaining(window, u"Not updated · Last synchronized")->text();
+        QVERIFY(!staleText.endsWith(u"synchronized"));
+        QVERIFY(view->isVisible());
+        QCOMPARE(view->model()->rowCount(), 1);
+        verifyRemoteActionsDisabled(window);
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar && !bar->isVisible());
+        auto *retry = visibleButtonNamed(window, u"Retry connection");
+        auto *reason = visibleButtonNamed(window, u"View reason");
+        QVERIFY(retry && retry->isEnabled() && reason && reason->isEnabled());
+        QTest::mouseClick(reason, Qt::LeftButton);
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel && panel->isVisible());
+        panel->dismiss();
+        server.failSync = false;
+        server.expireSession = false;
+        server.syncBody = validSync;
+        server.holdSync = true;
+        const int previousSyncs = server.syncRequestCount;
+        QTest::mouseClick(retry, Qt::LeftButton);
+        QTRY_VERIFY(server.syncRequestCount > previousSyncs);
+        QVERIFY(visibleLabelContaining(window, u"Restoring data"));
+        QVERIFY(visibleLabelContaining(window, staleText));
+        QCOMPARE(view->model()->rowCount(), 1);
+        verifyRemoteActionsDisabled(window);
+        QCOMPARE(server.taskPosts, 0);
+        QVERIFY(server.releaseSync());
+        QTRY_VERIFY(add->isEnabled());
+        QVERIFY(!visibleLabelContaining(window, u"Not updated"));
+        QCOMPARE(server.taskPosts, 0);
+        // Editing the identity on the same endpoint creates a new session.
+        profile.authentication = Remote::Authentication::UsernamePassword;
+        profile.username = u"different-user"_s;
+        QVERIFY(repository.reload());
+        QVERIFY(repository.saveProfile(profile));
+        secret = u"second-secret"_s;
+        server.holdSync = true;
+        const int identitySyncs = server.syncRequestCount;
+        manager.startInlineProfile(profile.id, &window);
+        QTRY_VERIFY(server.syncRequestCount > identitySyncs);
+        QCOMPARE(view->model()->rowCount(), 0);
+        QVERIFY(visibleLabelContaining(window, u"Synchronizing data"));
+        QVERIFY(!visibleLabelContaining(window, u"Last synchronized"));
+        verifyRemoteActionsDisabled(window);
+        connection.disconnectFromServer();
+        QCOMPARE(view->model()->rowCount(), 0);
+        QCOMPARE(server.taskPosts, 0);
+        QVERIFY(!visibleLabelContaining(window, u"Not updated"));
+        verifyRemoteActionsDisabled(window);
+    }
+
+    void cachedTasksDuringAutomaticRecovery_data()
+    {
+        QTest::addColumn<bool>("stopRecovery");
+        QTest::newRow("exhaust-and-retry") << false;
+        QTest::newRow("stop-recovery") << true;
+    }
+    void cachedTasksDuringAutomaticRecovery()
+    {
+        QFETCH(bool, stopRecovery);
+        FakeServer server;
+        server.syncBody = R"({"rid":1,"full_update":true,"torrents":{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":{"name":"Cached A","state":"downloading"}},"server_state":{}})";
+        Connection connection;
+        Remote::MainWindow window(&connection);
+        window.show();
+        auto options = server.options();
+        options.retryDelayMs = stopRecovery ? 1000 : 5;
+        connection.connectToServer(options);
+        auto *add = actionNamed(window, u"Add Torrent File..."_s);
+        QTRY_VERIFY(add && add->isEnabled());
+        QCOMPARE(window.taskView()->model()->rowCount(), 1);
+        server.failVersion = true;
+        server.failSync = true;
+        connection.refresh();
+        QTRY_VERIFY(visibleLabelContaining(window, u"Not updated · Last synchronized"));
+        verifyRemoteActionsDisabled(window);
+        QCOMPARE(window.taskView()->model()->rowCount(), 1);
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        if (stopRecovery)
+        {
+            auto *stop = visibleButtonNamed(*bar, u"Stop reconnecting");
+            QVERIFY(stop && stop->isEnabled());
+            QTest::mouseClick(stop, Qt::LeftButton);
+            QCOMPARE(window.taskView()->model()->rowCount(), 0);
+            QVERIFY(!visibleLabelContaining(window, u"Not updated"));
+        }
+        else
+        {
+            bar->showPanel();
+            auto *recoveryPanel = window.findChild<Remote::ConnectionPanel *>();
+            QVERIFY(recoveryPanel && recoveryPanel->isVisible());
+            QTRY_VERIFY_WITH_TIMEOUT(visibleLabelContaining(*recoveryPanel, u"Reconnection stopped"), 5000);
+            QCOMPARE(window.taskView()->model()->rowCount(), 1);
+            QVERIFY(window.taskView()->isVisible());
+            server.failVersion = false;
+            server.failSync = false;
+            server.holdSync = true;
+            const int syncs = server.syncRequestCount;
+            connection.connectToServer(options, Connection::AttemptKind::Retry);
+            QTRY_VERIFY(server.syncRequestCount > syncs);
+            QCOMPARE(window.taskView()->model()->rowCount(), 1);
+            QVERIFY(visibleLabelContaining(window, u"Restoring data"));
+            verifyRemoteActionsDisabled(window);
+            QVERIFY(server.releaseSync());
+            QTRY_VERIFY(add->isEnabled());
+            QVERIFY(!visibleLabelContaining(window, u"Not updated"));
+            auto *panel = window.findChild<Remote::ConnectionPanel *>();
+            if (!panel->isVisible()) bar->showPanel();
+            auto *disconnect = visibleButtonNamed(*panel, u"Disconnect");
+            QVERIFY(disconnect);
+            QTest::mouseClick(disconnect, Qt::LeftButton);
+            QCOMPARE(window.taskView()->model()->rowCount(), 0);
+        }
+        QCOMPARE(server.taskPosts, 0);
+        verifyRemoteActionsDisabled(window);
+    }
+
+    void managerWaitsForReadyAndObserverKeepsSessionFacts()
+    {
+        FakeServer server;
+        server.versionForbiddenUntilLogin = true;
+        server.holdSync = true;
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile a {.name = u"Synchronizing A"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .username = u"user"_s,
+            .authentication = Remote::Authentication::UsernamePassword, .rememberCredentials = false, .autoReconnect = false};
+        auto b = a;
+        b.name = u"Browsing B"_s;
+        QVERIFY(repository.saveProfile(a) && repository.saveProfile(b));
+        QVERIFY(repository.setRecentProfileId(b.id));
+        Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog owner(&connection, &settings);
+        QTimer credentials;
+        connect(&credentials, &QTimer::timeout, &owner, []
+        {
+            if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+            { prompt->setTextValue(u"secret"_s); prompt->accept(); }
+        });
+        credentials.start(10);
+        window.show();
+        owner.selectProfile(a.id);
+        owner.show();
+        QTRY_VERIFY(server.syncRequestCount > 0);
+        QVERIFY(owner.isVisible());
+        QVERIFY(visibleLabelContaining(owner, u"Synchronizing"));
+        QVERIFY(visibleButtonNamed(owner, u"Disconnect"));
+        QVERIFY(!visibleButtonNamed(owner, u"Use connection"));
+        verifyRemoteActionsDisabled(window);
+        QVERIFY(repository.reload());
+        QCOMPARE(repository.recentProfileId(), b.id);
+        Remote::ConnectionManagerDialog observer(&connection, &settings);
+        observer.show(); // Recent B remains the browsing selection, but A is the session.
+        QVERIFY(visibleLabelContaining(observer, u"Connected · Synchronizing"));
+        QVERIFY(visibleButtonNamed(observer, u"Disconnect"));
+        QVERIFY(server.releaseSync());
+        QTRY_VERIFY(!owner.isVisible());
+        QVERIFY(observer.isVisible());
+        QVERIFY(repository.reload());
+        QCOMPARE(repository.recentProfileId(), a.id);
+        QVERIFY(visibleLabelContaining(observer, u"Connected and synchronized"));
+        QCOMPARE(server.taskPosts, 0);
+        observer.close();
+    }
+
+    void newSessionDoesNotBorrowTasks_data()
+    {
+        QTest::addColumn<bool>("changeEndpoint");
+        QTest::newRow("new-profile-same-endpoint") << false;
+        QTest::newRow("same-profile-new-endpoint") << true;
+    }
+    void newSessionDoesNotBorrowTasks()
+    {
+        QFETCH(bool, changeEndpoint);
+        FakeServer first, second;
+        first.syncBody = R"({"rid":1,"full_update":true,"torrents":{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":{"name":"A task","state":"downloading"}},"server_state":{}})";
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile a {.name = u"A"_s, .host = u"127.0.0.1"_s,
+            .port = first.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        QVERIFY(repository.saveProfile(a));
+        Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        QTimer credentials;
+        connect(&credentials, &QTimer::timeout, &manager, []
+        {
+            if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+            { prompt->setTextValue(u"same-key"_s); prompt->accept(); }
+        });
+        credentials.start(10);
+        window.show();
+        manager.startInlineProfile(a.id, &window);
+        auto *add = actionNamed(window, u"Add Torrent File..."_s);
+        QTRY_VERIFY(add && add->isEnabled());
+        QCOMPARE(window.taskView()->model()->rowCount(), 1);
+        auto b = a;
+        b.name = u"B"_s;
+        if (changeEndpoint) b.port = second.serverPort();
+        else { b.id.clear(); b.repositoryBaseline.reset(); }
+        QVERIFY(repository.reload());
+        QVERIFY(repository.saveProfile(b));
+        auto &target = changeEndpoint ? second : first;
+        target.holdSync = true;
+        target.syncBody = R"({"rid":1,"full_update":true,"torrents":{"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb":{"name":"B task","state":"downloading"}},"server_state":{}})";
+        const int syncs = target.syncRequestCount;
+        manager.startInlineProfile(b.id, &window);
+        QTRY_VERIFY(target.syncRequestCount > syncs);
+        QCOMPARE(window.taskView()->model()->rowCount(), 0);
+        QVERIFY(visibleLabelContaining(window, u"Synchronizing data"));
+        QVERIFY(!visibleLabelContaining(window, u"Last synchronized"));
+        verifyRemoteActionsDisabled(window);
+        QVERIFY(repository.reload());
+        QCOMPARE(repository.recentProfileId(), a.id);
+        QVERIFY(target.releaseSync());
+        QTRY_VERIFY(add->isEnabled());
+        QCOMPARE(window.taskView()->model()->rowCount(), 1);
+        QVERIFY(repository.reload());
+        QCOMPARE(repository.recentProfileId(), b.id);
+        QCOMPARE(first.taskPosts + second.taskPosts, 0);
+    }
+
     void defaultLimitAndManualRetry()
     {
         FakeServer server;
@@ -844,7 +1220,7 @@ private slots:
         QVERIFY(accepted.isEmpty());
         QVERIFY2(repository.reload(&error), qPrintable(error));
         QVERIFY(repository.recentProfileId().isEmpty());
-        auto *cancel = visibleButtonNamed(manager, u"取消连接");
+        auto *cancel = visibleButtonNamed(manager, password ? u"断开连接" : u"取消连接");
         QVERIFY(cancel && cancel->isEnabled());
         if (native)
         {

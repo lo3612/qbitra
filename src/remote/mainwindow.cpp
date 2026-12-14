@@ -22,6 +22,7 @@
 #include <QClipboard>
 #include <QSystemTrayIcon>
 #include <QPasswordDigestor>
+#include <QPushButton>
 #include <QRandomGenerator>
 #include <QCheckBox>
 #include <QComboBox>
@@ -70,6 +71,7 @@
 #include "branding.h"
 #include "executionlogwidget.h"
 #include "labeldialog.h"
+#include "localization.h"
 #include "rsswidget.h"
 #include "searchwidget.h"
 #include "sensitiveinfo.h"
@@ -241,9 +243,9 @@ Remote::MainWindow::MainWindow(Connection *connection, QWidget *parent, QSetting
         updateStatus();
         updateActions();
     });
-    connect(connection, &Connection::stateChanged, this, [this](const Connection::State state)
+    connect(connection, &Connection::dataReadyChanged, this, [this](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
         {
             ++m_connectionGeneration;
             m_pending.clear();
@@ -252,6 +254,7 @@ Remote::MainWindow::MainWindow(Connection *connection, QWidget *parent, QSetting
         updateActions();
         updateStatus();
     });
+    connect(connection, &Connection::runtimeStateChanged, this, [this] { updateActions(); updateStatus(); });
     connect(connection, &Connection::synchronized, this, [this]
     {
         if (!m_queuedExternalTorrents.isEmpty())
@@ -383,7 +386,7 @@ QMenu *Remote::MainWindow::createTrayMenu()
         disconnect->setEnabled(available && !isUILocked() && m_connection->state() != Connection::State::Disconnected);
     };
     connect(menu, &QMenu::aboutToShow, menu, refresh);
-    connect(m_connection, &Connection::stateChanged, menu, refresh);
+    connect(m_connection, &Connection::dataReadyChanged, menu, refresh);
     refresh();
     return menu;
 }
@@ -434,7 +437,30 @@ void Remote::MainWindow::createTransferView()
     m_view->setColumnWidth(TransferListModel::TR_NAME, 250);
     m_view->setColumnWidth(TransferListModel::TR_QUEUE_POSITION, 45);
     m_view->sortByColumn(TransferListModel::TR_NAME, Qt::AscendingOrder);
-    m_transferPages = new QStackedWidget(vertical);
+    auto *transferArea = new QWidget(vertical);
+    auto *transferLayout = new QVBoxLayout(transferArea);
+    transferLayout->setContentsMargins(0, 0, 0, 0);
+    m_dataNotice = new QWidget(transferArea);
+    auto *noticeLayout = new QHBoxLayout(m_dataNotice);
+    m_dataNoticeText = new QLabel(m_dataNotice);
+    m_dataNoticeText->setTextFormat(Qt::PlainText);
+    m_dataNoticeText->setWordWrap(true);
+    noticeLayout->addWidget(m_dataNoticeText, 1);
+    m_retryConnection = new QPushButton(tr("Retry connection"), m_dataNotice);
+    m_connectionReason = new QPushButton(tr("View reason"), m_dataNotice);
+    noticeLayout->addWidget(m_retryConnection);
+    noticeLayout->addWidget(m_connectionReason);
+    connect(m_retryConnection, &QPushButton::clicked, this, [this]
+    {
+        if (m_retryConnection->isEnabled())
+            emit connectionProfileRequested(m_connection->runtimeState().targetProfileId);
+    });
+    connect(m_connectionReason, &QPushButton::clicked, this, [this]
+    {
+        m_connectionBar->showPanelAt(m_dataNotice->mapToGlobal(QPoint()));
+    });
+    transferLayout->addWidget(m_dataNotice);
+    m_transferPages = new QStackedWidget(transferArea);
     m_transferPages->setObjectName(u"transferListPages"_s);
     m_transferPages->addWidget(m_view);
     m_disconnectedMessage = new QLabel(tr("Disconnected from server"), m_transferPages);
@@ -451,7 +477,8 @@ void Remote::MainWindow::createTransferView()
     messageFont.setItalic(true);
     m_disconnectedMessage->setFont(messageFont);
     m_transferPages->addWidget(m_disconnectedMessage);
-    vertical->addWidget(m_transferPages);
+    transferLayout->addWidget(m_transferPages, 1);
+    vertical->addWidget(transferArea);
     m_propertiesWidget = new PropertiesWidget(m_connection, vertical);
     vertical->addWidget(m_propertiesWidget);
     vertical->setSizes({300, 200});
@@ -1267,7 +1294,7 @@ QStringList Remote::MainWindow::selectedIDs() const
 
 void Remote::MainWindow::updateActions()
 {
-    const bool connected = m_connection->state() == Connection::State::Connected;
+    const bool connected = m_connection->dataReady();
     const bool ready = connected && m_pending.isEmpty();
     const bool selected = ready && transfersCurrent() && !selectedIDs().isEmpty();
     m_filterAction->setVisible(transfersCurrent());
@@ -1351,6 +1378,28 @@ void Remote::MainWindow::updateStatus()
 {
     m_transferPages->setCurrentWidget(m_connection->state() == Connection::State::Disconnected
         ? static_cast<QWidget *>(m_disconnectedMessage) : m_view);
+    const auto &runtime = m_connection->runtimeState();
+    const bool stale = !m_connection->dataReady() && runtime.lastSynchronized.isValid();
+    const bool loading = !m_connection->dataReady() && m_connection->attemptingConnection();
+    QString notice;
+    if (stale)
+    {
+        notice = tr("Not updated · Last synchronized %1").arg(
+            Remote::numberDateLocale().toString(runtime.lastSynchronized.toLocalTime(), QLocale::ShortFormat));
+        if (loading)
+            notice += tr(" · Restoring data");
+    }
+    else if (loading)
+        notice = tr("Synchronizing data");
+    else if (!m_connection->dataReady() && m_connection->state() != Connection::State::Disconnected)
+        notice = tr("Data unavailable — not synchronized");
+    m_dataNoticeText->setText(notice);
+    m_dataNotice->setVisible(!notice.isEmpty());
+    m_retryConnection->setVisible(stale || !runtime.errorMessage.isEmpty());
+    m_retryConnection->setEnabled(!m_connection->attemptingConnection() && !runtime.preparingProfile
+        && !m_connectionBar->primaryActionText().isEmpty());
+    m_connectionReason->setVisible(stale || !runtime.errorMessage.isEmpty());
+    m_connectionReason->setEnabled(!runtime.errorMessage.isEmpty());
     QString status;
     switch (m_connection->state())
     {
@@ -1370,9 +1419,9 @@ void Remote::MainWindow::updateStatus()
         ? tr("Qbitra — %1 — qBittorrent %2 — %3").arg(identity,
             redactSensitiveInfo(m_connection->applicationVersion()), status)
         : tr("Qbitra - %1").arg(m_connectionBar->displayName());
-    if (!disconnected && !m_connectionBar->detailedTitle() && m_connection->state() != Connection::State::Connected)
+    if (!disconnected && !m_connectionBar->detailedTitle() && !m_connection->dataReady())
         title += u" - "_s + status;
-    if ((m_connection->state() == Connection::State::Connected) && m_ui->actionSpeedInTitleBar->isChecked())
+    if ((m_connection->dataReady()) && m_ui->actionSpeedInTitleBar->isChecked())
     {
         const QJsonObject &state = m_connection->store()->serverState();
         const auto speed = [&state](const QString &field)
@@ -1477,7 +1526,7 @@ bool Remote::MainWindow::unlockUI()
 
 void Remote::MainWindow::runOperation(const Operation operation)
 {
-    if ((m_connection->state() != Connection::State::Connected) || !m_pending.isEmpty())
+    if ((!m_connection->dataReady()) || !m_pending.isEmpty())
         return;
     const bool session = (operation == Operation::PauseSession) || (operation == Operation::ResumeSession);
     const bool global = session || (operation == Operation::ToggleSpeedLimits);
@@ -1538,9 +1587,9 @@ void Remote::MainWindow::deleteTorrents(const QStringList &ids, const quint64 ge
         deleteFiles->setChecked(includeFiles);
         dialog.setCheckBox(deleteFiles);
         connect(m_connection, &Connection::sessionReset, &dialog, &QDialog::reject);
-        connect(m_connection, &Connection::stateChanged, &dialog, [&dialog](const Connection::State state)
+        connect(m_connection, &Connection::dataReadyChanged, &dialog, [&dialog](const bool ready)
         {
-            if (state != Connection::State::Connected)
+            if (!ready)
                 dialog.reject();
         });
         if (dialog.exec() != QMessageBox::Yes)
@@ -1548,7 +1597,7 @@ void Remote::MainWindow::deleteTorrents(const QStringList &ids, const quint64 ge
         removeFiles = deleteFiles->isChecked();
     }
     // The modal dialog can span a disconnect or a server-side deletion.
-    if (!transfersCurrent() || (generation != m_connectionGeneration) || (m_connection->state() != Connection::State::Connected)
+    if (!transfersCurrent() || (generation != m_connectionGeneration) || (!m_connection->dataReady())
         || !m_pending.isEmpty())
         return;
     for (const QString &id : ids)
@@ -1585,9 +1634,9 @@ void Remote::MainWindow::showTaskMenu(const QPoint &point)
     const quint64 generation = m_connectionGeneration;
     connect(m_connection, &Connection::sessionReset, &menu, &QWidget::close);
     connect(m_tabs, &QTabWidget::currentChanged, &menu, &QWidget::close);
-    connect(m_connection, &Connection::stateChanged, &menu, [&menu](const Connection::State state)
+    connect(m_connection, &Connection::dataReadyChanged, &menu, [&menu](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
             menu.close();
     });
     menu.addAction(m_ui->actionStart);
@@ -1824,7 +1873,7 @@ void Remote::MainWindow::addLabelMenus(QMenu *menu, const QStringList &ids, cons
 
 bool Remote::MainWindow::labelTargetsAvailable(const QStringList &ids, const quint64 generation) const
 {
-    if (!transfersCurrent() || (generation != m_connectionGeneration) || (m_connection->state() != Connection::State::Connected)
+    if (!transfersCurrent() || (generation != m_connectionGeneration) || (!m_connection->dataReady())
         || !m_pending.isEmpty() || ids.isEmpty())
     {
         return false;
@@ -1860,9 +1909,9 @@ void Remote::MainWindow::assignCategory(const QStringList &ids, const QString &c
         confirmation.setInformativeText(tr("Server: %1").arg(serverIdentity()));
         confirmation.setDefaultButton(QMessageBox::No);
         connect(m_connection, &Connection::sessionReset, &confirmation, &QDialog::reject);
-        connect(m_connection, &Connection::stateChanged, &confirmation, [&confirmation](const Connection::State state)
+        connect(m_connection, &Connection::dataReadyChanged, &confirmation, [&confirmation](const bool ready)
         {
-            if (state != Connection::State::Connected)
+            if (!ready)
                 confirmation.reject();
         });
         if (confirmation.exec() != QMessageBox::Yes)
@@ -1900,7 +1949,7 @@ void Remote::MainWindow::changeTags(const QStringList &ids, const QString &tag, 
 
 bool Remote::MainWindow::labelManagementAvailable(const quint64 generation) const
 {
-    return transfersCurrent() && (generation == m_connectionGeneration) && (m_connection->state() == Connection::State::Connected)
+    return transfersCurrent() && (generation == m_connectionGeneration) && (m_connection->dataReady())
         && m_pending.isEmpty();
 }
 
@@ -1925,9 +1974,9 @@ void Remote::MainWindow::showLabelManagementMenu(const bool tags, const QPoint &
     menu.setToolTipsVisible(true);
     connect(m_connection, &Connection::sessionReset, &menu, &QWidget::close);
     connect(m_tabs, &QTabWidget::currentChanged, &menu, &QWidget::close);
-    connect(m_connection, &Connection::stateChanged, &menu, [&menu](const Connection::State state)
+    connect(m_connection, &Connection::dataReadyChanged, &menu, [&menu](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
             menu.close();
     });
     auto *create = menu.addAction(icon(u"list-add"_s), tags ? tr("Create tags…") : tr("Create category…"));
@@ -2162,9 +2211,9 @@ void Remote::MainWindow::deleteLabel(const bool tags, const QString &name, const
     confirmation.setInformativeText(tr("Server: %1").arg(serverIdentity()));
     confirmation.setDefaultButton(QMessageBox::No);
     connect(m_connection, &Connection::sessionReset, &confirmation, &QDialog::reject);
-    connect(m_connection, &Connection::stateChanged, &confirmation, [&confirmation](const Connection::State state)
+    connect(m_connection, &Connection::dataReadyChanged, &confirmation, [&confirmation](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
             confirmation.reject();
     });
     if ((confirmation.exec() != QMessageBox::Yes) || !labelManagementAvailable(generation) || !targetExists())
@@ -2183,7 +2232,7 @@ void Remote::MainWindow::deleteLabel(const bool tags, const QString &name, const
 
 void Remote::MainWindow::showSpeedLimits()
 {
-    if ((m_connection->state() != Connection::State::Connected) || !m_pending.isEmpty())
+    if ((!m_connection->dataReady()) || !m_pending.isEmpty())
         return;
     SpeedLimitDialog dialog(m_connection, this);
     dialog.setWindowTitle(u"%1 — %2"_s.arg(dialog.windowTitle(), serverIdentity()));
@@ -2299,7 +2348,7 @@ QStringList Remote::MainWindow::pendingTorrentSources() const
 
 void Remote::MainWindow::locateTorrents(const QStringList &ids)
 {
-    if (m_uiLocked || (m_connection->state() != Connection::State::Connected))
+    if (m_uiLocked || (!m_connection->dataReady()))
         return;
     m_tabs->setCurrentIndex(0);
     m_filter->clear();
@@ -2369,7 +2418,7 @@ void Remote::MainWindow::queueExternalTorrents(const QStringList &sources)
 
 void Remote::MainWindow::openQueuedTorrents()
 {
-    if (m_uiLocked || m_addTorrentDialog || !m_connection->runtimeState().initialSyncCompleted
+    if (m_uiLocked || m_addTorrentDialog || !m_connection->dataReady()
         || m_queuedExternalTorrents.isEmpty())
         return;
     const bool files = isLocalTorrent(m_queuedExternalTorrents.first());
@@ -2391,14 +2440,14 @@ void Remote::MainWindow::shutdownServer()
             tr("Stop the qBittorrent process on %1? Active transfers on this server will stop.").arg(serverIdentity()),
             QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes)
         return;
-    if (generation == m_connectionGeneration && m_connection->state() == Connection::State::Connected
+    if (generation == m_connectionGeneration && m_connection->dataReady()
         && m_connection->profile() && m_connection->profile()->endpoint(Operation::ShutdownServer))
         m_pending.insert(m_connection->submit(Operation::ShutdownServer, {}));
 }
 
 void Remote::MainWindow::showAddTorrentDialog(const bool files)
 {
-    if (m_connection->state() != Connection::State::Connected)
+    if (!m_connection->dataReady())
         return;
     if (m_addTorrentDialog)
     {
@@ -2428,7 +2477,7 @@ void Remote::MainWindow::showAddTorrentDialog(const bool files)
 
 void Remote::MainWindow::showTorrentURL(const QString &url)
 {
-    if ((m_connection->state() != Connection::State::Connected) || url.isEmpty())
+    if ((!m_connection->dataReady()) || url.isEmpty())
         return;
     if (m_addTorrentDialog)
     {
@@ -2447,7 +2496,7 @@ void Remote::MainWindow::showTorrentURL(const QString &url)
 
 void Remote::MainWindow::showStatistics()
 {
-    if (m_connection->state() != Connection::State::Connected)
+    if (!m_connection->dataReady())
         return;
     if (!m_statsDialog)
     {
@@ -2462,7 +2511,7 @@ void Remote::MainWindow::showStatistics()
 void Remote::MainWindow::showTorrentCreator()
 {
     const auto &profile = m_connection->profile();
-    if ((m_connection->state() != Connection::State::Connected) || !profile || !profile->supports(Feature::TorrentCreator))
+    if ((!m_connection->dataReady()) || !profile || !profile->supports(Feature::TorrentCreator))
         return;
     if (!m_creatorDialog)
     {

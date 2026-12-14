@@ -37,7 +37,7 @@ Remote::StatsDialog::StatsDialog(Connection *connection, QWidget *parent)
     connect(m_ui->buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(connection, &Connection::synchronized, this, &StatsDialog::updateValues);
     connect(connection, &Connection::sessionReset, this, &StatsDialog::updateValues);
-    connect(connection, &Connection::stateChanged, this, &StatsDialog::updateValues);
+    connect(connection, &Connection::dataReadyChanged, this, &StatsDialog::updateValues);
     updateValues();
 }
 
@@ -45,7 +45,7 @@ Remote::StatsDialog::~StatsDialog() = default;
 
 void Remote::StatsDialog::updateValues()
 {
-    const bool connected = (m_connection->state() == Connection::State::Connected);
+    const bool connected = (m_connection->dataReady());
     const QJsonObject values = connected ? m_connection->store()->serverState() : QJsonObject();
     const QString unavailable = tr("Not reported");
     const auto number = [&values](const QString &key) -> std::optional<qint64>

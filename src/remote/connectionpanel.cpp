@@ -264,7 +264,8 @@ QString Remote::ConnectionPanel::dataStatusText() const
     switch (m_connection->state())
     {
     case Connection::State::Connected:
-        return synchronized ? tr("Data ready") : tr("Synchronizing data");
+        return m_connection->dataReady() ? tr("Data ready")
+            : synchronized ? tr("Restoring data") : tr("Synchronizing data");
     case Connection::State::Connecting:
     case Connection::State::Authenticating:
     case Connection::State::Reconnecting:
@@ -290,7 +291,7 @@ QString Remote::ConnectionPanel::incomingStatusText() const
 {
     // Data readiness is a separate question; without synchronized facts the
     // server's incoming state is not yet known.
-    if ((m_connection->state() != Connection::State::Connected) || !m_bar->lastSynchronized().isValid())
+    if (!m_connection->dataReady())
         return tr("Unknown");
     const QJsonObject &state = m_connection->store()->serverState();
     const QString status = state.value(u"connection_status"_s).toString();

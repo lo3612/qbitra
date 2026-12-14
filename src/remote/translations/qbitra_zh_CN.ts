@@ -4079,6 +4079,10 @@ The inputs have been kept. Check the remote task list before submitting again; s
 </context>
     <context>
         <name>Remote::ConnectionBar</name>
+        <message>
+            <source>Connected · Synchronizing</source>
+            <translation>已连接 · 正在同步</translation>
+        </message>
         <message><source>Not connected · Reconnection stopped</source><translation>未连接 · 重连已停止</translation></message>
         <message><source>Stop reconnecting</source><translation>停止重连</translation></message>
         <message><source>Connect</source><translation>连接</translation></message>
@@ -4339,6 +4343,10 @@ The inputs have been kept. Check the remote task list before submitting again; s
     </context>
     <context>
         <name>Remote::ConnectionPanel</name>
+        <message>
+            <source>Restoring data</source>
+            <translation>正在恢复数据</translation>
+        </message>
         <message><source> · Switching server</source><translation> · 正在切换服务器</translation></message>
         <message><source> · Retrying</source><translation> · 正在重试</translation></message>
         <message>
@@ -4524,6 +4532,10 @@ The inputs have been kept. Check the remote task list before submitting again; s
     </context>
     <context>
         <name>Remote::ConnectionManagerDialog</name>
+        <message>
+            <source>Connected · Synchronizing…</source>
+            <translation>已连接 · 正在同步…</translation>
+        </message>
         <message><source>Stop reconnecting</source><translation>停止重连</translation></message>
         <message>
             <source>Switching server</source>
@@ -5256,6 +5268,30 @@ Check the synchronized server state before submitting again. No automatic retry 
     </context>
     <context>
         <name>Remote::MainWindow</name>
+        <message>
+            <source>Not updated · Last synchronized %1</source>
+            <translation>暂未更新 · 上次同步 %1</translation>
+        </message>
+        <message>
+            <source> · Restoring data</source>
+            <translation> · 正在恢复数据</translation>
+        </message>
+        <message>
+            <source>Synchronizing data</source>
+            <translation>正在同步数据</translation>
+        </message>
+        <message>
+            <source>Data unavailable — not synchronized</source>
+            <translation>数据不可用 — 尚未同步</translation>
+        </message>
+        <message>
+            <source>Retry connection</source>
+            <translation>重试连接</translation>
+        </message>
+        <message>
+            <source>View reason</source>
+            <translation>查看原因</translation>
+        </message>
         <message>
             <source>Connection</source>
             <translation>连接</translation>

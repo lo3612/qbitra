@@ -87,9 +87,9 @@ Remote::PreAddRenameJob::PreAddRenameJob(Connection *connection, QObject *parent
     connect(&m_timeout, &QTimer::timeout, this, [this]
     { finish(false, tr("The rename workflow timed out. No further rename or start request was sent.")); });
     connect(&m_poll, &QTimer::timeout, this, &PreAddRenameJob::inspect);
-    connect(connection, &Connection::stateChanged, this, [this](const Connection::State state)
+    connect(connection, &Connection::dataReadyChanged, this, [this](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
             finish(false, tr("The connection changed. No further rename or start request was sent."));
     });
     connect(connection, &Connection::sessionReset, this, [this]
@@ -202,7 +202,7 @@ void Remote::PreAddRenameJob::start(const QString &source, const QString &savePa
     if (m_phase != Phase::Idle)
         return;
     m_phase = Phase::BeforeAdd;
-    if (m_connection->state() != Connection::State::Connected || !m_connection->profile()
+    if (!m_connection->dataReady() || !m_connection->profile()
         || !m_connection->profile()->supports(Feature::PreAddContentRename) || renames.isEmpty()
         || options.filePriorities.size() != metadata.files.size() || !options.stopped.has_value())
     { finish(false, tr("Preview one torrent and choose its final start state on WebAPI 2.14.0 or later.")); return; }
