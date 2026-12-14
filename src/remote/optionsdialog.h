@@ -48,6 +48,7 @@ namespace Remote
     public:
         explicit OptionsDialog(Connection *connection, QWidget *parent = nullptr, QSettings *settings = nullptr);
         ~OptionsDialog() override;
+        void showConnectionBarSettings();
 
     public slots:
         void accept() override;

@@ -37,6 +37,7 @@ namespace Remote
     signals:
         void primaryRequested();
         void manageRequested();
+        void settingsRequested();
         void disconnectRequested();
 
     protected:

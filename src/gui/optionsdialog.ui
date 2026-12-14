@@ -352,7 +352,7 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
                  </item>
                  <item>
                   <property name="text">
-                   <string>Only when disconnected or reconnecting</string>
+                   <string>Only when connection or data is not ready</string>
                   </property>
                  </item>
                  <item>
@@ -363,67 +363,18 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
                 </widget>
                </item>
                <item row="1" column="0" colspan="2">
-                <widget class="QLabel" name="connectionBarFieldsLabel">
+                <widget class="QCheckBox" name="connectionBarAddress">
                  <property name="text">
-                  <string>Visible fields (drag to reorder):</string>
-                 </property>
-                 <property name="buddy">
-                  <cstring>connectionBarFields</cstring>
+                  <string>Show address in the summary</string>
                  </property>
                 </widget>
                </item>
-               <item row="2" column="0">
-                <widget class="QListWidget" name="connectionBarFields">
-                 <property name="minimumSize">
-                  <size>
-                   <width>0</width>
-                   <height>110</height>
-                  </size>
-                 </property>
-                 <property name="maximumSize">
-                  <size>
-                   <width>16777215</width>
-                   <height>130</height>
-                  </size>
-                 </property>
-                 <property name="dragDropMode">
-                  <enum>QAbstractItemView::InternalMove</enum>
-                 </property>
-                 <property name="defaultDropAction">
-                  <enum>Qt::MoveAction</enum>
+               <item row="2" column="0" colspan="2">
+                <widget class="QCheckBox" name="connectionBarUpdated">
+                 <property name="text">
+                  <string>Show last synchronization in the summary</string>
                  </property>
                 </widget>
-               </item>
-               <item row="2" column="1">
-                <layout class="QVBoxLayout" name="connectionBarOrderButtons">
-                 <item>
-                  <widget class="QPushButton" name="connectionBarMoveUp">
-                   <property name="text">
-                    <string>Move up</string>
-                   </property>
-                  </widget>
-                 </item>
-                 <item>
-                  <widget class="QPushButton" name="connectionBarMoveDown">
-                   <property name="text">
-                    <string>Move down</string>
-                   </property>
-                  </widget>
-                 </item>
-                 <item>
-                  <spacer name="connectionBarOrderSpacer">
-                   <property name="orientation">
-                    <enum>Qt::Vertical</enum>
-                   </property>
-                   <property name="sizeHint" stdset="0">
-                    <size>
-                     <width>0</width>
-                     <height>0</height>
-                    </size>
-                   </property>
-                  </spacer>
-                 </item>
-                </layout>
                </item>
                <item row="3" column="0">
                 <widget class="QLabel" name="connectionBarAddressLabel">
@@ -439,12 +390,12 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
                 <widget class="QComboBox" name="connectionBarAddressFormat">
                  <item>
                   <property name="text">
-                   <string>Full URL</string>
+                   <string>Host and port</string>
                   </property>
                  </item>
                  <item>
                   <property name="text">
-                   <string>Host and port</string>
+                   <string>Full URL</string>
                   </property>
                  </item>
                 </widget>
@@ -452,30 +403,17 @@ Changes copyright (C) 2026 lo3612. Upstream GPL-2.0-or-later grant retained. -->
                <item row="4" column="0" colspan="2">
                 <widget class="QCheckBox" name="connectionBarDetailedTitle">
                  <property name="text">
-                  <string>Show address, version and status in the window title</string>
+                  <string>Show connection details in the window title</string>
                  </property>
                 </widget>
                </item>
                <item row="5" column="0" colspan="2">
-                <widget class="QCheckBox" name="connectionBarCompact">
-                 <property name="text">
-                  <string>Compact spacing</string>
-                 </property>
-                </widget>
-               </item>
-               <item row="6" column="0" colspan="2">
                 <widget class="QPushButton" name="connectionBarReset">
                  <property name="text">
                   <string>Restore connection bar defaults</string>
                  </property>
                 </widget>
                </item>
-               <property name="horizontalSpacing">
-                <number>8</number>
-               </property>
-               <property name="verticalSpacing">
-                <number>8</number>
-               </property>
               </layout>
              </widget>
             </item>
