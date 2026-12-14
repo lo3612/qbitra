@@ -141,6 +141,14 @@ Remote::ConnectionPanel::ConnectionPanel(ConnectionBar *bar, Connection *connect
     secondary->addStretch(1);
     secondary->addWidget(m_disconnect);
     layout->addLayout(secondary);
+    auto *settings = new QPushButton(tr("Connection bar settings..."), this);
+    settings->setAutoDefault(false);
+    layout->addWidget(settings, 0, Qt::AlignLeft);
+    connect(settings, &QPushButton::clicked, this, [this]
+    {
+        dismiss();
+        emit settingsRequested();
+    });
 
     auto *separator = new QFrame(this);
     separator->setFrameShape(QFrame::HLine);

@@ -23,8 +23,6 @@ namespace Remote
     class Connection;
     class ConnectionPanel;
 
-    QStringList connectionBarFieldOrder(const QSettings *settings);
-
     class ConnectionBar final : public QWidget
     {
         Q_OBJECT
@@ -48,6 +46,7 @@ namespace Remote
 
     signals:
         void settingsChanged();
+        void settingsRequested();
         void manageRequested();
         void profileRequested(const QString &id);
 
@@ -63,9 +62,12 @@ namespace Remote
         QString connectedProfileId() const;
         void triggerPrimaryAction();
         QString serverStatusText() const;
+        bool showAddress() const;
+        bool showLastSynchronization() const;
         void updateAdaptiveFields();
         void updateNameText();
         void saveSettings(const QVariantMap &values);
+        bool requestedField(const QString &key, bool fallback) const;
         Connection *m_connection;
         QSettings *m_settings;
         ConnectionPanel *m_panel;
@@ -76,7 +78,6 @@ namespace Remote
         QPushButton *m_primary;
         QLabel *m_address;
         QLabel *m_status;
-        QLabel *m_version;
         QLabel *m_updated;
         QHBoxLayout *m_layout;
         QStringList m_fieldOrder;

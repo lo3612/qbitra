@@ -1725,7 +1725,23 @@ Use ';' to split multiple entries. Can use wildcard '*'.</source>
             <source>Restore connection bar defaults</source>
             <translation>恢复连接栏默认设置</translation>
         </message>
-    </context>
+            <message>
+            <source>Only when connection or data is not ready</source>
+            <translation>仅在连接或数据未就绪时显示</translation>
+        </message>
+        <message>
+            <source>Show address in the summary</source>
+            <translation>在摘要中显示地址</translation>
+        </message>
+        <message>
+            <source>Show last synchronization in the summary</source>
+            <translation>在摘要中显示上次同步时间</translation>
+        </message>
+        <message>
+            <source>Show connection details in the window title</source>
+            <translation>在标题栏中显示连接详情</translation>
+        </message>
+</context>
     <context>
         <name>PeerListWidget</name>
         <message>
@@ -4532,7 +4548,11 @@ The inputs have been kept. Check the remote task list before submitting again; s
             <source>Problem: %1</source>
             <translation>问题：%1</translation>
         </message>
-    </context>
+            <message>
+            <source>Connection bar settings...</source>
+            <translation>连接栏设置…</translation>
+        </message>
+</context>
     <context>
         <name>Remote::ConnectionManagerDialog</name>
         <message>
@@ -6078,6 +6098,10 @@ The server may also remove its subcategories. All affected torrents are reassign
         <source>Session pause and resume</source>
         <translation>会话暂停和恢复</translation>
     </message>
+        <message>
+            <source>Qbitra — %1 — %2</source>
+            <translation>Qbitra — %1 — %2</translation>
+        </message>
 </context>
     <context>
         <name>Remote::OptionsDialog</name>

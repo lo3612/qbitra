@@ -211,6 +211,11 @@ Remote::MainWindow::MainWindow(Connection *connection, QWidget *parent, QSetting
     connect(m_connectionBar, &ConnectionBar::manageRequested, this, &MainWindow::connectionRequested);
     connect(m_connectionBar, &ConnectionBar::profileRequested, this, &MainWindow::connectionProfileRequested);
     connect(m_connectionBar, &ConnectionBar::settingsChanged, this, &MainWindow::applyConnectionBarSettings);
+    connect(m_connectionBar, &ConnectionBar::settingsRequested, this, [this]
+    {
+        showOptions();
+        m_optionsDialog->showConnectionBarSettings();
+    });
     m_uiLocked = settings && settings->value(u"Locking/locked"_s, false).toBool();
     if (settings)
         m_lockPassword = settings->value(u"Locking/password_PBKDF2"_s).toByteArray();
@@ -1189,10 +1194,15 @@ void Remote::MainWindow::bindActions()
     m_connectionBarToggle = new QAction(tr("Connection bar"), this);
     m_connectionBarToggle->setObjectName(u"actionConnectionBar"_s);
     m_connectionBarToggle->setCheckable(true);
-    m_connectionBarToggle->setChecked(!m_settings || m_settings->value(u"GUI/ConnectionBar/Visibility"_s, 0).toInt() != 2);
+    m_connectionBarToggle->setChecked(!m_settings || m_settings->value(u"GUI/ConnectionSummary/Visibility"_s, 0).toInt() != 2);
     m_connectionBarToggle->setEnabled(m_settings);
     m_ui->menuView->insertAction(m_ui->actionTopToolBar, m_connectionBarToggle);
-    connect(m_connectionBarToggle, &QAction::triggered, m_connectionBar, &ConnectionBar::setShown);
+    connect(m_connectionBarToggle, &QAction::triggered, this, [this](const bool shown)
+    {
+        m_connectionBar->setShown(shown);
+        // The QAction toggles before saving; reflect the committed value even on failure.
+        applyConnectionBarSettings();
+    });
     bindView(m_ui->actionShowFiltersSidebar, m_sidebar);
     m_ui->actionSpeedInTitleBar->setEnabled(true);
     m_ui->actionSpeedInTitleBar->setToolTip(tr("Show Transfer Speed in Title Bar"));
@@ -1417,8 +1427,7 @@ void Remote::MainWindow::updateStatus()
     m_connectionBar->setVisible(m_connectionBar->shouldShow());
     const bool disconnected = m_connection->state() == Connection::State::Disconnected;
     QString title = disconnected ? u"Qbitra"_s : m_connectionBar->detailedTitle()
-        ? tr("Qbitra — %1 — qBittorrent %2 — %3").arg(identity,
-            redactSensitiveInfo(m_connection->applicationVersion()), status)
+        ? tr("Qbitra — %1 — %2").arg(identity, status)
         : tr("Qbitra - %1").arg(m_connectionBar->displayName());
     if (!disconnected && !m_connectionBar->detailedTitle() && !m_connection->dataReady())
         title += u" - "_s + status;
@@ -1439,7 +1448,7 @@ void Remote::MainWindow::updateStatus()
 void Remote::MainWindow::applyConnectionBarSettings()
 {
     m_connectionBar->updatePresentation();
-    m_connectionBarToggle->setChecked(!m_settings || m_settings->value(u"GUI/ConnectionBar/Visibility"_s, 0).toInt() != 2);
+    m_connectionBarToggle->setChecked(!m_settings || m_settings->value(u"GUI/ConnectionSummary/Visibility"_s, 0).toInt() != 2);
     updateStatus();
 }
 
