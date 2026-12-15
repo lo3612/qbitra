@@ -448,7 +448,7 @@ void Remote::ConnectionPanel::copyAddress()
 {
     const QString endpoint = endpointText();
     if (!endpoint.isEmpty())
-        QApplication::clipboard()->setText(endpoint);
+        copyToClipboard(endpoint);
 }
 
 void Remote::ConnectionPanel::copyDiagnostics()
@@ -470,7 +470,29 @@ void Remote::ConnectionPanel::copyDiagnostics()
         lines.append(tr("Problem: %1").arg(error));
     if (m_connection->runtimeState().unconfirmedOperations > 0)
         lines.append(tr("Operation result unconfirmed — check it after the connection recovers."));
-    QApplication::clipboard()->setText(Remote::redactSensitiveInfo(lines.join(u'\n')));
+    copyToClipboard(Remote::redactSensitiveInfo(lines.join(u'\n')));
+}
+
+// Windows clipboard viewers (ctfmon.exe, TextInputHost.exe, third-party
+// helpers) briefly hold the clipboard open, so a single OLE write fails with
+// CLIPBRD_E_CANT_OPEN and Qt does not retry. Verify the write and retry the
+// same already-filtered payload briefly; never substitute unfiltered text.
+void Remote::ConnectionPanel::copyToClipboard(const QString &payload, const int attempt)
+{
+    if (payload.isEmpty())
+        return;
+    auto *clipboard = QApplication::clipboard();
+    if (clipboard->text() == payload)
+        return;
+    clipboard->setText(payload);
+    if (clipboard->text() == payload)
+        return;
+    if (attempt >= clipboardWriteAttempts)
+        return;
+    QTimer::singleShot(clipboardWriteRetryMs, this, [this, payload, attempt]
+    {
+        copyToClipboard(payload, attempt + 1);
+    });
 }
 
 bool Remote::ConnectionPanel::eventFilter(QObject *watched, QEvent *event)

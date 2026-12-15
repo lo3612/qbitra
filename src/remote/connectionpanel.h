@@ -49,6 +49,7 @@ namespace Remote
     private:
         void setDetailsExpanded(bool expanded);
         void reposition();
+        void copyToClipboard(const QString &payload, int attempt = 0);
         void copyAddress();
         void copyDiagnostics();
         QString endpointText() const;
@@ -60,6 +61,10 @@ namespace Remote
 
         ConnectionBar *m_bar;
         Connection *m_connection;
+        // Windows clipboard viewers can hold the clipboard open briefly; the
+        // retry budget is short and stops as soon as the write is verified.
+        static constexpr int clipboardWriteAttempts = 4;
+        static constexpr int clipboardWriteRetryMs = 50;
         QRect m_anchor;
         QWidget *m_anchorWidget = nullptr;
         QLabel *m_name;

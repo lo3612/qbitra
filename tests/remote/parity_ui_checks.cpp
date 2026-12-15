@@ -31,7 +31,14 @@
 #include <QTreeWidget>
 #include <QUrl>
 
+#include <atomic>
+#include <chrono>
 #include <functional>
+#include <thread>
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 
 #include "dialogtestnavigation.h"
 #include "remote/appearance.h"
@@ -115,6 +122,56 @@ namespace
         while (deadline.elapsed() < timeoutMs);
         return false;
     }
+
+    // Reproduces the real Windows contention: another process (ctfmon,
+    // TextInputHost, clipboard viewers) holds the clipboard open for a short
+    // while, so OLE clipboard writes fail with CLIPBRD_E_CANT_OPEN.
+    class ClipboardHolder
+    {
+    public:
+        explicit ClipboardHolder(const int holdMs) : m_holdMs(holdMs)
+        {
+            m_thread = std::thread([this]
+            {
+#ifdef Q_OS_WIN
+                for (int attempt = 0; attempt < 200; ++attempt)
+                {
+                    if (OpenClipboard(nullptr))
+                    {
+                        m_opened = true;
+                        std::this_thread::sleep_for(std::chrono::milliseconds(m_holdMs));
+                        CloseClipboard();
+                        return;
+                    }
+                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                }
+#endif
+                m_opened = true;
+            });
+        }
+
+        ~ClipboardHolder() { join(); }
+
+        bool waitUntilOpened(const int timeoutMs = 5000)
+        {
+            QElapsedTimer deadline;
+            deadline.start();
+            while (!m_opened && deadline.elapsed() < timeoutMs)
+                QTest::qWait(5);
+            return m_opened;
+        }
+
+        void join()
+        {
+            if (m_thread.joinable())
+                m_thread.join();
+        }
+
+    private:
+        int m_holdMs;
+        std::atomic_bool m_opened {false};
+        std::thread m_thread;
+    };
 
     QLineEdit *textFieldLabeled(const QWidget &window, const QStringView text)
     {
@@ -550,6 +607,82 @@ private slots:
         QTRY_VERIFY(!panel->isVisible());
         QCOMPARE(connection.state(), Remote::Connection::State::Connected);
         QCOMPARE(server.syncRequests, requests);
+    }
+
+    // A single click must publish the filtered payload even while another
+    // process holds the clipboard: the summary/panel copies have to retry
+    // themselves instead of dropping the write silently.
+    void panelCopySurvivesClipboardContention_data()
+    {
+        QTest::addColumn<QString>("copyAction");
+        QTest::newRow("address") << u"Copy address"_s;
+        QTest::newRow("diagnostics") << u"Copy diagnostic info"_s;
+    }
+
+    void panelCopySurvivesClipboardContention()
+    {
+        QFETCH(QString, copyAction);
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Contended target"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        QString error;
+        QVERIFY2(repository.saveProfile(profile, u"fixture-stored-secret"_s, &error), qPrintable(error));
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        const QString apiKey = u"contention-api-key"_s;
+        const QString endpoint = u"http://127.0.0.1:%1"_s.arg(server.serverPort());
+        connection.connectToServer({.baseUrl = QUrl(endpoint), .profileName = profile.name,
+            .profileId = profile.id, .apiKey = apiKey, .autoReconnect = false, .pollIntervalMs = 60000});
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        bar->showPanel();
+        auto *panel = window.findChild<QWidget *>(u"connectionPanel"_s);
+        QVERIFY(panel && panel->isVisible());
+        auto *button = buttonNamed(*panel, copyAction);
+        QVERIFY(button && button->isEnabled());
+
+        // Seed a stale value so a dropped write is observable rather than
+        // hidden behind an equally valid previous one.
+        QVERIFY(setClipboardText(u"stale-clipboard-value"_s));
+        const bool held = [&]
+        {
+            ClipboardHolder holder(400);
+            const bool opened = holder.waitUntilOpened();
+            QTest::mouseClick(button, Qt::LeftButton);
+            // No further clicks: the product must recover on its own.
+            const bool published = QTest::qWaitFor([&]
+            {
+                const QString text = QApplication::clipboard()->text();
+                return copyAction == u"Copy address" ? text == endpoint : text.contains(profile.name);
+            }, 8000);
+            holder.join();
+            return opened && published;
+        }();
+        qInfo("Clipboard contention: platform=%s held=%d published=%d",
+            qPrintable(QGuiApplication::platformName()), held, held);
+        if (QGuiApplication::platformName() == u"windows")
+            QVERIFY2(held, qPrintable(QApplication::clipboard()->text()));
+        const QString published = QApplication::clipboard()->text();
+        if (copyAction == u"Copy address")
+        {
+            QCOMPARE(published, endpoint);
+        }
+        else
+        {
+            QVERIFY(published.contains(endpoint));
+            QVERIFY(published.contains(profile.name));
+        }
+        QVERIFY(!published.contains(apiKey));
+        QVERIFY(!published.contains(u"fixture-stored-secret"));
+        QCOMPARE(connection.state(), Remote::Connection::State::Connected);
     }
 
     void summaryAddressUsesFilteredEndpoint_data()
