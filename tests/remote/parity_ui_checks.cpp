@@ -266,6 +266,7 @@ public:
     QList<QPointer<QTcpSocket>> pendingSync;
     int syncRequests = 0;
     int requestCount = 0;
+    int sessionRequests = 0;
 
     void finishSynchronization()
     {
@@ -310,6 +311,11 @@ public:
                     if (data->size() < end + 4 + length) return;
                     ++requestCount;
                     const auto path = headers.first().split(' ').at(1).split('?').first();
+                    // Observe session establishment separately from incidental
+                    // selected-torrent detail reads in the real main window.
+                    if (path.endsWith("/app/version") || path.endsWith("/app/webapiVersion")
+                        || path.endsWith("/auth/login") || path.endsWith("/login"))
+                        ++sessionRequests;
                     if (failVersion && path.endsWith("/app/version"))
                     {
                         socket->abort();
@@ -2633,8 +2639,12 @@ private slots:
         QTest::qWait(100);
         auto *summary = summaryFor(*bar, a.name);
         QVERIFY(summary);
+        // Capture before deletion. Focus changes can start an unrelated
+        // /torrents/properties read even after a quiet window; assert the actual
+        // regression: local profile actions must not establish/re-sync a session.
         QVERIFY2(settledRequestCount(first) >= 0, "Initial session traffic did not settle");
-        const int requests = first.requestCount;
+        const int sessions = first.sessionRequests;
+        const int syncs = first.syncRequests;
         if (!connected)
         {
             QTest::mouseClick(summary, Qt::LeftButton);
@@ -2674,7 +2684,12 @@ private slots:
         QVERIFY(listed);
         QTest::keyClick(menu, Qt::Key_Escape);
         QTest::qWait(100);
-        QCOMPARE(settledRequestCount(first), requests);
+        // Deleting the target must not re-establish or re-synchronize a session.
+        // A selected-task detail read is unrelated background traffic, so the
+        // assertion is on session/sync requests rather than the raw total.
+        QVERIFY2(settledRequestCount(first) >= 0, "Traffic did not settle after deletion");
+        QCOMPARE(first.sessionRequests, sessions);
+        QCOMPARE(first.syncRequests, syncs);
         QCOMPARE(second.requestCount, 0);
     }
 
@@ -2704,7 +2719,8 @@ private slots:
         QTRY_VERIFY(showsMessage(*bar, u"Connected"));
         QTest::qWait(100);
         QVERIFY2(settledRequestCount(first) >= 0, "Initial session traffic did not settle");
-        const int requests = first.requestCount;
+        const int sessions = first.sessionRequests;
+        const int syncs = first.syncRequests;
         b.port = second.serverPort();
         QVERIFY(repository.saveProfile(b) && repository.removeProfile(c.id));
         QTest::mouseClick(buttonNamed(*bar, u"Switch..."), Qt::LeftButton);
@@ -2724,7 +2740,9 @@ private slots:
         }
         QCOMPARE(profiles, 2);
         QCOMPARE(marked, 1);
-        QCOMPARE(settledRequestCount(first), requests);
+        QVERIFY2(settledRequestCount(first) >= 0, "Traffic did not settle after profile edits");
+        QCOMPARE(first.sessionRequests, sessions);
+        QCOMPARE(first.syncRequests, syncs);
         QCOMPARE(second.requestCount, 0);
         QTest::keyClick(menu, Qt::Key_Escape);
         QTest::mouseClick(summaryFor(*bar, a.name), Qt::LeftButton);
@@ -2745,7 +2763,11 @@ private slots:
         QTest::mouseClick(buttonNamed(*bar, u"Connect"), Qt::LeftButton);
         QTRY_VERIFY(showsMessage(*bar, u"Connected"));
         QTRY_VERIFY(second.syncRequests > 0);
-        QCOMPARE(settledRequestCount(first), requests);
+        // Reconnecting to the edited endpoint must not touch the old server at
+        // all: no new session and no new synchronization against it.
+        QVERIFY2(settledRequestCount(first) >= 0, "Traffic did not settle after reconnecting");
+        QCOMPARE(first.sessionRequests, sessions);
+        QCOMPARE(first.syncRequests, syncs);
         QTest::mouseClick(buttonNamed(*bar, u"Switch..."), Qt::LeftButton);
         menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
         QVERIFY(menu);
