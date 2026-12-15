@@ -50,7 +50,7 @@ namespace Remote
 
     private:
         void setDetailsExpanded(bool expanded);
-        void reposition();
+        bool reposition();
         void layoutSecondary(int availableWidth);
         void focusInitialAction();
         void copyToClipboard(const QString &payload, int attempt = 0);

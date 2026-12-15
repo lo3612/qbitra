@@ -939,6 +939,30 @@ private slots:
 
     // A panel near the screen edge, with long text, must stay on screen, scroll
     // instead of clipping, and keep both primary and secondary actions reachable.
+    void panelDoesNotOpenOutsideAnUnusableHostIntersection()
+    {
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        window.resize(520, 360);
+        const QRect available = window.screen()->availableGeometry();
+        window.move(available.right() - window.width() / 20, available.center().y() - window.height() / 2);
+        QCoreApplication::processEvents();
+        const QRect visibleHost = available.intersected(QRect(window.mapToGlobal(QPoint()), window.size()));
+        QVERIFY(!visibleHost.isEmpty());
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel);
+        QVERIFY(visibleHost.width() < panel->minimumSizeHint().width());
+        bar->showPanel();
+        QVERIFY2(!panel->isVisible(), "Do not reopen a panel that cannot fit in the visible host area");
+        QVERIFY(buttonNamed(*bar, u"Choose connection..."));
+    }
+
     void panelFitsScreenAndScrollsLongContent_data()
     {
         QTest::addColumn<QString>("edge");

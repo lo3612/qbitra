@@ -407,7 +407,8 @@ void Remote::ConnectionPanel::showNear(const QRect &anchorGlobal, QWidget *ancho
     m_details->setChecked(false);
     setDetailsExpanded(false);
     refresh();
-    reposition();
+    if (!reposition())
+        return;
     if (!isVisible())
     {
         if (qApp)
@@ -488,11 +489,11 @@ void Remote::ConnectionPanel::setDetailsExpanded(const bool expanded)
     }
 }
 
-void Remote::ConnectionPanel::reposition()
+bool Remote::ConnectionPanel::reposition()
 {
     auto *host = parentWidget();
     if (!host)
-        return;
+        return false;
     // The trigger, not the host's nominal rectangle, selects the screen. Map
     // its usable area into host coordinates (also valid for negative origins)
     // and only place child content in the visible intersection.
@@ -506,13 +507,18 @@ void Remote::ConnectionPanel::reposition()
     if (bounds.isEmpty())
     {
         hide();
-        return;
+        return false;
     }
     const int margin = (std::max)(6, style()->pixelMetric(QStyle::PM_LayoutLeftMargin, nullptr, this));
     const int inset = (std::min)({margin, (bounds.width() - 1) / 2, (bounds.height() - 1) / 2});
     bounds.adjust(inset, inset, -inset, -inset);
     const int maximumWidth = bounds.width();
     const int maximumHeight = bounds.height();
+    if (maximumWidth < minimumSizeHint().width() || maximumHeight < minimumSizeHint().height())
+    {
+        hide();
+        return false;
+    }
     // The default frame hint ignores the scrolled content, so derive a usable
     // minimum from the widest secondary action plus both side margins.
     int actionWidth = 0;
@@ -543,7 +549,7 @@ void Remote::ConnectionPanel::reposition()
     if (this->width() > maximumWidth || height() > maximumHeight)
     {
         hide();
-        return;
+        return false;
     }
     layout()->activate();
     // Apply the content geometry in the same pass: the panel and the actions it
@@ -559,6 +565,7 @@ void Remote::ConnectionPanel::reposition()
     const int x = std::clamp(anchor.x(), bounds.left(), bounds.right() - width + 1);
     y = std::clamp(y, bounds.top(), bounds.bottom() - preferredHeight + 1);
     move(x, y);
+    return true;
 }
 
 // Lay the secondary actions in as many columns as fit; below the widest label
