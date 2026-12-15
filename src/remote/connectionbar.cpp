@@ -89,6 +89,13 @@ Remote::ConnectionBar::ConnectionBar(Connection *connection, QSettings *settings
         label->installEventFilter(this);
     }
     connect(m_panel, &ConnectionPanel::retryReadRequested, this, [this] { readProfiles(); updatePresentation(); });
+    // Fixed summary order, built once: name, status, then the optional address
+    // and last-synchronized time, followed by the state-dependent action.
+    for (auto *widget : {static_cast<QWidget *>(m_server), static_cast<QWidget *>(m_status),
+        static_cast<QWidget *>(m_address), static_cast<QWidget *>(m_updated),
+        static_cast<QWidget *>(m_primary)})
+        m_layout->addWidget(widget);
+    m_layout->addStretch(1);
     readProfiles();
     connect(connection, &Connection::runtimeStateChanged, this, &ConnectionBar::updatePresentation);
     connect(connection, &Connection::stateChanged, this, [this] { updatePresentation(); });
@@ -360,23 +367,9 @@ void Remote::ConnectionBar::updatePresentation()
     const QString tooltip = u"<qt>"_s + Remote::redactSensitiveInfo(details).toHtmlEscaped().replace(u'\n', u"<br/>"_s) + u"</qt>"_s;
     setToolTip(tooltip);
     m_server->setToolTip(tooltip);
-    const QStringList order {u"Name"_s, u"Status"_s, u"Address"_s, u"Updated"_s};
-    const QMap<QString, QWidget *> fields {{u"Name"_s, m_server}, {u"Status"_s, m_status},
-        {u"Address"_s, m_address}, {u"Updated"_s, m_updated}};
-    if (m_fieldOrder != order)
-    {
-        m_fieldOrder = order;
-        while (auto *item = m_layout->takeAt(0))
-            delete item;
-        for (const QString &key : order)
-        {
-            if (fields.contains(key))
-                m_layout->addWidget(fields.value(key));
-        }
-        m_layout->addWidget(m_primary);
-        m_layout->addStretch(1);
-    }
-    // Spacing follows the active theme and DPI instead of a stored compact mode.
+    // Spacing follows the active theme and DPI instead of a stored compact mode
+    // and the field order is fixed: name, status, then the optional address and
+    // last-synchronized time.
     updateAdaptiveFields();
     if (previousSizeHint != sizeHint())
         updateGeometry();
@@ -398,19 +391,13 @@ QSize Remote::ConnectionBar::minimumSizeHint() const
 QSize Remote::ConnectionBar::sizeHint() const
 {
     int width = minimumSizeHint().width();
-    const auto shown = [this](const QString &key, const bool fallback)
-    {
-        if (key == u"Name" || key == u"Status")
-            return true;
-        return requestedField(key, fallback);
-    };
-    if (shown(u"Name"_s, true))
-        width += (std::max)(0, m_namePreferredWidth - (std::max)(m_nameIconWidth, style()->pixelMetric(QStyle::PM_SmallIconSize) + 12));
-    for (const auto &[key, label] : {std::pair {u"Status"_s, m_status}, std::pair {u"Address"_s, m_address},
-        std::pair {u"Updated"_s, m_updated}})
+    width += (std::max)(0, m_namePreferredWidth
+        - (std::max)(m_nameIconWidth, style()->pixelMetric(QStyle::PM_SmallIconSize) + 12));
+    for (const auto &[shown, label] : {std::pair {true, m_status},
+        std::pair {showAddress(), m_address}, std::pair {showLastSynchronization(), m_updated}})
     {
         const QString text = label->property("fullText").toString();
-        if (shown(key, key == u"Status") && !text.isEmpty())
+        if (shown && !text.isEmpty())
             width += (std::min)(320, label->fontMetrics().horizontalAdvance(text)) + m_layout->spacing();
     }
     return {width, minimumSizeHint().height()};
@@ -433,7 +420,7 @@ void Remote::ConnectionBar::updateAdaptiveFields()
         int minimum;
         int allocated = 0;
     };
-    const auto requested = [this](const QString &key, const bool fallback) { return requestedField(key, fallback); };
+    const auto requested = [this](const QString &key) { return requestedField(key); };
     QList<Field> fields;
     const QMap<QString, QLabel *> labels {{u"Status"_s, m_status}, {u"Address"_s, m_address},
         {u"Updated"_s, m_updated}};
@@ -455,7 +442,7 @@ void Remote::ConnectionBar::updateAdaptiveFields()
     // Keep a readable connection status before adding optional information.
     for (auto &field : fields)
     {
-        if (field.key == u"Status" && requested(field.key, true) && field.minimum > 0
+        if (field.key == u"Status" && requested(field.key) && field.minimum > 0
             && used + field.minimum + spacing <= width())
         {
             field.allocated = field.minimum;
@@ -464,14 +451,14 @@ void Remote::ConnectionBar::updateAdaptiveFields()
     }
     const int nameMinimum = (std::min)(m_namePreferredWidth,
         m_nameTextPadding + m_server->fontMetrics().horizontalAdvance(u"MMMMMMMM"_s));
-    if (requested(u"Name"_s, true) && used + nameMinimum - iconWidth <= width())
+    if (requested(u"Name"_s) && used + nameMinimum - iconWidth <= width())
     {
         nameWidth = (std::max)(iconWidth, nameMinimum);
         used += nameWidth - iconWidth;
     }
     for (auto &field : fields)
     {
-        if (field.key != u"Status" && requested(field.key, false) && field.minimum > 0
+        if (field.key != u"Status" && requested(field.key) && field.minimum > 0
             && used + field.minimum + spacing <= width())
         {
             field.allocated = field.minimum;
@@ -525,15 +512,13 @@ void Remote::ConnectionBar::changeEvent(QEvent *event)
         updatePresentation();
 }
 
-bool Remote::ConnectionBar::requestedField(const QString &key, const bool fallback) const
+bool Remote::ConnectionBar::requestedField(const QString &key) const
 {
     if (key == u"Name" || key == u"Status")
         return true;
     if (key == u"Address")
         return showAddress();
-    if (key == u"Updated")
-        return showLastSynchronization();
-    return fallback;
+    return showLastSynchronization();
 }
 
 bool Remote::ConnectionBar::eventFilter(QObject *watched, QEvent *event)
