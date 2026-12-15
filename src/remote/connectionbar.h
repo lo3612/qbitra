@@ -87,6 +87,7 @@ namespace Remote
         bool showLastSynchronization() const;
         void updateAdaptiveFields();
         void updateNameText();
+        int coreStatusWidth() const;
         void saveSettings(const QVariantMap &values);
         bool requestedField(const QString &key) const;
         Connection *m_connection;

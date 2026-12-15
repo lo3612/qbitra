@@ -21,6 +21,8 @@
 #include <QMouseEvent>
 #include <QPushButton>
 #include <QScreen>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QStyle>
 #include <QTimer>
 #include <QToolButton>
@@ -85,6 +87,7 @@ Remote::ConnectionPanel::ConnectionPanel(ConnectionBar *bar, Connection *connect
     , m_copyDiagnostics {new QPushButton(tr("Copy diagnostic info"), this)}
     , m_disconnect {new QPushButton(tr("Disconnect"), this)}
     , m_close {new QPushButton(tr("Close"), this)}
+    , m_scroller {new QScrollArea(this)}
 {
     setObjectName(u"connectionPanel"_s);
     setFrameShape(QFrame::StyledPanel);
@@ -110,12 +113,30 @@ Remote::ConnectionPanel::ConnectionPanel(ConnectionBar *bar, Connection *connect
     header->addWidget(m_close);
     layout->addLayout(header);
 
+    // Long names, endpoints, advice and error text scroll instead of pushing
+    // the panel off screen. The reading order inside the viewport stays the
+    // specification order: state and reason, then the primary action, then the
+    // secondary actions, then the collapsed technical details.
+    m_scroller->setObjectName(u"connectionPanelScroll"_s);
+    m_scroller->setWidgetResizable(true);
+    m_scroller->setFrameShape(QFrame::NoFrame);
+    m_scroller->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_scroller->setFocusPolicy(Qt::NoFocus);
+    m_scroller->viewport()->setAutoFillBackground(false);
+    auto *content = new QWidget(m_scroller);
+    content->setAutoFillBackground(false);
+    auto *body = new QVBoxLayout(content);
+    body->setContentsMargins(0, 0, 0, 0);
+    body->setSpacing(8);
+    m_scroller->setWidget(content);
+    layout->addWidget(m_scroller, 1);
+
     QFont nameFont = m_name->font();
     nameFont.setBold(true);
     m_name->setFont(nameFont);
     m_endpoint->setObjectName(u"connectionPanelEndpoint"_s);
-    layout->addWidget(m_name);
-    layout->addWidget(m_endpoint);
+    body->addWidget(m_name);
+    body->addWidget(m_endpoint);
 
     auto *facts = new QGridLayout;
     facts->setContentsMargins(0, 0, 0, 0);
@@ -131,35 +152,37 @@ Remote::ConnectionPanel::ConnectionPanel(ConnectionBar *bar, Connection *connect
     addFact(tr("Connection status:"), m_status);
     addFact(tr("Data status:"), m_dataStatus);
     addFact(tr("Last synchronized:"), m_lastSync);
-    layout->addLayout(facts);
+    body->addLayout(facts);
     m_error->setObjectName(u"connectionPanelError"_s);
-    layout->addWidget(m_error);
-    layout->addWidget(m_retryRead);
+    body->addWidget(m_error);
+    body->addWidget(m_retryRead);
     m_retryRead->setAutoDefault(false);
     connect(m_retryRead, &QPushButton::clicked, this, &ConnectionPanel::retryReadRequested);
     m_advice->setWordWrap(true);
-    layout->addWidget(m_advice);
+    body->addWidget(m_advice);
     m_unconfirmed->setWordWrap(true);
     auto *unconfirmedRow = new QHBoxLayout;
     unconfirmedRow->setContentsMargins(0, 0, 0, 0);
     unconfirmedRow->addWidget(m_unconfirmed, 1);
     unconfirmedRow->addWidget(m_dismissUnconfirmed);
-    layout->addLayout(unconfirmedRow);
+    body->addLayout(unconfirmedRow);
     connect(m_dismissUnconfirmed, &QPushButton::clicked, m_connection, &Connection::dismissUnconfirmedOperations);
-    layout->addWidget(m_primary);
+    body->addWidget(m_primary);
     connect(m_primary, &QPushButton::clicked, this, &ConnectionPanel::primaryRequested);
 
-    auto *secondary = new QHBoxLayout;
-    secondary->setContentsMargins(0, 0, 0, 0);
-    secondary->addWidget(m_manage);
-    secondary->addWidget(m_copyAddress);
-    secondary->addWidget(m_copyDiagnostics);
-    secondary->addStretch(1);
-    secondary->addWidget(m_disconnect);
-    layout->addLayout(secondary);
+    // Secondary actions wrap onto their own rows when the panel is narrow, so a
+    // long translation or a high DPI factor never clips a button label.
+    m_secondary = new QGridLayout;
+    m_secondary->setContentsMargins(0, 0, 0, 0);
+    m_secondary->setHorizontalSpacing(6);
+    m_secondary->setVerticalSpacing(6);
+    m_secondaryWidgets = {m_manage, m_copyAddress, m_copyDiagnostics, m_disconnect};
+    m_secondaryContainer = new QWidget(this);
+    m_secondaryContainer->setLayout(m_secondary);
+    body->addWidget(m_secondaryContainer);
     auto *settings = new QPushButton(tr("Connection bar settings..."), this);
     settings->setAutoDefault(false);
-    layout->addWidget(settings, 0, Qt::AlignLeft);
+    body->addWidget(settings, 0, Qt::AlignLeft);
     connect(settings, &QPushButton::clicked, this, [this]
     {
         dismiss();
@@ -169,15 +192,16 @@ Remote::ConnectionPanel::ConnectionPanel(ConnectionBar *bar, Connection *connect
     auto *separator = new QFrame(this);
     separator->setFrameShape(QFrame::HLine);
     separator->setFrameShadow(QFrame::Sunken);
-    layout->addWidget(separator);
+    body->addWidget(separator);
 
     m_details->setObjectName(u"connectionPanelDetails"_s);
     m_details->setCheckable(true);
     m_details->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     m_details->setArrowType(Qt::RightArrow);
     m_details->setText(tr("Technical details"));
+    m_details->setAccessibleName(tr("Technical details"));
     m_details->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
-    layout->addWidget(m_details, 0, Qt::AlignLeft);
+    body->addWidget(m_details, 0, Qt::AlignLeft);
 
     auto *detailsLayout = new QGridLayout(m_detailsBody);
     detailsLayout->setContentsMargins(0, 0, 0, 0);
@@ -199,7 +223,8 @@ Remote::ConnectionPanel::ConnectionPanel(ConnectionBar *bar, Connection *connect
     detailsLayout->addWidget(m_problemTitle, detailsRow, 0, Qt::AlignTop);
     detailsLayout->addWidget(m_problem, detailsRow, 1);
     m_detailsBody->setVisible(false);
-    layout->addWidget(m_detailsBody);
+    body->addWidget(m_detailsBody);
+    body->addStretch(1);
 
     for (auto *button : {m_primary, m_manage, m_copyAddress, m_copyDiagnostics, m_disconnect, m_close, m_dismissUnconfirmed})
         button->setAutoDefault(false);
@@ -287,8 +312,32 @@ void Remote::ConnectionPanel::refresh()
     m_retryRead->setVisible(readFailed);
     m_primary->setVisible(!m_primary->text().isEmpty() && m_primary->text() != m_retryRead->text());
     m_disconnect->setVisible(m_connection->state() == Connection::State::Connected);
+    updateAccessibleText(name, status, advice);
     if (isVisible())
         reposition();
+}
+
+// Everything a screen reader needs as text: which target the panel describes,
+// the connection status, whether data is synchronized, and what the
+// error-handling action would do. Colour is never the only cue.
+void Remote::ConnectionPanel::updateAccessibleText(const QString &name, const QString &status,
+    const QString &advice)
+{
+    const QString dataStatus = m_dataStatus->text();
+    setAccessibleName(tr("Connection panel: %1, %2").arg(name, status));
+    setAccessibleDescription(tr("Data status: %1. %2").arg(dataStatus, advice));
+    m_primary->setAccessibleName(m_primary->text());
+    m_primary->setAccessibleDescription(advice.isEmpty()
+        ? tr("Connection status: %1").arg(status)
+        : tr("Connection status: %1. %2").arg(status, advice));
+    m_retryRead->setAccessibleName(m_retryRead->text());
+    m_copyAddress->setAccessibleName(m_copyAddress->text());
+    m_copyDiagnostics->setAccessibleName(m_copyDiagnostics->text());
+    m_manage->setAccessibleName(m_manage->text());
+    m_disconnect->setAccessibleName(m_disconnect->text());
+    m_close->setAccessibleName(m_close->text());
+    m_status->setAccessibleName(tr("Connection status: %1").arg(status));
+    m_dataStatus->setAccessibleName(tr("Data status: %1").arg(dataStatus));
 }
 
 QString Remote::ConnectionPanel::endpointText() const
@@ -369,15 +418,37 @@ void Remote::ConnectionPanel::showNear(const QRect &anchorGlobal, QWidget *ancho
         show();
     }
     raise();
-    setFocus(Qt::PopupFocusReason);
+    focusInitialAction();
+}
+
+// Keyboard users land on the first thing they can act on. The state and reason
+// are exposed as the panel's accessible text, and the collapsed technical
+// details never take the initial focus.
+void Remote::ConnectionPanel::focusInitialAction()
+{
+    for (auto *button : {m_primary, m_retryRead, m_manage, m_copyAddress, m_copyDiagnostics,
+        m_disconnect, m_close})
+    {
+        if (button->isVisible() && button->isEnabled())
+        {
+            button->setFocus(Qt::PopupFocusReason);
+            return;
+        }
+    }
+    m_close->setFocus(Qt::PopupFocusReason);
 }
 
 void Remote::ConnectionPanel::dismiss()
 {
+    auto *anchor = m_anchorWidget;
     m_details->setChecked(false);
     setDetailsExpanded(false);
     m_anchorWidget = nullptr;
     hide();
+    // Closing the panel only closes it. Keyboard focus returns to the control
+    // that opened it so Enter/Esc keeps working from the same place.
+    if (anchor && anchor->isVisible())
+        anchor->setFocus(Qt::PopupFocusReason);
 }
 
 QString Remote::ConnectionPanel::adviceText() const
@@ -411,6 +482,7 @@ void Remote::ConnectionPanel::setDetailsExpanded(const bool expanded)
     m_details->setArrowType(expanded ? Qt::DownArrow : Qt::RightArrow);
     if (isVisible())
     {
+        m_scroller->widget()->adjustSize();
         reposition();
         updateGeometry();
     }
@@ -425,23 +497,79 @@ void Remote::ConnectionPanel::reposition()
     const int margin = (std::max)(6, style()->pixelMetric(QStyle::PM_LayoutLeftMargin, nullptr, this));
     const int maximumWidth = (std::max)(1, hostRect.width() - margin * 2);
     const int maximumHeight = (std::max)(1, hostRect.height() - margin * 2);
+    // The default frame hint ignores the scrolled content, so derive a usable
+    // minimum from the widest secondary action plus both side margins.
+    int actionWidth = 0;
+    for (const auto *button : std::as_const(m_secondaryWidgets))
+        actionWidth = (std::max)(actionWidth, button->sizeHint().width());
+    const int minimumWidth = (std::min)(maximumWidth, (std::max)({minimumSizeHint().width(),
+        actionWidth + layout()->contentsMargins().left() + layout()->contentsMargins().right()
+            + 2 * m_scroller->frameWidth(), fontMetrics().averageCharWidth() * 26}));
+    const int width = std::clamp((std::max)(sizeHint().width(), fontMetrics().averageCharWidth() * 34),
+        minimumWidth, maximumWidth);
+    // The scrolled content never dictates the panel height beyond the visible
+    // area: wrapped text is measured at the viewport width, and the viewport
+    // scrolls whatever does not fit.
+    const int contentWidth = (std::max)(1, width - layout()->contentsMargins().left()
+        - layout()->contentsMargins().right() - 2 * m_scroller->frameWidth());
+    layoutSecondary(contentWidth);
+    auto *content = m_scroller->widget();
+    const int contentHeight = content->layout()->hasHeightForWidth()
+        ? content->layout()->totalHeightForWidth(contentWidth) : content->layout()->sizeHint().height();
+    const int chrome = layout()->contentsMargins().top() + layout()->contentsMargins().bottom()
+        + layout()->spacing() + 2 * m_scroller->frameWidth()
+        + m_close->sizeHint().height();
+    const int preferredHeight = std::clamp(contentHeight + chrome,
+        (std::min)(chrome + fontMetrics().height() * 6, maximumHeight), maximumHeight);
+    resize(width, preferredHeight);
     layout()->activate();
-    const int width = (std::min)((std::max)(sizeHint().width(), fontMetrics().averageCharWidth() * 34),
-        maximumWidth);
-    resize(width, height());
-    layout()->activate();
-    const int preferredHeight = layout()->hasHeightForWidth()
-        ? layout()->totalHeightForWidth(width) : layout()->sizeHint().height();
-    const int finalHeight = (std::min)(preferredHeight, maximumHeight);
-    resize(width, finalHeight);
     const QPoint anchor = host->mapFromGlobal(m_anchor.topLeft());
     const int gap = margin;
-    int y = anchor.y() - finalHeight - gap;
+    int y = anchor.y() - preferredHeight - gap;
     if (y < margin)
         y = anchor.y() + (std::max)(1, m_anchor.height()) + gap;
     const int x = std::clamp(anchor.x(), margin, (std::max)(margin, hostRect.width() - margin - width));
-    y = std::clamp(y, margin, (std::max)(margin, hostRect.height() - margin - finalHeight));
+    y = std::clamp(y, margin, (std::max)(margin, hostRect.height() - margin - preferredHeight));
     move(x, y);
+}
+
+// Lay the secondary actions in as many columns as fit; below the widest label
+// they stack. Labels are never squeezed narrower than their size hint.
+void Remote::ConnectionPanel::layoutSecondary(const int availableWidth)
+{
+    if (m_secondaryWidgets.isEmpty())
+        return;
+    int needed = 0;
+    int widest = 0;
+    for (const auto *button : std::as_const(m_secondaryWidgets))
+    {
+        if (button->isHidden())
+            continue;
+        const int hint = button->sizeHint().width();
+        widest = (std::max)(widest, hint);
+        needed += hint;
+    }
+    needed += m_secondary->horizontalSpacing() * (m_secondaryWidgets.size() - 1);
+    const int columns = availableWidth >= needed ? m_secondaryWidgets.size()
+        : availableWidth >= widest * 3 + m_secondary->horizontalSpacing() * 2 ? 3
+        : availableWidth >= widest * 2 + m_secondary->horizontalSpacing() ? 2 : 1;
+    while (auto *item = m_secondary->takeAt(0))
+        delete item;
+    int row = 0;
+    int column = 0;
+    for (auto *button : std::as_const(m_secondaryWidgets))
+    {
+        // Visibility stays owned by refresh(); re-laying out must not reveal a
+        // button the current state hides (for example Disconnect).
+        if (button->isHidden())
+            continue;
+        m_secondary->addWidget(button, row, column);
+        if (++column == columns)
+        {
+            column = 0;
+            ++row;
+        }
+    }
 }
 
 void Remote::ConnectionPanel::copyAddress()

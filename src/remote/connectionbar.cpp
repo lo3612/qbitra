@@ -9,6 +9,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QEvent>
+#include <QFontMetricsF>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLocale>
@@ -23,6 +24,7 @@
 #include <QToolButton>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <QtMath>
 
 #include "connection.h"
 #include "connectionpanel.h"
@@ -67,6 +69,8 @@ Remote::ConnectionBar::ConnectionBar(Connection *connection, QSettings *settings
     m_server->setObjectName(u"connectionServerButton"_s);
     m_server->setMinimumWidth(style()->pixelMetric(QStyle::PM_SmallIconSize) + 12);
     m_server->setPopupMode(QToolButton::MenuButtonPopup);
+    // The summary is the keyboard entry point for the whole connection bar.
+    m_server->setFocusPolicy(Qt::StrongFocus);
     m_server->installEventFilter(this);
     auto *servers = new QMenu(m_server);
     m_server->setMenu(servers);
@@ -334,7 +338,11 @@ void Remote::ConnectionBar::updatePresentation()
         setThemedIcon(m_server, iconName);
     }
     const QString name = displayName();
-    m_server->setAccessibleName(name);
+    const QString status = statusText();
+    // Screen readers get the same facts the summary shows as text: target,
+    // connection status and whether the first synchronization is still running.
+    // Never a colour, an icon or a tooltip alone.
+    m_server->setAccessibleName(Remote::redactSensitiveInfo(name + u", "_s + status));
     // Measure the complete name before rendering an elided version.
     m_server->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     m_server->setText(name);
@@ -351,7 +359,6 @@ void Remote::ConnectionBar::updatePresentation()
         const QString host = url.host().contains(u':') ? u'[' + url.host() + u']' : url.host();
         address = host + u':' + QString::number(url.port(url.scheme() == u"https" ? 443 : 80));
     }
-    const QString status = statusText();
     // Versions appear only in the panel's technical details, never in the summary.
     const QString updated = lastSynchronized().isValid() ? tr("Last synchronized: %1").arg(
         Remote::numberDateLocale().toString(lastSynchronized().toLocalTime().time(), QLocale::ShortFormat)) : QString();
@@ -383,9 +390,39 @@ void Remote::ConnectionBar::updatePresentation()
 QSize Remote::ConnectionBar::minimumSizeHint() const
 {
     const auto action = m_primary->isHidden() ? QSize(0, 0) : m_primary->sizeHint();
-    return {(std::max)(m_nameIconWidth, style()->pixelMetric(QStyle::PM_SmallIconSize) + 12)
+    const int iconWidth = (std::max)(m_nameIconWidth, style()->pixelMetric(QStyle::PM_SmallIconSize) + 12);
+    // The status word is core information: it is never traded away for the
+    // optional fields or for the name, so it belongs to the minimum width.
+    const int statusWidth = m_status->isHidden() ? 0 : coreStatusWidth();
+    return {iconWidth + statusWidth + (statusWidth ? m_layout->spacing() : 0)
         + action.width() + (action.width() ? m_layout->spacing() : 0),
-        (std::max)(m_server->sizeHint().height(), action.height())};
+        (std::max)({m_server->sizeHint().height(), action.height(), m_status->sizeHint().height()})};
+}
+
+// Width of the leading state word ("Connected", "Not connected", ...) without
+// the optional reason suffix, which may be elided.
+//
+// Measured by asking the same eliding call that renders the label for the
+// smallest width that keeps the word intact. A plain advance is a fraction
+// short at fractional device pixel ratios (1.25x, 1.5x), where Qt lays text out
+// with sub-pixel advances and elides with integer metrics, so "Connected" became
+// "Connect…" and the core status word was lost. The status word is core
+// information and must never be traded away.
+int Remote::ConnectionBar::coreStatusWidth() const
+{
+    const QString status = statusText();
+    const QString word = status.split(u" · "_s).value(0);
+    const auto metrics = m_status->fontMetrics();
+    const auto keepWord = [&metrics, &status, &word](const int width)
+    {
+        return width > 0 && metrics.elidedText(status, Qt::ElideRight, width).startsWith(word);
+    };
+    // Budget for the word plus the ellipsis that replaces the optional reason,
+    // so the rendered label reads "Not connected…" rather than "Not connect…".
+    int width = qCeil(QFontMetricsF(metrics).horizontalAdvance(word + u"…"_s));
+    for (int slack = 0; slack <= 8 && !keepWord(width); ++slack)
+        ++width;
+    return width;
 }
 
 QSize Remote::ConnectionBar::sizeHint() const
@@ -430,24 +467,29 @@ void Remote::ConnectionBar::updateAdaptiveFields()
             continue;
         auto *label = labels.value(key);
         const QString text = label->property("fullText").toString();
-        const int preferred = (std::min)(320, label->fontMetrics().horizontalAdvance(text));
-        const int readable = label->fontMetrics().horizontalAdvance(key == u"Status"
-            ? tr("Authentication required") : u"MMMMMMMMMMMM"_s);
+        // Measure with fractional metrics for the same reason as the core
+        // status width: a truncated integer advance under-allocates at
+        // fractional DPI and elides the last glyph of a word that fits.
+        const QFontMetricsF metrics(label->fontMetrics());
+        const int preferred = (std::min)(320, qCeil(metrics.horizontalAdvance(text)));
+        const int readable = qCeil(metrics.horizontalAdvance(key == u"Status"
+            ? tr("Authentication required") : u"MMMMMMMMMMMM"_s));
         fields.append({key, label, preferred, (std::min)(preferred, readable)});
     }
     const int spacing = m_layout->spacing();
     const int iconWidth = (std::max)(m_nameIconWidth, style()->pixelMetric(QStyle::PM_SmallIconSize) + 12);
     int nameWidth = iconWidth;
-    int used = minimumSizeHint().width();
-    // Keep a readable connection status before adding optional information.
+    const auto action = m_primary->isHidden() ? QSize(0, 0) : m_primary->sizeHint();
+    int used = iconWidth + action.width() + (action.width() ? spacing : 0);
+    // Degradation order on narrow windows: the optional address and last-sync
+    // time go first, then the name is elided. The leading connection status
+    // word always stays readable.
     for (auto &field : fields)
     {
-        if (field.key == u"Status" && requested(field.key) && field.minimum > 0
-            && used + field.minimum + spacing <= width())
-        {
-            field.allocated = field.minimum;
-            used += field.minimum + spacing;
-        }
+        if (field.key != u"Status" || !requested(field.key) || field.minimum <= 0)
+            continue;
+        field.allocated = (std::min)(field.minimum, coreStatusWidth());
+        used += field.allocated + spacing;
     }
     const int nameMinimum = (std::min)(m_namePreferredWidth,
         m_nameTextPadding + m_server->fontMetrics().horizontalAdvance(u"MMMMMMMM"_s));
@@ -458,12 +500,11 @@ void Remote::ConnectionBar::updateAdaptiveFields()
     }
     for (auto &field : fields)
     {
-        if (field.key != u"Status" && requested(field.key) && field.minimum > 0
-            && used + field.minimum + spacing <= width())
-        {
-            field.allocated = field.minimum;
-            used += field.minimum + spacing;
-        }
+        if (field.key == u"Status" || !requested(field.key) || field.minimum <= 0
+            || used + field.minimum + spacing > width())
+            continue;
+        field.allocated = field.minimum;
+        used += field.minimum + spacing;
     }
     int remaining = (std::max)(0, width() - used);
     const auto grow = [&remaining](int &allocated, const int preferred)
@@ -472,8 +513,6 @@ void Remote::ConnectionBar::updateAdaptiveFields()
         allocated += extra;
         remaining -= extra;
     };
-    if (nameWidth > iconWidth)
-        grow(nameWidth, m_namePreferredWidth);
     for (auto &field : fields)
     {
         if (field.key == u"Status" && field.allocated > 0)
@@ -493,6 +532,13 @@ void Remote::ConnectionBar::updateAdaptiveFields()
                 field.key == u"Status" ? Qt::ElideRight : Qt::ElideMiddle, field.allocated));
         }
         field.label->setVisible(field.allocated > 0);
+    }
+    // Grow the name last: it only takes space left after the core status and
+    // whichever optional fields still fit.
+    if (nameWidth > iconWidth)
+    {
+        int extra = (std::min)(remaining, (std::max)(0, m_namePreferredWidth - nameWidth));
+        nameWidth += extra;
     }
     m_server->setToolButtonStyle(nameWidth > iconWidth ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly);
     m_server->setFixedWidth(nameWidth);
@@ -523,6 +569,19 @@ bool Remote::ConnectionBar::requestedField(const QString &key) const
 
 bool Remote::ConnectionBar::eventFilter(QObject *watched, QEvent *event)
 {
+    // Enter/Space on the focused summary opens the same panel as a click, and
+    // the list key opens the quick switch list.
+    if (watched == m_server && event->type() == QEvent::KeyPress)
+    {
+        auto *key = static_cast<QKeyEvent *>(event);
+        if (key->modifiers() == Qt::NoModifier
+            && (key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter || key->key() == Qt::Key_Space))
+        {
+            showPanel();
+            key->accept();
+            return true;
+        }
+    }
     if (event->type() == QEvent::Resize)
     {
         if (watched == m_server)

@@ -9,9 +9,11 @@
 #include <QFrame>
 
 class QEvent;
+class QGridLayout;
 class QHideEvent;
 class QLabel;
 class QPushButton;
+class QScrollArea;
 class QToolButton;
 class QWidget;
 
@@ -49,6 +51,8 @@ namespace Remote
     private:
         void setDetailsExpanded(bool expanded);
         void reposition();
+        void layoutSecondary(int availableWidth);
+        void focusInitialAction();
         void copyToClipboard(const QString &payload, int attempt = 0);
         void copyAddress();
         void copyDiagnostics();
@@ -58,6 +62,7 @@ namespace Remote
         QString incomingStatusText() const;
         QString technicalErrorText() const;
         QString adviceText() const;
+        void updateAccessibleText(const QString &name, const QString &status, const QString &advice);
 
         ConnectionBar *m_bar;
         Connection *m_connection;
@@ -67,6 +72,10 @@ namespace Remote
         static constexpr int clipboardWriteRetryMs = 50;
         QRect m_anchor;
         QWidget *m_anchorWidget = nullptr;
+        QScrollArea *m_scroller;
+        QGridLayout *m_secondary;
+        QWidget *m_secondaryContainer;
+        QList<QPushButton *> m_secondaryWidgets;
         QLabel *m_name;
         QLabel *m_endpoint;
         QLabel *m_status;
