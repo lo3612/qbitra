@@ -976,6 +976,10 @@ private slots:
         QVERIFY(!visibleText.contains(apiKey));
         QVERIFY(!visibleText.contains(u"fixture-stored-secret"));
 
+        // Clipboard contention can let queued layout requests run between copy
+        // actions. Exercise that ordering even when no other process holds the
+        // clipboard; the panel must remain open and its details collapsed.
+        QCoreApplication::processEvents();
         auto *copyAddress = buttonNamed(*panel, u"Copy address");
         QVERIFY(copyAddress && copyAddress->isEnabled());
         QVERIFY2(copySettles([&] { QTest::mouseClick(copyAddress, Qt::LeftButton); },

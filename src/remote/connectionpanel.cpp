@@ -523,6 +523,11 @@ void Remote::ConnectionPanel::reposition()
         (std::min)(chrome + fontMetrics().height() * 6, maximumHeight), maximumHeight);
     resize(width, preferredHeight);
     layout()->activate();
+    // Apply the content geometry in the same pass: the panel and the actions it
+    // shows must agree on their position before the next press is routed,
+    // otherwise a press computed from a not-yet-laid-out child can fall outside
+    // the panel and be mistaken for a click on the window behind it.
+    content->layout()->activate();
     const QPoint anchor = host->mapFromGlobal(m_anchor.topLeft());
     const int gap = margin;
     int y = anchor.y() - preferredHeight - gap;
@@ -570,6 +575,11 @@ void Remote::ConnectionPanel::layoutSecondary(const int availableWidth)
             ++row;
         }
     }
+    // The grid is rebuilt on every pass; activate it so the container reports
+    // the height of the rows that were just laid out. A stale hint leaves the
+    // actions without geometry, which under-reports the panel height and makes
+    // the panel jump once the layout runs later in the event loop.
+    m_secondary->activate();
 }
 
 void Remote::ConnectionPanel::copyAddress()
@@ -642,6 +652,12 @@ bool Remote::ConnectionPanel::eventFilter(QObject *watched, QEvent *event)
     if (sameWindow && ((event->type() == QEvent::MouseButtonPress)
         || (event->type() == QEvent::NonClientAreaMouseButtonPress)))
     {
+        // A press delivered to the panel itself or one of its children is a
+        // click inside the panel, whatever the recorded position says after a
+        // relayout. Only presses that the panel does not own count as clicks on
+        // the window behind it.
+        if (widget && (widget == this || isAncestorOf(widget)))
+            return QFrame::eventFilter(watched, event);
         QPoint global;
         if (auto *mouse = dynamic_cast<QMouseEvent *>(event))
             global = mouse->globalPosition().toPoint();
