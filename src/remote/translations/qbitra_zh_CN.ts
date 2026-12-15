@@ -4417,6 +4417,18 @@ The inputs have been kept. Check the remote task list before submitting again; s
     </context>
     <context>
         <name>Remote::ConnectionPanel</name>
+        <message>
+            <source>Connection panel: %1, %2</source>
+            <translation>连接面板：%1，%2</translation>
+        </message>
+        <message>
+            <source>Data status: %1. %2</source>
+            <translation>数据状态：%1。%2</translation>
+        </message>
+        <message>
+            <source>Connection status: %1. %2</source>
+            <translation>连接状态：%1。%2</translation>
+        </message>
         <message><source> · Next connection: choose a profile</source><translation> · 下一次连接：选择连接档案</translation></message>
         <message><source>Retry reading</source><translation>重试读取</translation></message>
         <message><source>Unable to read connection profiles.</source><translation>无法读取连接档案。</translation></message>

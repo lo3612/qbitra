@@ -143,7 +143,8 @@ namespace Remote
         bool currentNotification() const;
         bool reserveProfile();
         void releaseProfile();
-        void reportProfileError(const QString &message);
+        // Publish a sanitized error for all shared runtime-state consumers.
+        void setErrorMessage(const QString &message);
         // User confirmed the unconfirmed write results against the server state.
         void dismissUnconfirmedOperations();
         int reconnectAttempts() const;

@@ -1126,7 +1126,7 @@ void Remote::ConnectionManagerDialog::connectProfile(const bool reauthenticate, 
         if (!error.isEmpty())
         {
             if (inlineParent)
-                m_connection->reportProfileError(error);
+                m_connection->setErrorMessage(error);
             else
                 showError(error);
         }
@@ -1293,7 +1293,7 @@ void Remote::ConnectionManagerDialog::onSynchronized()
     if (!warnings.isEmpty())
     {
         if (attempt->inlineAttempt)
-            m_connection->reportProfileError(warnings.join(u"\n\n"_s));
+            m_connection->setErrorMessage(warnings.join(u"\n\n"_s));
         else
             showError(warnings.join(u"\n\n"_s));
     }
