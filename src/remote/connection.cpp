@@ -236,7 +236,7 @@ Remote::Connection::Connection(QObject *parent)
     {
         // Keep one sanitized copy for every consumer: the panel, the
         // connection manager and any later diagnostic export.
-        reportProfileError(message);
+        setErrorMessage(message);
     });
 }
 
@@ -403,6 +403,12 @@ void Remote::Connection::clearTargetProfile()
     if (m_runtime.targetProfileId.isEmpty())
         return;
     m_runtime.targetProfileId.clear();
+    // A deleted target cannot own a failed or still-pending session. Reset its
+    // obsolete endpoint and failure facts, but preserve an actually usable
+    // session until the user disconnects. ID-less direct connections never
+    // enter this path, and an unreadable repository never proves deletion.
+    if (m_state != State::Connected)
+        disconnectFromServer();
     emit runtimeStateChanged();
 }
 
@@ -458,7 +464,7 @@ bool Remote::Connection::attemptingConnection() const
     return m_state == State::Connecting || m_state == State::Authenticating || m_state == State::Reconnecting;
 }
 
-void Remote::Connection::reportProfileError(const QString &message)
+void Remote::Connection::setErrorMessage(const QString &message)
 {
     m_runtime.errorMessage = Remote::redactSensitiveInfo(message);
     emit runtimeStateChanged();

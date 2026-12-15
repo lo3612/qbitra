@@ -407,7 +407,8 @@ void Remote::ConnectionPanel::showNear(const QRect &anchorGlobal, QWidget *ancho
     m_details->setChecked(false);
     setDetailsExpanded(false);
     refresh();
-    reposition();
+    if (!reposition())
+        return;
     if (!isVisible())
     {
         if (qApp)
@@ -488,15 +489,36 @@ void Remote::ConnectionPanel::setDetailsExpanded(const bool expanded)
     }
 }
 
-void Remote::ConnectionPanel::reposition()
+bool Remote::ConnectionPanel::reposition()
 {
     auto *host = parentWidget();
     if (!host)
-        return;
-    const QRect hostRect = host->rect();
+        return false;
+    // The trigger, not the host's nominal rectangle, selects the screen. Map
+    // its usable area into host coordinates (also valid for negative origins)
+    // and only place child content in the visible intersection.
+    auto *screen = QGuiApplication::screenAt(m_anchor.center());
+    if (!screen)
+        screen = host->screen();
+    QRect bounds = host->rect();
+    if (screen)
+        bounds = bounds.intersected(QRect(host->mapFromGlobal(screen->availableGeometry().topLeft()),
+            screen->availableGeometry().size()));
+    if (bounds.isEmpty())
+    {
+        hide();
+        return false;
+    }
     const int margin = (std::max)(6, style()->pixelMetric(QStyle::PM_LayoutLeftMargin, nullptr, this));
-    const int maximumWidth = (std::max)(1, hostRect.width() - margin * 2);
-    const int maximumHeight = (std::max)(1, hostRect.height() - margin * 2);
+    const int inset = (std::min)({margin, (bounds.width() - 1) / 2, (bounds.height() - 1) / 2});
+    bounds.adjust(inset, inset, -inset, -inset);
+    const int maximumWidth = bounds.width();
+    const int maximumHeight = bounds.height();
+    if (maximumWidth < minimumSizeHint().width() || maximumHeight < minimumSizeHint().height())
+    {
+        hide();
+        return false;
+    }
     // The default frame hint ignores the scrolled content, so derive a usable
     // minimum from the widest secondary action plus both side margins.
     int actionWidth = 0;
@@ -522,6 +544,13 @@ void Remote::ConnectionPanel::reposition()
     const int preferredHeight = std::clamp(contentHeight + chrome,
         (std::min)(chrome + fontMetrics().height() * 6, maximumHeight), maximumHeight);
     resize(width, preferredHeight);
+    // An almost entirely off-screen host may leave less than the native
+    // controls' minimum size. Do not expose a clipped panel outside that area.
+    if (this->width() > maximumWidth || height() > maximumHeight)
+    {
+        hide();
+        return false;
+    }
     layout()->activate();
     // Apply the content geometry in the same pass: the panel and the actions it
     // shows must agree on their position before the next press is routed,
@@ -531,11 +560,12 @@ void Remote::ConnectionPanel::reposition()
     const QPoint anchor = host->mapFromGlobal(m_anchor.topLeft());
     const int gap = margin;
     int y = anchor.y() - preferredHeight - gap;
-    if (y < margin)
+    if (y < bounds.top())
         y = anchor.y() + (std::max)(1, m_anchor.height()) + gap;
-    const int x = std::clamp(anchor.x(), margin, (std::max)(margin, hostRect.width() - margin - width));
-    y = std::clamp(y, margin, (std::max)(margin, hostRect.height() - margin - preferredHeight));
+    const int x = std::clamp(anchor.x(), bounds.left(), bounds.right() - width + 1);
+    y = std::clamp(y, bounds.top(), bounds.bottom() - preferredHeight + 1);
     move(x, y);
+    return true;
 }
 
 // Lay the secondary actions in as many columns as fit; below the widest label
@@ -617,19 +647,20 @@ void Remote::ConnectionPanel::copyDiagnostics()
 // same already-filtered payload briefly; never substitute unfiltered text.
 void Remote::ConnectionPanel::copyToClipboard(const QString &payload, const int attempt)
 {
+    // Even an already-copied value supersedes callbacks from earlier actions.
+    const quint64 generation = attempt == 0 ? ++m_copyGeneration : m_copyGeneration;
     if (payload.isEmpty())
         return;
     auto *clipboard = QApplication::clipboard();
-    if (clipboard->text() == payload)
+    if (clipboard->text() == payload || generation != m_copyGeneration)
         return;
     clipboard->setText(payload);
-    if (clipboard->text() == payload)
+    if (clipboard->text() == payload || attempt >= clipboardWriteAttempts)
         return;
-    if (attempt >= clipboardWriteAttempts)
-        return;
-    QTimer::singleShot(clipboardWriteRetryMs, this, [this, payload, attempt]
+    QTimer::singleShot(clipboardWriteRetryMs, this, [this, payload, attempt, generation]
     {
-        copyToClipboard(payload, attempt + 1);
+        if (generation == m_copyGeneration)
+            copyToClipboard(payload, attempt + 1);
     });
 }
 

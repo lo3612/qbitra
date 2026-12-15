@@ -348,7 +348,7 @@ void Remote::ConnectionBar::updatePresentation()
     m_server->setText(name);
     const int nameTextWidth = m_server->fontMetrics().horizontalAdvance(name);
     m_nameTextPadding = (std::max)(0, m_server->sizeHint().width() - nameTextWidth);
-    m_namePreferredWidth = m_nameTextPadding + (std::min)(240, nameTextWidth);
+    m_namePreferredWidth = m_nameTextPadding + nameTextWidth;
     m_server->setToolButtonStyle(Qt::ToolButtonIconOnly);
     m_nameIconWidth = m_server->sizeHint().width();
     QString address = m_lastAddress;
@@ -381,6 +381,9 @@ void Remote::ConnectionBar::updatePresentation()
     if (previousSizeHint != sizeHint())
         updateGeometry();
     m_panel->refresh();
+    // The summary announces the same translated data status and advice as the
+    // panel, including synchronization, without maintaining a second UI state.
+    m_server->setAccessibleDescription(m_panel->accessibleDescription());
     // Keep an open list truthful without re-reading profiles on sync polling
     // or rebuilding actions underneath keyboard focus.
     if (m_server->menu()->isVisible())
@@ -493,18 +496,34 @@ void Remote::ConnectionBar::updateAdaptiveFields()
     }
     const int nameMinimum = (std::min)(m_namePreferredWidth,
         m_nameTextPadding + m_server->fontMetrics().horizontalAdvance(u"MMMMMMMM"_s));
-    if (requested(u"Name"_s) && used + nameMinimum - iconWidth <= width())
+    // Reserve the whole preferred name before handing out optional fields.
+    // Otherwise an address fits first and the name is elided while an optional
+    // field is still visible, reversing the documented degradation order.
+    const int nameTarget = requested(u"Name"_s) ? m_namePreferredWidth : iconWidth;
+    bool nameComplete = false;
+    if (nameTarget > iconWidth && used + nameTarget - iconWidth <= width())
+    {
+        nameWidth = nameTarget;
+        used += nameTarget - iconWidth;
+        nameComplete = true;
+    }
+    else if (requested(u"Name"_s) && used + nameMinimum - iconWidth <= width())
     {
         nameWidth = (std::max)(iconWidth, nameMinimum);
         used += nameWidth - iconWidth;
     }
-    for (auto &field : fields)
+    // Optional fields may only appear once the complete target name has room.
+    // If the name must be elided, they stay hidden until it fits in full again.
+    if (nameComplete)
     {
-        if (field.key == u"Status" || !requested(field.key) || field.minimum <= 0
-            || used + field.minimum + spacing > width())
-            continue;
-        field.allocated = field.minimum;
-        used += field.minimum + spacing;
+        for (auto &field : fields)
+        {
+            if (field.key == u"Status" || !requested(field.key) || field.minimum <= 0
+                || used + field.minimum + spacing > width())
+                continue;
+            field.allocated = field.minimum;
+            used += field.minimum + spacing;
+        }
     }
     int remaining = (std::max)(0, width() - used);
     const auto grow = [&remaining](int &allocated, const int preferred)

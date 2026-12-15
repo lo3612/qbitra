@@ -50,7 +50,7 @@ namespace Remote
 
     private:
         void setDetailsExpanded(bool expanded);
-        void reposition();
+        bool reposition();
         void layoutSecondary(int availableWidth);
         void focusInitialAction();
         void copyToClipboard(const QString &payload, int attempt = 0);
@@ -70,6 +70,7 @@ namespace Remote
         // retry budget is short and stops as soon as the write is verified.
         static constexpr int clipboardWriteAttempts = 4;
         static constexpr int clipboardWriteRetryMs = 50;
+        quint64 m_copyGeneration = 0;
         QRect m_anchor;
         QWidget *m_anchorWidget = nullptr;
         QScrollArea *m_scroller;
