@@ -87,8 +87,9 @@ namespace Remote
         bool showLastSynchronization() const;
         void updateAdaptiveFields();
         void updateNameText();
+        int coreStatusWidth() const;
         void saveSettings(const QVariantMap &values);
-        bool requestedField(const QString &key, bool fallback) const;
+        bool requestedField(const QString &key) const;
         Connection *m_connection;
         QSettings *m_settings;
         ConnectionPanel *m_panel;
@@ -104,7 +105,6 @@ namespace Remote
         QLabel *m_status;
         QLabel *m_updated;
         QHBoxLayout *m_layout;
-        QStringList m_fieldOrder;
         bool m_quickListRebuilding = false;
         int m_namePreferredWidth = 0;
         int m_nameIconWidth = 0;

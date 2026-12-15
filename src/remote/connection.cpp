@@ -766,7 +766,9 @@ void Remote::Connection::authenticate()
         }
         // Only the protocol's explicit login acknowledgement proves a session.
         // Public version routes (including Bearer requests) and ambiguous 204
-        // replies are not evidence. Keep the existing protected-sync validation.
+        // replies are not evidence. Both API families use the same literal, so
+        // a legacy /login "Ok." confirms the session before the first sync.
+        // Keep the existing protected-sync validation either way.
         if (response.data.trimmed() == "Ok." && !setState(State::Connected))
             return;
         readApplicationVersion();

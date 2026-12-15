@@ -62,8 +62,11 @@ public:
     bool expireSession = false;
     bool timeoutVersion = false;
     bool versionForbiddenUntilLogin = false;
+    bool legacyApi = false;
     bool loggedIn = false;
     bool emptyLoginReply = false;
+    QByteArray versionReply = "v5.3.0";
+    QByteArray apiVersionReply = "2.16.2";
     QByteArray requiredLoginSecret;
     QByteArray requiredApiKey;
     int requestCount = 0;
@@ -97,12 +100,18 @@ public:
                     socket->setProperty("handled", true);
                     const auto path = input.split(' ').value(1).split('?').first();
                     ++requestCount;
-                    const bool version = path == "/api/v2/app/version";
+                    // The legacy WebUI family exposes its own version, login
+                    // and synchronization routes; only the v2 family uses the
+                    // /api/v2 prefix. A legacy server answers the v2 version
+                    // probe with 404 so the client falls back, exactly as a
+                    // real pre-4.1 server does.
+                    const bool v2Family = !legacyApi;
+                    const bool version = v2Family ? path == "/api/v2/app/version" : path == "/version/qbittorrent";
                     if (version) ++versionRequests;
-                    const bool sync = path == "/api/v2/sync/maindata";
+                    const bool sync = v2Family ? path == "/api/v2/sync/maindata" : path == "/sync/maindata";
                     if (sync)
                         ++syncRequestCount;
-                    const bool login = path == "/api/v2/auth/login";
+                    const bool login = v2Family ? path == "/api/v2/auth/login" : path == "/login";
                     if (input.startsWith("POST ") && !login) ++taskPosts;
                     if ((version && failVersion) || (sync && failSync))
                     {
@@ -128,6 +137,11 @@ public:
                     QByteArray status = "200 OK";
                     if (rejectedLogin)
                         body = "Fails.";
+                    else if (legacyApi && path == "/api/v2/app/version")
+                    {
+                        status = "404 Not Found";
+                        body = "Not Found";
+                    }
                     else if (sync && expireSession)
                     {
                         status = "401 Unauthorized";
@@ -145,8 +159,9 @@ public:
                         body = "Unauthorized";
                     }
                     else if (login && emptyLoginReply) status = "204 No Content";
-                    else if (version) body = "v5.3.0";
-                    else if (path == "/api/v2/app/webapiVersion") body = "2.16.2";
+                    else if (version) body = legacyApi ? "v3.3.12" : "v5.3.0";
+                    else if (v2Family && path == "/api/v2/app/webapiVersion") body = "2.16.2";
+                    else if (!v2Family && path == "/version/api") body = "15";
                     else if (sync) body = syncBody;
                     else body = "Ok.";
                     if (rejectAuthentication)
@@ -456,15 +471,27 @@ private slots:
     void authenticatedSessionWaitsForData_data()
     {
         QTest::addColumn<bool>("explicitAcknowledgement");
-        QTest::newRow("explicit-login") << true;
-        QTest::newRow("ambiguous-204") << false;
+        QTest::addColumn<bool>("legacyApi");
+        // v2 /api/v2/auth/login with an explicit "Ok." reply.
+        QTest::newRow("explicit-login") << true << false;
+        // v2 login answering 204 without a body is not session evidence.
+        QTest::newRow("ambiguous-204") << false << false;
+        // A legacy server (pre-4.1 WebUI) exposes /login and /sync/maindata;
+        // its explicit "Ok." reply is the same reliable session evidence.
+        QTest::newRow("legacy-login") << true << true;
     }
     void authenticatedSessionWaitsForData()
     {
         QFETCH(bool, explicitAcknowledgement);
+        QFETCH(bool, legacyApi);
         FakeServer server;
+        server.legacyApi = legacyApi;
         server.versionForbiddenUntilLogin = true;
         server.emptyLoginReply = !explicitAcknowledgement;
+        if (legacyApi)
+            // The legacy pause route addresses one hash per request, so the
+            // fixture needs a synchronized task to address after recovery.
+            server.syncBody = R"({"rid":1,"full_update":true,"torrents":{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":{"name":"Legacy task","state":"downloading"}},"server_state":{}})";
         server.holdSync = true;
         QTemporaryDir temporary;
         QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
@@ -478,6 +505,7 @@ private slots:
         options.requestTimeoutMs = 10000;
         connection.connectToServer(options);
         QTRY_VERIFY(server.syncRequestCount > 0);
+        QTRY_VERIFY(visibleLabelContaining(window, u"Synchronizing data"));
         auto *bar = window.findChild<Remote::ConnectionBar *>();
         QVERIFY(bar);
         QVERIFY(visibleLabelContaining(*bar, explicitAcknowledgement ? u"Connected" : u"Connecting"));
@@ -488,6 +516,10 @@ private slots:
         if (explicitAcknowledgement) QVERIFY(visibleLabelContaining(*panel, u"Connected · Synchronizing"));
         QVERIFY(visibleButtonNamed(*panel, explicitAcknowledgement ? u"Disconnect" : u"Cancel connection"));
         QVERIFY(!visibleButtonNamed(*panel, explicitAcknowledgement ? u"Cancel connection" : u"Disconnect"));
+        // The legacy family is entered through its own version routes; its
+        // explicit login reply confirms the session while the first
+        // synchronization is still outstanding.
+        if (legacyApi) QVERIFY(visibleLabelContaining(*panel, u"Synchronizing data"));
         // Every direct transport route must reject work, including extension writes.
         const int handshakeRequests = server.requestCount;
         connection.submit(Remote::Operation::Stop, {{u"hashes"_s, u"all"_s}});
@@ -521,7 +553,12 @@ private slots:
         QTRY_VERIFY(!visibleLabelContaining(window, u"Synchronizing data"));
         QCOMPARE(server.taskPosts, 0); // No rejected operation was queued or replayed.
         QVERIFY(actionNamed(window, u"Add Torrent File..."_s)->isEnabled());
-        connection.submit(Remote::Operation::PauseSession, {});
+        // A legacy server has no session-wide pause command; its per-torrent
+        // pause route is the equivalent write once data is ready.
+        if (legacyApi)
+            connection.submit(Remote::Operation::Stop, {{u"hashes"_s, u"all"_s}});
+        else
+            connection.submit(Remote::Operation::PauseSession, {});
         QTRY_COMPARE(server.taskPosts, 1);
     }
 

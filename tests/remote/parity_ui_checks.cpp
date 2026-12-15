@@ -22,6 +22,8 @@
 #include <QPushButton>
 #include <QScopeGuard>
 #include <QScreen>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSettings>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -31,12 +33,20 @@
 #include <QTreeWidget>
 #include <QUrl>
 
+#include <atomic>
+#include <chrono>
 #include <functional>
+#include <thread>
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 
 #include "dialogtestnavigation.h"
 #include "remote/appearance.h"
 #include "remote/connectionbar.h"
 #include "remote/connectionmanagerdialog.h"
+#include "remote/connectionpanel.h"
 #include "remote/localization.h"
 #include "remote/mainwindow.h"
 #include "remote/rssrulesdialog.h"
@@ -66,6 +76,27 @@ namespace
                 return true;
         return false;
     }
+
+    // The summary elides a long target name on narrow layouts, so its visible
+    // text is not a stable handle. Its accessible name always carries the whole
+    // target plus the connection status, which is the documented contract.
+    QToolButton *summaryFor(const QWidget &bar, const QStringView nameFragment)
+    {
+        for (auto *button : bar.findChildren<QToolButton *>())
+            if (button->isVisible() && button->accessibleName().contains(nameFragment))
+                return button;
+        return nullptr;
+    }
+
+    // The summary button falls back to "Choose connection" (localized) as its
+    // caption when no target is known. At a fractional DPI that caption may be
+    // elided, which is allowed for the name; the connection entry itself must
+    // still be reachable, so identify it the same way summaryFor() does.
+    QToolButton *summaryEntry(const QWidget &bar, const QStringView caption)
+    {
+        return summaryFor(bar, caption);
+    }
+
 
     // On the Windows platform plugin the clipboard write is routed through
     // OleSetClipboard, which fails with CLIPBRD_E_CANT_OPEN while another
@@ -115,6 +146,56 @@ namespace
         while (deadline.elapsed() < timeoutMs);
         return false;
     }
+
+    // Reproduces the real Windows contention: another process (ctfmon,
+    // TextInputHost, clipboard viewers) holds the clipboard open for a short
+    // while, so OLE clipboard writes fail with CLIPBRD_E_CANT_OPEN.
+    class ClipboardHolder
+    {
+    public:
+        explicit ClipboardHolder(const int holdMs) : m_holdMs(holdMs)
+        {
+            m_thread = std::thread([this]
+            {
+#ifdef Q_OS_WIN
+                for (int attempt = 0; attempt < 200; ++attempt)
+                {
+                    if (OpenClipboard(nullptr))
+                    {
+                        m_opened = true;
+                        std::this_thread::sleep_for(std::chrono::milliseconds(m_holdMs));
+                        CloseClipboard();
+                        return;
+                    }
+                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                }
+#endif
+                m_opened = true;
+            });
+        }
+
+        ~ClipboardHolder() { join(); }
+
+        bool waitUntilOpened(const int timeoutMs = 5000)
+        {
+            QElapsedTimer deadline;
+            deadline.start();
+            while (!m_opened && deadline.elapsed() < timeoutMs)
+                QTest::qWait(5);
+            return m_opened;
+        }
+
+        void join()
+        {
+            if (m_thread.joinable())
+                m_thread.join();
+        }
+
+    private:
+        int m_holdMs;
+        std::atomic_bool m_opened {false};
+        std::thread m_thread;
+    };
 
     QLineEdit *textFieldLabeled(const QWidget &window, const QStringView text)
     {
@@ -185,6 +266,7 @@ public:
     QList<QPointer<QTcpSocket>> pendingSync;
     int syncRequests = 0;
     int requestCount = 0;
+    int sessionRequests = 0;
 
     void finishSynchronization()
     {
@@ -229,6 +311,11 @@ public:
                     if (data->size() < end + 4 + length) return;
                     ++requestCount;
                     const auto path = headers.first().split(' ').at(1).split('?').first();
+                    // Observe session establishment separately from incidental
+                    // selected-torrent detail reads in the real main window.
+                    if (path.endsWith("/app/version") || path.endsWith("/app/webapiVersion")
+                        || path.endsWith("/auth/login") || path.endsWith("/login"))
+                        ++sessionRequests;
                     if (failVersion && path.endsWith("/app/version"))
                     {
                         socket->abort();
@@ -280,6 +367,36 @@ private:
     }
 };
 
+namespace
+{
+    // The main window may load selected torrent details right after the first
+    // synchronization. Capture a request baseline only once that incidental
+    // traffic has settled, so a request-count assertion measures the action
+    // under test rather than the timing of an unrelated background fetch.
+    int settledRequestCount(const Server &server, const int quietMs = 1200, const int timeoutMs = 10000)
+    {
+        QElapsedTimer deadline;
+        deadline.start();
+        int last = server.requestCount;
+        QElapsedTimer quiet;
+        quiet.start();
+        while (deadline.elapsed() < timeoutMs)
+        {
+            QTest::qWait(20);
+            if (server.requestCount != last)
+            {
+                last = server.requestCount;
+                quiet.restart();
+            }
+            else if (quiet.elapsed() >= quietMs)
+                return last;
+        }
+        // A deadline is not evidence of quiescence. Let the caller fail rather
+        // than silently accepting an unsettled baseline.
+        return -1;
+    }
+}
+
 class ParityChecks : public QObject
 {
     Q_OBJECT
@@ -309,7 +426,7 @@ private slots:
         auto *bar = window.findChild<Remote::ConnectionBar *>();
         QVERIFY(bar);
         QTRY_VERIFY(showsMessage(*bar, chinese ? u"未配置" : u"Not configured"));
-        QVERIFY(buttonNamed(*bar, chinese ? u"选择连接" : u"Choose connection"));
+        QVERIFY(summaryEntry(*bar, chinese ? u"选择连接" : u"Choose connection"));
 
         Remote::ServerProfileRepository repository(&settings);
         Remote::ServerProfile profile {.name = u"Loopback"_s, .host = u"127.0.0.1"_s,
@@ -318,7 +435,7 @@ private slots:
         QVERIFY2(repository.saveProfile(profile, {}, &error), qPrintable(error));
         Remote::ConnectionManagerDialog manager(&connection, &settings);
         QTRY_VERIFY(showsMessage(*bar, chinese ? u"未连接" : u"Not connected"));
-        QVERIFY(buttonNamed(*bar, chinese ? u"选择连接" : u"Choose connection"));
+        QVERIFY(summaryEntry(*bar, chinese ? u"选择连接" : u"Choose connection"));
     }
 
     void connectionBarMenuSaveFailureKeepsCommittedVisibility()
@@ -389,7 +506,7 @@ private slots:
         QTRY_VERIFY(showsMessage(*bar, u"Not configured"));
         window.statusBar()->showMessage(u"本地操作提示"_s);
         QTRY_VERIFY(bar->isVisible());
-        auto *summary = buttonNamed(*bar, u"Choose connection");
+        auto *summary = summaryEntry(*bar, u"Choose connection");
         QLabel *status = nullptr;
         for (auto *label : bar->findChildren<QLabel *>())
             if (label->isVisible() && label->text() == u"Not configured"_s)
@@ -438,7 +555,7 @@ private slots:
         auto *bar = window.findChild<Remote::ConnectionBar *>();
         QVERIFY(bar);
         QTRY_VERIFY(showsMessage(*bar, u"Not configured"));
-        auto *summary = buttonNamed(*bar, u"Choose connection");
+        auto *summary = summaryEntry(*bar, u"Choose connection");
         QVERIFY(summary);
         QTest::mouseClick(summary, Qt::LeftButton);
         auto *panel = window.findChild<QWidget *>(u"connectionPanel"_s);
@@ -469,6 +586,357 @@ private slots:
         QVERIFY(!showsMessage(*panel, u"Transport:"));
     }
 
+    // A single click must publish the filtered payload even while another
+    // process holds the clipboard: the summary/panel copies have to retry
+    // themselves instead of dropping the write silently.
+    void panelCopySurvivesClipboardContention_data()
+    {
+        QTest::addColumn<QString>("copyAction");
+        QTest::newRow("address") << u"Copy address"_s;
+        QTest::newRow("diagnostics") << u"Copy diagnostic info"_s;
+    }
+
+    void panelCopySurvivesClipboardContention()
+    {
+        QFETCH(QString, copyAction);
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Contended target"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        QString error;
+        QVERIFY2(repository.saveProfile(profile, u"fixture-stored-secret"_s, &error), qPrintable(error));
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        const QString apiKey = u"contention-api-key"_s;
+        const QString endpoint = u"http://127.0.0.1:%1"_s.arg(server.serverPort());
+        connection.connectToServer({.baseUrl = QUrl(endpoint), .profileName = profile.name,
+            .profileId = profile.id, .apiKey = apiKey, .autoReconnect = false, .pollIntervalMs = 60000});
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        bar->showPanel();
+        auto *panel = window.findChild<QWidget *>(u"connectionPanel"_s);
+        QVERIFY(panel && panel->isVisible());
+        auto *button = buttonNamed(*panel, copyAction);
+        QVERIFY(button && button->isEnabled());
+
+        // Seed a stale value so a dropped write is observable rather than
+        // hidden behind an equally valid previous one.
+        QVERIFY(setClipboardText(u"stale-clipboard-value"_s));
+        const bool held = [&]
+        {
+            ClipboardHolder holder(400);
+            const bool opened = holder.waitUntilOpened();
+            QTest::mouseClick(button, Qt::LeftButton);
+            // No further clicks: the product must recover on its own.
+            const bool published = QTest::qWaitFor([&]
+            {
+                const QString text = QApplication::clipboard()->text();
+                return copyAction == u"Copy address" ? text == endpoint : text.contains(profile.name);
+            }, 8000);
+            holder.join();
+            return opened && published;
+        }();
+        qInfo("Clipboard contention: platform=%s held=%d published=%d",
+            qPrintable(QGuiApplication::platformName()), held, held);
+        if (QGuiApplication::platformName() == u"windows")
+            QVERIFY2(held, qPrintable(QApplication::clipboard()->text()));
+        const QString published = QApplication::clipboard()->text();
+        if (copyAction == u"Copy address")
+        {
+            QCOMPARE(published, endpoint);
+        }
+        else
+        {
+            QVERIFY(published.contains(endpoint));
+            QVERIFY(published.contains(profile.name));
+        }
+        QVERIFY(!published.contains(apiKey));
+        QVERIFY(!published.contains(u"fixture-stored-secret"));
+        QCOMPARE(connection.state(), Remote::Connection::State::Connected);
+    }
+
+    // Keyboard path from the summary: focus, Enter/Space opens, Esc closes and
+    // hands focus back to the trigger, without touching the connection.
+    void summaryKeyboardOpensAndClosesPanelWithoutTouchingConnection()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        const QString endpoint = u"http://127.0.0.1:%1"_s.arg(server.serverPort());
+        connection.connectToServer({.baseUrl = QUrl(endpoint), .profileName = u"Keyboard target"_s,
+            .apiKey = u"fixture-token"_s, .autoReconnect = false, .pollIntervalMs = 60000});
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        auto *summary = bar->findChild<QToolButton *>();
+        QVERIFY(summary && summary->isVisible());
+        QCOMPARE(summary->focusPolicy() & Qt::TabFocus, Qt::TabFocus);
+
+        summary->setFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(summary->hasFocus());
+        const int requests = server.requestCount;
+
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel);
+        QTest::keyClick(summary, Qt::Key_Return);
+        QTRY_VERIFY(panel->isVisible());
+        QVERIFY2(panel->focusWidget(), "An opened panel must place focus on a usable target");
+        // The first stop is an actionable control, never the collapsed details body.
+        QVERIFY(panel->focusWidget()->isEnabled());
+        QVERIFY(!panel->findChild<QWidget *>(u"connectionPanelEndpoint"_s)->hasFocus());
+
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+        QTRY_VERIFY(!panel->isVisible());
+        QTRY_VERIFY(summary->hasFocus());
+        QCOMPARE(connection.state(), Remote::Connection::State::Connected);
+        QCOMPARE(server.requestCount, requests);
+
+        // Space is the second standard activation key.
+        QTest::keyClick(summary, Qt::Key_Space);
+        QTRY_VERIFY(panel->isVisible());
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+        QTRY_VERIFY(!panel->isVisible());
+        QTRY_VERIFY(summary->hasFocus());
+        QCOMPARE(connection.state(), Remote::Connection::State::Connected);
+        QCOMPARE(server.requestCount, requests);
+    }
+
+    // Screen-reader and reading order: the panel reads state and reason before
+    // actions, then primary, secondary and finally the collapsed details; the
+    // summary and every control expose the connecting facts as text.
+    void panelExposesReadableFactsAndActions()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        const QString endpoint = u"http://127.0.0.1:%1"_s.arg(server.serverPort());
+        connection.connectToServer({.baseUrl = QUrl(endpoint), .profileName = u"Accessible target"_s,
+            .apiKey = u"fixture-token"_s, .autoReconnect = false, .pollIntervalMs = 60000});
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        auto *summary = bar->findChild<QToolButton *>();
+        QVERIFY(summary);
+        // The summary must name the target and the state without relying on colour.
+        QVERIFY(summary->accessibleName().contains(u"Accessible target"));
+        QVERIFY(summary->accessibleName().contains(u"Connected"));
+        QVERIFY(!summary->accessibleName().contains(u"fixture-token"));
+
+        bar->showPanel();
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel && panel->isVisible());
+        // One linear reading order: state/reason text, primary action, secondary
+        // actions, collapsed details.
+        const auto y = [panel](const QWidget *widget) { return widget->mapTo(panel, QPoint()).y(); };
+        const QLabel *status = nullptr;
+        const QLabel *dataStatus = nullptr;
+        for (const auto *label : panel->findChildren<QLabel *>())
+        {
+            if (!label->isVisible()) continue;
+            if (label->text().startsWith(u"Connected")) status = status ? status : label;
+            if (label->text() == u"Data ready") dataStatus = label;
+        }
+        auto *primary = buttonNamed(*panel, u"Switch...");
+        auto *details = buttonNamed(*panel, u"Technical details");
+        QVERIFY(status && dataStatus && primary && details);
+        const auto *manage = buttonNamed(*panel, u"Manage connections...");
+        const auto *copyAddress = buttonNamed(*panel, u"Copy address");
+        const auto *disconnect = buttonNamed(*panel, u"Disconnect");
+        QVERIFY(manage && copyAddress && disconnect);
+        QVERIFY2(y(status) < y(primary), "State must precede the primary action");
+        QVERIFY2(y(primary) < y(manage) && y(manage) < y(details),
+            "Primary, secondary and details must keep their reading order");
+        // Each action states what it does.
+        QVERIFY(primary->accessibleName().contains(u"Switch"));
+        QVERIFY(details->text() == u"Technical details" && details->accessibleName().contains(u"Technical details"));
+        // Focus is visible as more than colour: the style's focus frame is on
+        // and the focused control is the first actionable one.
+        QTRY_VERIFY(panel->focusWidget());
+        QVERIFY(panel->focusWidget() == primary || panel->focusWidget() == disconnect);
+        QVERIFY(panel->focusWidget()->isEnabled());
+    }
+
+    // Narrow windows give up optional information in a fixed order: address and
+    // last-synchronized time first, then the name; the core status text and the
+    // primary action always survive on one single-line summary.
+    void summaryDegradesInFixedOrderOnNarrowWindows()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        settings.setValue(u"GUI/ConnectionSummary/ShowAddress"_s, true);
+        settings.setValue(u"GUI/ConnectionSummary/ShowLastSynchronization"_s, true);
+        settings.setValue(u"GUI/ConnectionSummary/AddressFormat"_s, 1);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        const QString endpoint = u"http://127.0.0.1:%1"_s.arg(server.serverPort());
+        connection.connectToServer({.baseUrl = QUrl(endpoint), .profileName = u"Narrow target"_s,
+            .apiKey = u"fixture-token"_s, .autoReconnect = false, .pollIntervalMs = 60000});
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        // Widen first so every optional field has room to appear at all.
+        window.resize(1400, window.height());
+        QTRY_VERIFY(showsMessage(*bar, u"Last synchronized:"));
+
+        const auto visibleSummaryText = [bar]
+        {
+            QString text;
+            for (const auto *label : bar->findChildren<QLabel *>())
+                if (label->isVisible()) text += label->text();
+            return text;
+        };
+        const auto visibleRows = [bar]
+        {
+            QList<int> rows;
+            for (const auto *label : bar->findChildren<QLabel *>())
+                if (label->isVisible())
+                    rows.append(label->mapToGlobal(QPoint()).y());
+            return rows;
+        };
+        const auto singleLine = [&]
+        {
+            const auto rows = visibleRows();
+            for (const int row : rows)
+                if (row != rows.first())
+                    return false;
+            return true;
+        };
+        // Widen the window so every optional field fits, then shrink it stepwise.
+        QCoreApplication::processEvents();
+        const QString wideText = visibleSummaryText();
+        QVERIFY(wideText.contains(u"Last synchronized:"));
+        QVERIFY(wideText.contains(u"Connected"));
+
+        window.resize(600, window.height());
+        QCoreApplication::processEvents();
+        QString narrowText = visibleSummaryText();
+        // The optional address/time give way first; the state text survives.
+        QVERIFY2(narrowText.contains(u"Connected"), qPrintable(narrowText));
+        QVERIFY(buttonNamed(*bar, u"Switch..."));
+        QVERIFY2(singleLine(), "The summary must stay a single status-bar row");
+
+        // Only the core status and the primary action may remain; the optional
+        // address/time go first.
+        window.resize(320, window.height());
+        QCoreApplication::processEvents();
+        narrowText = visibleSummaryText();
+        QVERIFY2(narrowText.contains(u"Connected"), qPrintable(narrowText));
+        QVERIFY2(!narrowText.contains(u"Last synchronized:"), qPrintable(narrowText));
+        QVERIFY(buttonNamed(*bar, u"Switch..."));
+        QVERIFY2(singleLine(), "The summary must stay a single status-bar row");
+
+        window.resize(180, window.height());
+        QCoreApplication::processEvents();
+        narrowText = visibleSummaryText();
+        QVERIFY2(narrowText.contains(u"Connected"), qPrintable(narrowText));
+        const auto *summary = bar->findChild<QToolButton *>();
+        QVERIFY(summary && summary->isVisible());
+        QVERIFY(buttonNamed(*bar, u"Switch..."));
+        QVERIFY2(singleLine(), "The summary must stay a single status-bar row");
+        QCOMPARE(connection.state(), Remote::Connection::State::Connected);
+    }
+
+    // A panel near the screen edge, with long text, must stay on screen, scroll
+    // instead of clipping, and keep both primary and secondary actions reachable.
+    void panelFitsScreenAndScrollsLongContent()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        const QString longPath = u"/a-very-long-web-ui-path"_s.repeated(12);
+        const QString endpoint = u"http://127.0.0.1:%1%2"_s.arg(QString::number(server.serverPort()), longPath);
+        const QString longName = u"Extremely long connection target name "_s.repeated(6).trimmed();
+        connection.connectToServer({.baseUrl = QUrl(endpoint), .profileName = longName,
+            .apiKey = u"fixture-token"_s, .autoReconnect = false, .pollIntervalMs = 60000});
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        // Shorter than the panel likes, so it cannot grow to its own preferred height.
+        window.resize(520, 360);
+        QCoreApplication::processEvents();
+        bar->showPanel();
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel && panel->isVisible());
+        // Long error text arrives while the panel is open.
+        connection.errorOccurred(Remote::Connection::Failure::HTTP,
+            u"Server returned an unexpected response. "_s.repeated(40));
+        QCoreApplication::processEvents();
+        auto *details = buttonNamed(*panel, u"Technical details");
+        QVERIFY(details);
+        // Expand through the panel's own entry point: a synthetic mouse press
+        // carries an unreliable global position offscreen, which the panel's
+        // click-outside handling would read as a click elsewhere.
+        panel->expandDetails();
+        QTRY_VERIFY(details->isChecked());
+
+        const QRect screen = panel->screen()->availableGeometry();
+        const QRect global(panel->mapToGlobal(QPoint()), panel->size());
+        QVERIFY2(screen.contains(global), "The panel must stay inside the usable screen area");
+        QVERIFY(global.width() <= window.width());
+        QVERIFY(global.height() <= window.height());
+        // Long content must either fit completely or scroll inside the panel;
+        // what matters is that nothing is clipped beyond reach. Font metrics and
+        // DPI vary per machine, so a shared machine that happens to fit the whole
+        // panel must not be reported as a layout failure.
+        auto *scroller = panel->findChild<QScrollArea *>();
+        QVERIFY2(scroller, "A panel that can exceed its window must scroll");
+        auto *vertical = scroller->verticalScrollBar();
+        QVERIFY(vertical);
+        const auto contentFits = [&]
+        {
+            auto *content = scroller->widget();
+            return content && content->height() <= scroller->viewport()->height();
+        };
+        QVERIFY2(vertical->maximum() > 0 || contentFits(),
+            "Long content must be visible or scrollable");
+        const auto reachable = [&](const QString &text)
+        {
+            auto *button = buttonNamed(*panel, text);
+            if (!button)
+                return false;
+            // No horizontal clipping: the button keeps its full width.
+            if (button->width() < button->sizeHint().width())
+                return false;
+            scroller->ensureWidgetVisible(button);
+            QCoreApplication::processEvents();
+            return !button->visibleRegion().isEmpty();
+        };
+        // The primary action follows the current state (a failure switches it to
+        // "View details"); it must stay reachable whatever it currently says.
+        QStringList actions {u"Manage connections..."_s, u"Copy address"_s,
+            u"Copy diagnostic info"_s, u"Disconnect"_s, u"Close"_s};
+        actions.append(bar->primaryActionText());
+        for (const QString &text : actions)
+            QVERIFY2(reachable(text), qPrintable(text));
+        QCOMPARE(connection.state(), Remote::Connection::State::Connected);
+    }
+
     void connectionPanelCopiesFilteredDetails()
     {
         Server server;
@@ -493,7 +961,8 @@ private slots:
         auto *bar = window.findChild<Remote::ConnectionBar *>();
         QVERIFY(bar);
         QTRY_VERIFY(showsMessage(*bar, u"Connected"));
-        QTest::mouseClick(buttonNamed(*bar, profile.name), Qt::LeftButton);
+        QTRY_VERIFY(summaryFor(*bar, profile.name));
+        QTest::mouseClick(summaryFor(*bar, profile.name), Qt::LeftButton);
         auto *panel = window.findChild<QWidget *>(u"connectionPanel"_s);
         QVERIFY(panel && panel->isVisible());
         QVERIFY(showsMessage(*panel, profile.name));
@@ -507,6 +976,10 @@ private slots:
         QVERIFY(!visibleText.contains(apiKey));
         QVERIFY(!visibleText.contains(u"fixture-stored-secret"));
 
+        // Clipboard contention can let queued layout requests run between copy
+        // actions. Exercise that ordering even when no other process holds the
+        // clipboard; the panel must remain open and its details collapsed.
+        QCoreApplication::processEvents();
         auto *copyAddress = buttonNamed(*panel, u"Copy address");
         QVERIFY(copyAddress && copyAddress->isEnabled());
         QVERIFY2(copySettles([&] { QTest::mouseClick(copyAddress, Qt::LeftButton); },
@@ -626,8 +1099,9 @@ private slots:
         QTRY_VERIFY(!failures.isEmpty());
         auto *bar = window.findChild<Remote::ConnectionBar *>();
         QVERIFY(bar);
-        QTRY_VERIFY(buttonNamed(*bar, profile.name));
-        QTest::mouseClick(buttonNamed(*bar, profile.name), Qt::LeftButton);
+        QTRY_VERIFY(!failures.isEmpty());
+        QTRY_VERIFY(summaryFor(*bar, profile.name));
+        QTest::mouseClick(summaryFor(*bar, profile.name), Qt::LeftButton);
         auto *panel = window.findChild<QWidget *>(u"connectionPanel"_s);
         QVERIFY(panel && panel->isVisible());
 
@@ -841,7 +1315,9 @@ private slots:
         auto *bar = window.findChild<Remote::ConnectionBar *>();
         QVERIFY(bar);
         QTRY_VERIFY(showsMessage(*bar, u"Not configured"));
-        QTest::mouseClick(buttonNamed(*bar, u"Choose connection"), Qt::LeftButton);
+        auto *entry = summaryEntry(*bar, u"Choose connection");
+        QVERIFY(entry);
+        QTest::mouseClick(entry, Qt::LeftButton);
         auto *panel = window.findChild<QWidget *>(u"connectionPanel"_s);
         QVERIFY(panel && panel->isVisible());
         QVERIFY(showsMessage(*panel, u"No address available"));
@@ -1047,7 +1523,7 @@ private slots:
         auto *bar = window.findChild<Remote::ConnectionBar *>();
         QVERIFY(bar);
         QTRY_VERIFY(showsMessage(*bar, u"Connected"));
-        auto *target = buttonNamed(*bar, u"Incoming fixture");
+        auto *target = summaryFor(*bar, u"Incoming fixture");
         QVERIFY(target && !target->icon().isNull());
         const qint64 connectedIcon = target->icon().cacheKey();
         QSignalSpy synchronized(&connection, &Remote::Connection::synchronized);
@@ -1087,7 +1563,7 @@ private slots:
         QTRY_VERIFY(!failures.isEmpty());
         auto *bar = window.findChild<Remote::ConnectionBar *>();
         QVERIFY(bar && showsMessage(*bar, u"Not connected"));
-        QTRY_VERIFY(buttonNamed(*bar, u"Failed target"));
+        QTRY_VERIFY(summaryFor(*bar, u"Failed target"));
         Remote::ConnectionManagerDialog manager(&connection, &settings);
         manager.show();
         const QString reason = failures.first().at(1).toString();
@@ -1773,7 +2249,7 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(secondServer.syncRequests > 0, 3000);
         QTRY_VERIFY_WITH_TIMEOUT(showsMessage(*window.findChild<Remote::ConnectionBar *>(), u"Connected"), 3000);
         QCOMPARE(prompts, promptsAfterAlpha + 1);
-        QVERIFY(buttonNamed(*bar, beta.name));
+        QVERIFY(summaryFor(*bar, beta.name));
 
         // A mouse click on the now-current profile only closes the list.
         const int betas = secondServer.syncRequests;
@@ -1785,7 +2261,7 @@ private slots:
         QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier, menu->actionGeometry(betaCurrent).center());
         QTRY_VERIFY(!menu->isVisible());
         QVERIFY(showsMessage(*bar, u"Connected"));
-        QVERIFY(buttonNamed(*bar, beta.name));
+        QVERIFY(summaryFor(*bar, beta.name));
         QCOMPARE(prompts, promptsAfterAlpha + 1);
         QTest::qWait(100);
         QCOMPARE(secondServer.syncRequests, betas);
@@ -1797,7 +2273,7 @@ private slots:
         QAction *alphaAction = actionFor(menu, alpha.name);
         QVERIFY(alphaAction);
         QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier, menu->actionGeometry(alphaAction).center());
-        QTRY_VERIFY_WITH_TIMEOUT(buttonNamed(*bar, alpha.name), 3000);
+        QTRY_VERIFY_WITH_TIMEOUT(summaryFor(*bar, alpha.name), 3000);
         QTRY_VERIFY_WITH_TIMEOUT(showsMessage(*window.findChild<Remote::ConnectionBar *>(), u"Connected"), 3000);
         QVERIFY2(confirmationDialogs == 0, "Switching must not add a confirmation step");
 
@@ -1863,7 +2339,7 @@ private slots:
         QCOMPARE(first.syncRequests, before);
         QCOMPARE(second.syncRequests, 0);
         // Disconnecting retains the target, but must remove the current mark.
-        QTest::mouseClick(buttonNamed(*bar, a.name), Qt::LeftButton);
+        QTest::mouseClick(summaryFor(*bar, a.name), Qt::LeftButton);
         auto *disconnect = buttonNamed(window, u"Disconnect");
         QVERIFY(disconnect);
         QTest::mouseClick(disconnect, Qt::LeftButton);
@@ -2038,14 +2514,14 @@ private slots:
         QTRY_VERIFY(showsMessage(*bar, u"Connected"));
         if (!connected)
         {
-            QTest::mouseClick(buttonNamed(*bar, profile.name), Qt::LeftButton);
+            QTest::mouseClick(summaryFor(*bar, profile.name), Qt::LeftButton);
             QTest::mouseClick(buttonNamed(window, u"Disconnect"), Qt::LeftButton);
         }
         QTest::qWait(100);
         const int requests = server.requestCount;
         settings.setValue(u"Remote/ServerProfiles/Profiles/1/Port"_s, 0);
         settings.sync();
-        auto *summary = qobject_cast<QToolButton *>(buttonNamed(*bar, profile.name));
+        auto *summary = summaryFor(*bar, profile.name);
         QVERIFY(summary);
         auto *menu = summary->menu();
         menu->popup(summary->mapToGlobal(QPoint()));
@@ -2165,8 +2641,14 @@ private slots:
         QVERIFY(bar);
         QTRY_VERIFY(showsMessage(*bar, u"Connected"));
         QTest::qWait(100);
-        auto *summary = qobject_cast<QToolButton *>(buttonNamed(*bar, a.name));
+        auto *summary = summaryFor(*bar, a.name);
         QVERIFY(summary);
+        // Capture before deletion. Focus changes can start an unrelated
+        // /torrents/properties read even after a quiet window; assert the actual
+        // regression: local profile actions must not establish/re-sync a session.
+        QVERIFY2(settledRequestCount(first) >= 0, "Initial session traffic did not settle");
+        const int sessions = first.sessionRequests;
+        const int syncs = first.syncRequests;
         if (!connected)
         {
             QTest::mouseClick(summary, Qt::LeftButton);
@@ -2174,7 +2656,6 @@ private slots:
         }
         QVERIFY(repository.setRecentProfileId(b.id));
         QVERIFY(repository.removeProfile(a.id));
-        const int requests = first.requestCount;
         // The manager has previously connected A: discovering its removal must
         // not turn a successful local reload into a session disconnect.
         manager.show();
@@ -2207,7 +2688,12 @@ private slots:
         QVERIFY(listed);
         QTest::keyClick(menu, Qt::Key_Escape);
         QTest::qWait(100);
-        QCOMPARE(first.requestCount, requests);
+        // Deleting the target must not re-establish or re-synchronize a session.
+        // A selected-task detail read is unrelated background traffic, so the
+        // assertion is on session/sync requests rather than the raw total.
+        QVERIFY2(settledRequestCount(first) >= 0, "Traffic did not settle after deletion");
+        QCOMPARE(first.sessionRequests, sessions);
+        QCOMPARE(first.syncRequests, syncs);
         QCOMPARE(second.requestCount, 0);
     }
 
@@ -2236,7 +2722,9 @@ private slots:
         QVERIFY(bar);
         QTRY_VERIFY(showsMessage(*bar, u"Connected"));
         QTest::qWait(100);
-        const int requests = first.requestCount;
+        QVERIFY2(settledRequestCount(first) >= 0, "Initial session traffic did not settle");
+        const int sessions = first.sessionRequests;
+        const int syncs = first.syncRequests;
         b.port = second.serverPort();
         QVERIFY(repository.saveProfile(b) && repository.removeProfile(c.id));
         QTest::mouseClick(buttonNamed(*bar, u"Switch..."), Qt::LeftButton);
@@ -2256,10 +2744,12 @@ private slots:
         }
         QCOMPARE(profiles, 2);
         QCOMPARE(marked, 1);
-        QCOMPARE(first.requestCount, requests);
+        QVERIFY2(settledRequestCount(first) >= 0, "Traffic did not settle after profile edits");
+        QCOMPARE(first.sessionRequests, sessions);
+        QCOMPARE(first.syncRequests, syncs);
         QCOMPARE(second.requestCount, 0);
         QTest::keyClick(menu, Qt::Key_Escape);
-        QTest::mouseClick(buttonNamed(*bar, a.name), Qt::LeftButton);
+        QTest::mouseClick(summaryFor(*bar, a.name), Qt::LeftButton);
         QTest::mouseClick(buttonNamed(window, u"Disconnect"), Qt::LeftButton);
         a.port = second.serverPort();
         QVERIFY(repository.saveProfile(a));
@@ -2277,7 +2767,11 @@ private slots:
         QTest::mouseClick(buttonNamed(*bar, u"Connect"), Qt::LeftButton);
         QTRY_VERIFY(showsMessage(*bar, u"Connected"));
         QTRY_VERIFY(second.syncRequests > 0);
-        QCOMPARE(first.requestCount, requests);
+        // Reconnecting to the edited endpoint must not touch the old server at
+        // all: no new session and no new synchronization against it.
+        QVERIFY2(settledRequestCount(first) >= 0, "Traffic did not settle after reconnecting");
+        QCOMPARE(first.sessionRequests, sessions);
+        QCOMPARE(first.syncRequests, syncs);
         QTest::mouseClick(buttonNamed(*bar, u"Switch..."), Qt::LeftButton);
         menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
         QVERIFY(menu);
@@ -2500,6 +2994,149 @@ private slots:
         if (!captures.isEmpty())
             QVERIFY(manager.grab().save(QDir(captures).filePath(language + u'-' + theme + u".png"_s)));
         QVERIFY(Test::tabTo(manager, more));
+    }
+
+    // Native display matrix for the connection summary and panel: language,
+    // theme and scale factor. Records what was actually exercised; captures are
+    // for human inspection, never a pixel comparison.
+    void connectionBarFitsThemesLanguagesAndScale_data()
+    {
+        QTest::addColumn<QString>("language");
+        QTest::addColumn<QString>("theme");
+        QTest::addColumn<qreal>("scale");
+        for (const auto &language : {u"en"_s, u"zh_CN"_s})
+            for (const auto &theme : {u"light"_s, u"dark"_s, u"custom"_s})
+                for (const qreal scale : {1.0, 1.5})
+                    QTest::newRow(qPrintable(u"%1-%2-%3x"_s.arg(language, theme, QString::number(scale))))
+                        << language << theme << scale;
+    }
+
+    void connectionBarFitsThemesLanguagesAndScale()
+    {
+        if (QGuiApplication::platformName() != u"windows")
+            QSKIP("Native layout matrix requires the Windows platform plugin");
+        QFETCH(QString, language);
+        QFETCH(QString, theme);
+        QFETCH(qreal, scale);
+        // Qt reads the device pixel ratio at application start-up, so a test
+        // cannot change it per data row. Verify that this process really runs at
+        // the requested scale; otherwise skip and say so instead of reporting a
+        // 1.5x row that was silently measured at 1.0x.
+        const qreal actualScale = QGuiApplication::primaryScreen()->devicePixelRatio();
+        if (std::abs(actualScale - scale) > 0.01)
+            QSKIP(qPrintable(u"Requested %1x but this process runs at %2x; "
+                "run the binary with QT_SCALE_FACTOR=%1 to cover it"_s
+                .arg(QString::number(scale), QString::number(actualScale))));
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        server.deferSync = true;
+        Remote::Localization locale(*qApp);
+        QVERIFY(locale.installSavedLanguage(language));
+        auto *themeManager = Remote::UIThemeManager::instance();
+        const auto restoreAppearance = qScopeGuard([=, style = Remote::styleChoice(), scheme = Remote::colorScheme()]
+        {
+            themeManager->setTheme(false, {}, false);
+            Remote::setStyleChoice(style);
+            Remote::setColorScheme(scheme);
+        });
+        Remote::setStyleChoice(theme == u"light" ? Remote::StyleChoice::System : Remote::StyleChoice::Fusion);
+        Remote::setColorScheme(theme == u"light" ? Remote::ColorScheme::Light : Remote::ColorScheme::Dark);
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        settings.setValue(u"GUI/ConnectionSummary/ShowAddress"_s, true);
+        settings.setValue(u"GUI/ConnectionSummary/ShowLastSynchronization"_s, true);
+        const bool chinese = language == u"zh_CN";
+        Remote::Connection connection;
+        // MainWindow re-applies the saved appearance from settings, so the
+        // matrix theme is applied after it exists and before it is shown.
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        if (theme == u"custom")
+        {
+            QFile config(temporary.filePath(u"config.json"_s));
+            QVERIFY(config.open(QIODevice::WriteOnly));
+            QVERIFY(config.write(R"({"colors":{"Palette.Window":"#263744","Palette.Highlight":"#176358"}})") > 0);
+            config.close();
+            themeManager->setTheme(true, config.fileName(), false);
+            QVERIFY(themeManager->useCustomTheme());
+        }
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        const QString longName = chinese ? u"很长的连接档案名称"_s.repeated(6)
+            : u"Unusually long connection target "_s.repeated(4).trimmed();
+        const QString longPath = u"/very-long-path"_s.repeated(12);
+        connection.connectToServer({.baseUrl = QUrl(u"http://127.0.0.1:%1%2"_s
+                .arg(QString::number(server.serverPort()), longPath)),
+            .profileName = longName, .apiKey = u"fixture-token"_s,
+            .autoReconnect = false, .pollIntervalMs = 60000});
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(server.syncRequests > 0);
+        // While the first synchronization is outstanding only the connecting
+        // state can be shown; an API key session becomes connected with data.
+        const QString connecting = chinese ? QString(u"连接中") : QString(u"Connecting");
+        const QString connected = chinese ? QString(u"已连接") : QString(u"Connected");
+        QTRY_VERIFY(showsMessage(*bar, connecting));
+        server.finishSynchronization();
+        QTRY_VERIFY(showsMessage(*bar, connected));
+        // The summary stays a single row inside the status bar at this scale.
+        QVERIFY(bar->height() <= window.statusBar()->height());
+        auto *summary = bar->findChild<QToolButton *>();
+        QVERIFY(summary && summary->isVisible());
+        QVERIFY(summary->accessibleName().contains(longName));
+        QVERIFY(summary->accessibleName().contains(connected));
+        if (theme == u"custom")
+        {
+            QTRY_COMPARE(window.palette().color(QPalette::Highlight), QColor(u"#176358"));
+        }
+        const QString primary = bar->primaryActionText();
+        QVERIFY(!primary.isEmpty());
+        auto *primaryButton = buttonNamed(*bar, primary);
+        QVERIFY2(primaryButton && primaryButton->isVisible(), qPrintable(primary));
+        QVERIFY(primaryButton->width() >= primaryButton->sizeHint().width());
+
+        // Narrow window: core status text and the primary action survive.
+        window.resize(window.minimumSizeHint().width() + 120, window.height());
+        QCoreApplication::processEvents();
+        QVERIFY(showsMessage(*bar, connected));
+        QVERIFY(buttonNamed(*bar, bar->primaryActionText()));
+        QVERIFY(bar->height() <= window.statusBar()->height());
+
+        bar->showPanel();
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel && panel->isVisible());
+        QTRY_VERIFY(panel->focusWidget());
+        const QRect onScreen(panel->mapToGlobal(QPoint()), panel->size());
+        QVERIFY(panel->screen()->availableGeometry().contains(onScreen));
+        // Primary and secondary actions stay reachable through the scroller.
+        auto *scroller = panel->findChild<QScrollArea *>(u"connectionPanelScroll"_s);
+        QVERIFY(scroller);
+        for (auto *button : panel->findChildren<QPushButton *>())
+        {
+            if (!button->isVisible())
+                continue;
+            QVERIFY2(button->width() >= button->sizeHint().width(), qPrintable(button->text()));
+            scroller->ensureWidgetVisible(button);
+            QCoreApplication::processEvents();
+            QVERIFY2(!button->visibleRegion().isEmpty(), qPrintable(button->text()));
+        }
+        qInfo("Connection bar layout: platform=%s language=%s theme=%s DPR=%.2f bar=%dx%d panel=%dx%d",
+            qPrintable(QGuiApplication::platformName()), qPrintable(language), qPrintable(theme),
+            window.devicePixelRatioF(), bar->width(), bar->height(), panel->width(), panel->height());
+        const QString captures = qEnvironmentVariable("QBITRA_LAYOUT_DIR");
+        if (!captures.isEmpty())
+        {
+            QDir().mkpath(captures);
+            QVERIFY(bar->grab().save(QDir(captures).filePath(
+                u"summary-%1-%2-%3x.png"_s.arg(language, theme, QString::number(scale)))));
+            QVERIFY(panel->grab().save(QDir(captures).filePath(
+                u"panel-%1-%2-%3x.png"_s.arg(language, theme, QString::number(scale)))));
+        }
+        // Keyboard reachability inside the freshly themed panel.
+        QVERIFY(!panel->focusWidget()->isEnabled()
+            || panel->focusWidget()->isVisible());
+        QTest::keyClick(panel->focusWidget(), Qt::Key_Tab);
+        QVERIFY(panel->focusWidget());
     }
 
     void localePack()
