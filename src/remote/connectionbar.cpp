@@ -57,6 +57,7 @@ Remote::ConnectionBar::ConnectionBar(Connection *connection, QSettings *settings
     , m_settings {settings}
     , m_panel {nullptr}
     , m_server {new QToolButton(this)}
+    , m_quickList {new QMenu(this)}
     , m_primary {new QPushButton(this)}
     , m_address {new QLabel(this)}
     , m_status {new QLabel(this)}
@@ -68,13 +69,11 @@ Remote::ConnectionBar::ConnectionBar(Connection *connection, QSettings *settings
     m_layout->setContentsMargins(0, 0, 0, 0);
     m_server->setObjectName(u"connectionServerButton"_s);
     m_server->setMinimumWidth(style()->pixelMetric(QStyle::PM_SmallIconSize) + 12);
-    m_server->setPopupMode(QToolButton::MenuButtonPopup);
+    // The entire name area has one meaning: expand or collapse the panel.
     // The summary is the keyboard entry point for the whole connection bar.
     m_server->setFocusPolicy(Qt::StrongFocus);
     m_server->installEventFilter(this);
-    auto *servers = new QMenu(m_server);
-    m_server->setMenu(servers);
-    connect(servers, &QMenu::aboutToShow, this, &ConnectionBar::populateQuickList);
+    connect(m_quickList, &QMenu::aboutToShow, this, &ConnectionBar::populateQuickList);
     connect(m_server, &QToolButton::clicked, this, &ConnectionBar::showPanel);
     m_panel = new ConnectionPanel(this, connection, window());
     connect(m_primary, &QPushButton::clicked, this, &ConnectionBar::triggerPrimaryAction);
@@ -386,7 +385,7 @@ void Remote::ConnectionBar::updatePresentation()
     m_server->setAccessibleDescription(m_panel->accessibleDescription());
     // Keep an open list truthful without re-reading profiles on sync polling
     // or rebuilding actions underneath keyboard focus.
-    if (m_server->menu()->isVisible())
+    if (m_quickList->isVisible())
         refreshQuickList();
 }
 
@@ -642,7 +641,7 @@ QList<Remote::ServerProfile> Remote::ConnectionBar::readProfiles()
 // profiles and profiles sharing one endpoint remain distinguishable.
 void Remote::ConnectionBar::populateQuickList()
 {
-    auto *menu = m_server->menu();
+    auto *menu = m_quickList;
     menu->clear();
     // Rebuild the whole list before any availability notification can ask an
     // already visible menu to refresh itself.
@@ -709,7 +708,7 @@ void Remote::ConnectionBar::refreshQuickList()
         return;
     const bool busy = m_connection->attemptingConnection() || m_connection->runtimeState().preparingProfile;
     const QString current = connectedProfileId();
-    for (auto *action : m_server->menu()->actions())
+    for (auto *action : m_quickList->actions())
     {
         const QString id = action->data().toString();
         if (id.isEmpty())
@@ -727,7 +726,7 @@ void Remote::ConnectionBar::openQuickList()
     auto *anchor = m_panel->isVisible() ? static_cast<QWidget *>(m_panel) : m_primary;
     const QPoint position = anchor->mapToGlobal(QPoint(0, anchor->height()));
     m_panel->dismiss();
-    m_server->menu()->popup(position);
+    m_quickList->popup(position);
 }
 
 void Remote::ConnectionBar::showPanel()

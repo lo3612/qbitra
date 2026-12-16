@@ -69,6 +69,7 @@ Remote::ConnectionPanel::ConnectionPanel(ConnectionBar *bar, Connection *connect
     , m_error {panelValue(this)}
     , m_advice {panelValue(this)}
     , m_unconfirmed {panelValue(this)}
+    , m_copyFeedback {panelValue(this)}
     , m_details {new QToolButton(this)}
     , m_detailsBody {new QWidget(this)}
     , m_transport {panelValue(m_detailsBody)}
@@ -76,9 +77,6 @@ Remote::ConnectionPanel::ConnectionPanel(ConnectionBar *bar, Connection *connect
     , m_apiVersion {panelValue(m_detailsBody)}
     , m_incoming {panelValue(m_detailsBody)}
     , m_interval {panelValue(m_detailsBody)}
-    , m_detailsLastSync {panelValue(m_detailsBody)}
-    , m_problemTitle {panelTitle(m_detailsBody, tr("Problem:"))}
-    , m_problem {panelValue(m_detailsBody)}
     , m_retryRead {new QPushButton(tr("Retry reading"), this)}
     , m_primary {new QPushButton(this)}
     , m_dismissUnconfirmed {new QPushButton(tr("Dismiss"), this)}
@@ -180,6 +178,8 @@ Remote::ConnectionPanel::ConnectionPanel(ConnectionBar *bar, Connection *connect
     m_secondaryContainer = new QWidget(this);
     m_secondaryContainer->setLayout(m_secondary);
     body->addWidget(m_secondaryContainer);
+    m_copyFeedback->hide();
+    body->addWidget(m_copyFeedback);
     auto *settings = new QPushButton(tr("Connection bar settings..."), this);
     settings->setAutoDefault(false);
     body->addWidget(settings, 0, Qt::AlignLeft);
@@ -219,9 +219,6 @@ Remote::ConnectionPanel::ConnectionPanel(ConnectionBar *bar, Connection *connect
     addDetail(tr("WebAPI version:"), m_apiVersion);
     addDetail(tr("Remote incoming connectivity:"), m_incoming);
     addDetail(tr("Refresh interval:"), m_interval);
-    addDetail(tr("Last synchronized:"), m_detailsLastSync);
-    detailsLayout->addWidget(m_problemTitle, detailsRow, 0, Qt::AlignTop);
-    detailsLayout->addWidget(m_problem, detailsRow, 1);
     m_detailsBody->setVisible(false);
     body->addWidget(m_detailsBody);
     body->addStretch(1);
@@ -262,24 +259,12 @@ void Remote::ConnectionPanel::refresh()
     const QString endpoint = endpointText();
     m_endpoint->setText(endpoint.isEmpty() ? tr("No address available") : endpoint);
     m_endpoint->setToolTip(endpoint);
-    QString status = m_bar->statusText();
-    if (m_connection->attemptingConnection() && !m_connection->reconnectAttempts())
-    {
-        const auto kind = m_connection->runtimeState().attemptKind;
-        if (kind == Connection::AttemptKind::Switch)
-            status += tr(" · Switching server");
-        else if (kind == Connection::AttemptKind::Retry)
-            status += tr(" · Retrying");
-    }
-    if (m_connection->state() == Connection::State::Connected
-        && m_connection->runtimeState().targetProfileId.isEmpty())
-        status += tr(" · Next connection: choose a profile");
+    const QString status = connectionStatusText();
     m_status->setText(status);
     m_dataStatus->setText(dataStatusText());
     const QString synchronized = lastSyncText();
     m_lastSync->setText(synchronized);
-    m_detailsLastSync->setText(synchronized);
-    const QString error = technicalErrorText();
+    const QString error = processText();
     const QString advice = adviceText();
     m_error->setText(error);
     m_error->setVisible(!error.isEmpty());
@@ -291,9 +276,6 @@ void Remote::ConnectionPanel::refresh()
     m_unconfirmed->setVisible(unconfirmed);
     m_dismissUnconfirmed->setVisible(unconfirmed);
     m_dismissUnconfirmed->setAutoDefault(false);
-    m_problemTitle->setVisible(!error.isEmpty());
-    m_problem->setVisible(!error.isEmpty());
-    m_problem->setText(error);
     const QUrl url = m_bar->displayEndpoint();
     const bool hasTransport = url.isValid() && !url.scheme().isEmpty();
     m_transport->setText(!hasTransport ? tr("N/A")
@@ -325,7 +307,9 @@ void Remote::ConnectionPanel::updateAccessibleText(const QString &name, const QS
 {
     const QString dataStatus = m_dataStatus->text();
     setAccessibleName(tr("Connection panel: %1, %2").arg(name, status));
-    setAccessibleDescription(tr("Data status: %1. %2").arg(dataStatus, advice));
+    const QString explanation = QStringList {m_error->text(), advice}.join(u'\n').trimmed();
+    setAccessibleDescription(tr("Data status: %1. %2").arg(dataStatus, explanation));
+    m_name->setAccessibleName(name.isEmpty() ? tr("No connection") : name);
     m_primary->setAccessibleName(m_primary->text());
     m_primary->setAccessibleDescription(advice.isEmpty()
         ? tr("Connection status: %1").arg(status)
@@ -338,6 +322,44 @@ void Remote::ConnectionPanel::updateAccessibleText(const QString &name, const QS
     m_close->setAccessibleName(m_close->text());
     m_status->setAccessibleName(tr("Connection status: %1").arg(status));
     m_dataStatus->setAccessibleName(tr("Data status: %1").arg(dataStatus));
+}
+
+QString Remote::ConnectionPanel::connectionStatusText() const
+{
+    if (m_connection->state() == Connection::State::Connected)
+        return tr("Connected");
+    if (m_connection->attemptingConnection())
+        return tr("Connecting");
+    if (m_connection->state() == Connection::State::Disconnected
+        && m_connection->runtimeState().hasProfiles == std::optional<bool>(false))
+        return tr("Not configured");
+    return tr("Not connected");
+}
+
+QString Remote::ConnectionPanel::processText() const
+{
+    QStringList lines;
+    const auto &runtime = m_connection->runtimeState();
+    if (m_connection->attemptingConnection())
+    {
+        if (m_connection->reconnectAttempts() > 0)
+            lines.append(tr("Reconnecting — attempt %1 of %2").arg(m_connection->reconnectAttempts())
+                .arg(m_connection->maxReconnectAttempts()));
+        else if (runtime.attemptKind == Connection::AttemptKind::Switch)
+            lines.append(tr("Switching server"));
+        else if (runtime.attemptKind == Connection::AttemptKind::Retry)
+            lines.append(tr("Retrying"));
+        else
+            lines.append(tr("Establishing connection"));
+    }
+    else if (runtime.retriesExhausted)
+        lines.append(tr("Reconnection stopped"));
+    if (m_connection->state() == Connection::State::Connected && runtime.targetProfileId.isEmpty())
+        lines.append(tr("Next connection: choose a profile"));
+    const QString error = technicalErrorText();
+    if (!error.isEmpty())
+        lines.append(error);
+    return lines.join(u'\n');
 }
 
 QString Remote::ConnectionPanel::endpointText() const
@@ -625,7 +647,7 @@ void Remote::ConnectionPanel::copyDiagnostics()
     QStringList lines;
     lines.append(tr("Connection: %1").arg(m_bar->displayName()));
     lines.append(tr("Server address: %1").arg(endpoint.isEmpty() ? tr("Not available") : endpoint));
-    lines.append(tr("Connection status: %1").arg(m_bar->statusText()));
+    lines.append(tr("Connection status: %1").arg(connectionStatusText()));
     lines.append(tr("Data status: %1").arg(dataStatusText()));
     lines.append(tr("Transport: %1").arg(m_transport->text()));
     lines.append(tr("qBittorrent version: %1").arg(m_applicationVersion->text()));
@@ -651,12 +673,37 @@ void Remote::ConnectionPanel::copyToClipboard(const QString &payload, const int 
     const quint64 generation = attempt == 0 ? ++m_copyGeneration : m_copyGeneration;
     if (payload.isEmpty())
         return;
+    const auto feedback = [this](const QString &text)
+    {
+        m_copyFeedback->setText(text);
+        m_copyFeedback->setAccessibleName(text);
+        m_copyFeedback->show();
+        if (isVisible())
+            reposition();
+    };
+    if (attempt == 0)
+        feedback(tr("Copying to clipboard…"));
     auto *clipboard = QApplication::clipboard();
-    if (clipboard->text() == payload || generation != m_copyGeneration)
+    bool confirmed = clipboard->text() == payload;
+    if (generation != m_copyGeneration)
         return;
-    clipboard->setText(payload);
-    if (clipboard->text() == payload || attempt >= clipboardWriteAttempts)
+    if (!confirmed)
+    {
+        clipboard->setText(payload);
+        confirmed = clipboard->text() == payload;
+    }
+    if (generation != m_copyGeneration)
         return;
+    if (confirmed)
+    {
+        feedback(tr("Copied to clipboard."));
+        return;
+    }
+    if (attempt >= clipboardWriteAttempts)
+    {
+        feedback(tr("Copy failed — clipboard was not updated. Try again."));
+        return;
+    }
     QTimer::singleShot(clipboardWriteRetryMs, this, [this, payload, attempt, generation]
     {
         if (generation == m_copyGeneration)
