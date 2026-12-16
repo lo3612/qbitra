@@ -164,14 +164,18 @@ namespace
                     if (OpenClipboard(nullptr))
                     {
                         m_opened = true;
-                        std::this_thread::sleep_for(std::chrono::milliseconds(m_holdMs));
+                        if (m_holdMs < 0)
+                            while (!m_released) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                        else
+                            std::this_thread::sleep_for(std::chrono::milliseconds(m_holdMs));
                         CloseClipboard();
                         return;
                     }
                     std::this_thread::sleep_for(std::chrono::milliseconds(10));
                 }
-#endif
+#else
                 m_opened = true;
+#endif
             });
         }
 
@@ -188,6 +192,7 @@ namespace
 
         void join()
         {
+            m_released = true;
             if (m_thread.joinable())
                 m_thread.join();
         }
@@ -195,6 +200,7 @@ namespace
     private:
         int m_holdMs;
         std::atomic_bool m_opened {false};
+        std::atomic_bool m_released {false};
         std::thread m_thread;
     };
 
@@ -1031,10 +1037,12 @@ private slots:
         QVERIFY(setClipboardText(u"unchanged clipboard"_s));
         if (blocked)
         {
-            ClipboardHolder holder(7000);
+            // Hold the real clipboard until the product exhausts its retries;
+            // Qt's own OLE read delays vary with the native host.
+            ClipboardHolder holder(-1);
             QVERIFY(holder.waitUntilOpened());
             copy->click();
-            QTRY_VERIFY_WITH_TIMEOUT(showsMessage(*panel, u"Copy failed"), 5000);
+            QTRY_VERIFY_WITH_TIMEOUT(showsMessage(*panel, u"Copy failed"), 15000);
             QVERIFY(!showsMessage(*panel, u"Copied"));
             holder.join();
             // The Windows OLE failure may also clear a previous clipboard value.
@@ -3279,7 +3287,8 @@ private slots:
         {
             QTest::mouseClick(summary, Qt::LeftButton);
             QVERIFY(showsMessage(window, u"Data ready"));
-            QVERIFY(showsMessage(window, u"Connected · Next connection: choose a profile"));
+            QVERIFY(showsMessage(window, u"Connected"));
+            QVERIFY(showsMessage(window, u"Next connection: choose a profile"));
             QVERIFY(showsMessage(window, a.name));
             QVERIFY(showsMessage(window, u"http://127.0.0.1:"));
             QTest::mouseClick(buttonNamed(window, u"Disconnect"), Qt::LeftButton);
