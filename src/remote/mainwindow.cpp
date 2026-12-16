@@ -1191,18 +1191,26 @@ void Remote::MainWindow::bindActions()
                 : frameGeometry().topLeft() + QPoint(width() / 2, height() / 3);
         m_connectionBar->showPanelAt(anchor);
     });
-    m_connectionBarToggle = new QAction(tr("Connection bar"), this);
-    m_connectionBarToggle->setObjectName(u"actionConnectionBar"_s);
-    m_connectionBarToggle->setCheckable(true);
-    m_connectionBarToggle->setChecked(!m_settings || m_settings->value(u"GUI/ConnectionSummary/Visibility"_s, 0).toInt() != 2);
-    m_connectionBarToggle->setEnabled(m_settings);
-    m_ui->menuView->insertAction(m_ui->actionTopToolBar, m_connectionBarToggle);
-    connect(m_connectionBarToggle, &QAction::triggered, this, [this](const bool shown)
+    m_connectionBarMenu = new QMenu(tr("Connection bar"), this);
+    m_connectionBarMenu->setEnabled(m_settings);
+    m_ui->menuView->insertMenu(m_ui->actionTopToolBar, m_connectionBarMenu);
+    auto *visibilityGroup = new QActionGroup(m_connectionBarMenu);
+    const QStringList visibilityLabels {tr("Always visible"), tr("Only when connection or data is not ready"), tr("Hidden")};
+    for (int mode = 0; mode < visibilityLabels.size(); ++mode)
     {
-        m_connectionBar->setShown(shown);
-        // The QAction toggles before saving; reflect the committed value even on failure.
-        applyConnectionBarSettings();
-    });
+        auto *action = m_connectionBarMenu->addAction(visibilityLabels[mode]);
+        action->setCheckable(true);
+        action->setData(mode);
+        visibilityGroup->addAction(action);
+        connect(action, &QAction::triggered, this, [this, mode]
+        {
+            m_connectionBar->setVisibility(static_cast<ConnectionBar::Visibility>(mode));
+            // The QAction changes before saving; restore the committed selection on failure.
+            applyConnectionBarSettings();
+        });
+    }
+    connect(m_ui->actionShowStatusbar, &QAction::toggled, this, &MainWindow::applyConnectionBarSettings);
+    applyConnectionBarSettings();
     bindView(m_ui->actionShowFiltersSidebar, m_sidebar);
     m_ui->actionSpeedInTitleBar->setEnabled(true);
     m_ui->actionSpeedInTitleBar->setToolTip(tr("Show Transfer Speed in Title Bar"));
@@ -1453,7 +1461,10 @@ void Remote::MainWindow::updateStatus()
 void Remote::MainWindow::applyConnectionBarSettings()
 {
     m_connectionBar->updatePresentation();
-    m_connectionBarToggle->setChecked(!m_settings || m_settings->value(u"GUI/ConnectionSummary/Visibility"_s, 0).toInt() != 2);
+    m_connectionBarMenu->setTitle(m_ui->actionShowStatusbar->isChecked()
+        ? tr("Connection bar") : tr("Connection bar (status bar is hidden)"));
+    for (auto *action : m_connectionBarMenu->actions())
+        action->setChecked(action->data().toInt() == static_cast<int>(m_connectionBar->visibility()));
     updateStatus();
 }
 

@@ -184,7 +184,7 @@ namespace Remote
         PropertiesWidget *m_propertiesWidget = nullptr;
         HidableTabWidget *m_tabs = nullptr;
         ConnectionBar *m_connectionBar = nullptr;
-        QAction *m_connectionBarToggle = nullptr;
+        QMenu *m_connectionBarMenu = nullptr;
         QAction *m_connectionAction = nullptr;
         QAction *m_searchAction = nullptr;
         QAction *m_shutdownServerAction = nullptr;
