@@ -8287,6 +8287,38 @@ The request may have changed server settings. Your input is preserved. Reload be
     <context>
         <name>Remote::StatsDialog</name>
         <message>
+            <source>Server statistics</source>
+            <translation>服务器统计</translation>
+        </message>
+        <message>
+            <source>External IP (IPv4)</source>
+            <translation>外部 IP（IPv4）</translation>
+        </message>
+        <message>
+            <source>External IP (IPv6)</source>
+            <translation>外部 IP（IPv6）</translation>
+        </message>
+        <message>
+            <source>Remote free disk space</source>
+            <translation>远程可用磁盘空间</translation>
+        </message>
+        <message>
+            <source>DHT nodes</source>
+            <translation>DHT 节点数</translation>
+        </message>
+        <message>
+            <source>Session traffic</source>
+            <translation>会话流量</translation>
+        </message>
+        <message>
+            <source>Session download</source>
+            <translation>会话下载量</translation>
+        </message>
+        <message>
+            <source>Session upload</source>
+            <translation>会话上传量</translation>
+        </message>
+        <message>
             <source>Not reported</source>
             <translation>未报告</translation>
         </message>
