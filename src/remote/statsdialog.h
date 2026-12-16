@@ -30,10 +30,17 @@ namespace Remote
         ~StatsDialog() override;
 
     private:
+        void showEvent(QShowEvent *event) override;
         void updateValues();
 
         Connection *m_connection;
         std::unique_ptr<Ui::StatsDialog> m_ui;
         QLabel *m_status;
+        QLabel *m_externalIPv4;
+        QLabel *m_externalIPv6;
+        QLabel *m_freeDiskSpace;
+        QLabel *m_dhtNodes;
+        QLabel *m_sessionDownload;
+        QLabel *m_sessionUpload;
     };
 }

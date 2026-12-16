@@ -1230,6 +1230,9 @@ void Remote::MainWindow::bindActions()
     for (const auto &[action, operation] : queueActions)
         connect(action, &QAction::triggered, this, [this, operation] { runOperation(operation); });
     connect(m_ui->actionUseAlternativeSpeedLimits, &QAction::triggered, this, [this] { runOperation(Operation::ToggleSpeedLimits); });
+    // Reuse the existing limits action in Tools so the status-bar entry is
+    // equally reachable from the keyboard, including when the bar is hidden.
+    m_ui->menuOptions->insertAction(m_ui->actionOptions, m_ui->actionSetGlobalSpeedLimits);
     connect(m_ui->actionSetGlobalSpeedLimits, &QAction::triggered, this, &MainWindow::showSpeedLimits);
     connect(m_ui->actionOptions, &QAction::triggered, this, &MainWindow::showOptions);
     m_ui->actionOptions->setShortcut(Qt::ALT | Qt::Key_O);
