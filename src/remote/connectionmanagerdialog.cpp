@@ -652,6 +652,10 @@ bool Remote::ConnectionManagerDialog::reloadProfiles(QString preferredId, const 
         && !m_repository.profile(m_connection->runtimeState().targetProfileId))
         m_connection->clearTargetProfile();
     m_connection->updateProfileAvailability(!m_repository.profiles().isEmpty());
+    // Publish only names obtained from a successful repository read. Drafts,
+    // canceled edits and failed saves never reach the shared presentation.
+    for (const auto &profile : m_repository.profiles())
+        m_connection->updateProfileDisplayName(profile.id, profile.name);
     if (recovering && preferredId.isEmpty())
         preferredId = m_repository.recentProfileId();
     // Compare to the actual rejection snapshot; a write may already have updated the repository cache.
@@ -735,7 +739,11 @@ bool Remote::ConnectionManagerDialog::saveEditedProfile(ServerProfile &profile)
 {
     QString error;
     if (m_repository.saveProfile(profile, {}, &error))
+    {
+        // The save is committed now, even if a later reload cannot be read.
+        m_connection->updateProfileDisplayName(profile.id, profile.name);
         return true;
+    }
     if (m_repository.loadError().isEmpty())
         showError(error);
     else

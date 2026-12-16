@@ -234,10 +234,15 @@ Remote::OptionsDialog::OptionsDialog(Connection *connection, QWidget *parent, QS
 {
     m_ui->setupUi(this);
     setObjectName(u"remoteOptionsDialog"_s);
-    const QString serverName = connection->serverDisplayName();
-    const QString serverUrl = connection->serverUrl().toDisplayString();
-    const QString serverIdentity = (serverName == serverUrl) ? serverUrl : u"%1 — %2"_s.arg(serverName, serverUrl);
-    setWindowTitle(serverIdentity.isEmpty() ? tr("Options") : u"%1 — %2"_s.arg(tr("Options"), serverIdentity));
+    const auto updateTitle = [this]
+    {
+        const QString serverName = m_connection->serverDisplayName();
+        const QString serverUrl = m_connection->serverUrl().toDisplayString();
+        const QString serverIdentity = (serverName == serverUrl) ? serverUrl : u"%1 — %2"_s.arg(serverName, serverUrl);
+        setWindowTitle(serverIdentity.isEmpty() ? tr("Options") : u"%1 — %2"_s.arg(tr("Options"), serverIdentity));
+    };
+    updateTitle();
+    connect(connection, &Connection::profileDisplayNameChanged, this, updateTitle);
     setWindowIcon(applicationIcon());
     m_queue = m_ui->checkEnableQueueing;
     m_downloads = m_ui->spinMaxActiveDownloads;

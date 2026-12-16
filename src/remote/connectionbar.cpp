@@ -100,6 +100,14 @@ Remote::ConnectionBar::ConnectionBar(Connection *connection, QSettings *settings
         static_cast<QWidget *>(m_primary)})
         m_layout->addWidget(widget);
     m_layout->addStretch(1);
+    connect(connection, &Connection::profileDisplayNameChanged, this, [this](const QString &id, const QString &name)
+    {
+        const QString displayName = Remote::redactSensitiveInfo(name);
+        if (m_profileNames.value(id) == displayName)
+            return;
+        m_profileNames.insert(id, displayName);
+        updatePresentation();
+    });
     readProfiles();
     connect(connection, &Connection::runtimeStateChanged, this, &ConnectionBar::updatePresentation);
     connect(connection, &Connection::stateChanged, this, [this] { updatePresentation(); });
@@ -631,6 +639,10 @@ QList<Remote::ServerProfile> Remote::ConnectionBar::readProfiles()
         m_profileNames.insert(profile.id, Remote::redactSensitiveInfo(profile.name));
         m_profileEndpoints.insert(profile.id, QUrl(Remote::filteredEndpoint(QUrl(serverProfileEndpoint(profile)))));
     }
+    const QString displayId = m_connection->state() == Connection::State::Connected
+        ? connectedProfileId() : m_connection->runtimeState().targetProfileId;
+    if (const auto profile = repository.profile(displayId))
+        m_connection->updateProfileDisplayName(profile->id, profile->name);
     if (!m_connection->runtimeState().targetProfileId.isEmpty()
         && !repository.profile(m_connection->runtimeState().targetProfileId))
         m_connection->clearTargetProfile();
@@ -677,7 +689,7 @@ void Remote::ConnectionBar::populateQuickList()
             // hint; the visible name/endpoint pair stays the normal case.
             if (std::count_if(profiles.cbegin(), profiles.cend(), [&label, &displayLabel](const ServerProfile &other)
                 { return displayLabel(other) == label; }) > 1)
-                label += u"  ["_s + profile.id.left(8) + u']';
+                label += u"  ["_s + profile.id + u']';
             auto *action = menu->addAction(label);
             action->setData(profile.id);
             action->setProperty("profileLabel", label);

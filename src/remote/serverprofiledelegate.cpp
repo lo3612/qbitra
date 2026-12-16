@@ -34,7 +34,7 @@ void Remote::ServerProfileDelegate::initStyleOption(QStyleOptionViewItem *option
     if (!name.isValid() || !endpoint.isValid())
         return;
 
-    QString title = name.toString();
+    QString title = name.toString() + index.data(ServerProfileModel::IdentityHintRole).toString();
     if (index.data(ServerProfileModel::DefaultRole).toBool())
         title += u"  "_s + ServerProfileModel::tr("[Default]");
 
