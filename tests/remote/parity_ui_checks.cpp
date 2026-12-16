@@ -54,6 +54,7 @@
 #include "remote/sensitiveinfo.h"
 #include "remote/servercapabilitiesdialog.h"
 #include "remote/statusbar.h"
+#include "remote/speedlimitdialog.h"
 #include "remote/torrentcreatordialog.h"
 #include "remote/uitememanager.h"
 
@@ -260,6 +261,8 @@ public:
     bool deferPreferences = false;
     bool failVersion = false;
     bool deferSync = false;
+    bool failSync = false;
+    QByteArray rateState;
     QByteArray incomingStatus = "connected";
     QByteArray versionReply = "v5.3.0";
     QByteArray apiVersionReply = "2.16.2";
@@ -277,8 +280,10 @@ public:
 
     QByteArray synchronizationReply() const
     {
-        return QByteArray(R"({"rid":1,"full_update":true,"torrents":{"%1":{"name":"Enabled","state":"downloading","seq_dl":true},"%2":{"name":"Disabled","state":"downloading","seq_dl":false}},"server_state":{"connection_status":"%3"}})")
-            .replace("%1", first).replace("%2", second).replace("%3", incomingStatus);
+        if (failSync)
+            return "{invalid";
+        return QByteArray(R"({"rid":1,"full_update":true,"torrents":{"%1":{"name":"Enabled","state":"downloading","seq_dl":true},"%2":{"name":"Disabled","state":"downloading","seq_dl":false}},"server_state":{"connection_status":"%3"%4}})")
+            .replace("%1", first).replace("%2", second).replace("%3", incomingStatus).replace("%4", rateState);
     }
     QList<QPointer<QTcpSocket>> pendingPreferences;
 
@@ -491,6 +496,69 @@ private slots:
             if (field->isVisible() && field->findText(u"Always visible"_s) >= 0) visibility = field;
         QTRY_VERIFY(visibility && visibility->isVisible());
         QCOMPARE(visibility->currentText(), u"Hidden"_s);
+    }
+
+    void statusBarShowsUnknownRatesUntilDataIsReady()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        server.deferSync = true;
+        server.rateState = R"(,"dl_info_speed":1024,"up_info_speed":2048,"dl_info_data":8192,"up_info_data":16384)";
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.resize(1400, window.height());
+        window.show();
+        const auto rates = [&window]
+        {
+            QList<QAbstractButton *> result;
+            for (auto *button : window.statusBar()->findChildren<QAbstractButton *>())
+                if (button->isVisible() && button->toolTip() == u"Set the remote server's global speed limits.")
+                    result.append(button);
+            return result;
+        };
+        QTRY_COMPARE(rates().size(), 2);
+        for (const auto *rate : rates()) QCOMPARE(rate->text(), u"—"_s);
+        const Remote::ConnectionOptions options {.baseUrl = QUrl(u"http://127.0.0.1:%1"_s.arg(server.serverPort())),
+            .profileName = u"Rate source"_s, .apiKey = u"fixture-token"_s, .autoReconnect = false, .pollIntervalMs = 60000};
+        connection.connectToServer(options);
+        QTRY_VERIFY(server.syncRequests > 0);
+        QVERIFY(!connection.dataReady());
+        for (const auto *rate : rates()) QCOMPARE(rate->text(), u"—"_s);
+        server.finishSynchronization();
+        QTRY_VERIFY(connection.dataReady());
+        QTRY_VERIFY(rates().first()->text().contains(u"KiB/s"));
+        QTRY_VERIFY(rates().last()->text().contains(u"KiB/s"));
+        QCOMPARE(Remote::numberDateLocale().toDouble(rates().first()->text().section(QChar::Nbsp, 0, 0)), 1.0);
+        QCOMPARE(Remote::numberDateLocale().toDouble(rates().last()->text().section(QChar::Nbsp, 0, 0)), 2.0);
+        QCOMPARE(window.taskView()->model()->rowCount(), 2);
+        server.failSync = true;
+        connection.refresh();
+        QTRY_VERIFY(!connection.dataReady());
+        for (const auto *rate : rates()) QCOMPARE(rate->text(), u"—"_s);
+        QCOMPARE(window.taskView()->model()->rowCount(), 2);
+        QVERIFY(showsMessage(window, u"Not updated"));
+        for (const auto *action : window.findChildren<QAction *>())
+            if (action->text() == u"Add Torrent File...") QVERIFY(!action->isEnabled());
+        server.failSync = false;
+        server.deferSync = true;
+        const int syncs = server.syncRequests;
+        connection.connectToServer(options);
+        QTRY_VERIFY(server.syncRequests > syncs);
+        for (const auto *rate : rates()) QCOMPARE(rate->text(), u"—"_s);
+        QCOMPARE(window.taskView()->model()->rowCount(), 2);
+        server.rateState = R"(,"dl_info_speed":0,"up_info_speed":0,"dl_info_data":0,"up_info_data":0)";
+        server.finishSynchronization();
+        QTRY_VERIFY(connection.dataReady());
+        for (const auto *rate : rates())
+        {
+            QVERIFY(rate->text().contains(u"B/s"));
+            QCOMPARE(Remote::numberDateLocale().toDouble(rate->text().section(QChar::Nbsp, 0, 0)), 0.0);
+        }
+        connection.disconnectFromServer();
+        for (const auto *rate : rates()) QCOMPARE(rate->text(), u"—"_s);
+        QCOMPARE(window.taskView()->model()->rowCount(), 0);
     }
 
     void connectionSummarySurvivesTemporaryMessages()
@@ -826,9 +894,214 @@ private slots:
         QVERIFY(panel->focusWidget()->isEnabled());
     }
 
-    // Narrow windows give up optional information in a fixed order: address and
-    // last-synchronized time first, then the name; the core status text and the
-    // primary action always survive on one single-line summary.
+    void summaryCoreStatesFitSupportedMinimum_data()
+    {
+        QTest::addColumn<QString>("language");
+        QTest::newRow("english") << u"en"_s;
+        QTest::newRow("chinese") << u"zh_CN"_s;
+    }
+
+    void summaryCoreStatesFitSupportedMinimum()
+    {
+        QFETCH(QString, language);
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(language));
+        const bool chinese = language == u"zh_CN";
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        server.deferSync = true;
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        const auto readableAtMinimum = [&](const QString &core)
+        {
+            bar->setMaximumWidth(QWIDGETSIZE_MAX);
+            bar->updatePresentation();
+            bar->setMaximumWidth(bar->minimumSizeHint().width());
+            QCoreApplication::processEvents();
+            for (auto *label : bar->findChildren<QLabel *>())
+            {
+                if (!label->isVisible() || !label->text().startsWith(core)) continue;
+                if (!label->fontMetrics().elidedText(label->text(), Qt::ElideRight, label->width()).startsWith(core)) return false;
+                if (label->height() < label->fontMetrics().height()) return false;
+                const auto *entry = summaryEntry(*bar, core);
+                if (!entry || !entry->isVisible()) return false;
+                if (label->geometry().intersects(entry->geometry())) return false;
+                window.statusBar()->showMessage(QString(2000, u'长'));
+                QCoreApplication::processEvents();
+                const bool preserved = label->isVisible() && label->text().startsWith(core) && entry->isVisible();
+                window.statusBar()->clearMessage();
+                return preserved;
+            }
+            return false;
+        };
+        QVERIFY(readableAtMinimum(chinese ? u"未配置"_s : u"Not configured"_s));
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Long profile identity "_s.repeated(80).trimmed(), .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey, .rememberCredentials = false};
+        QVERIFY(repository.saveProfile(profile));
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        QVERIFY(readableAtMinimum(chinese ? u"未连接"_s : u"Not connected"_s));
+        bar->setMaximumWidth(QWIDGETSIZE_MAX);
+        connection.connectToServer({.baseUrl = QUrl(u"http://127.0.0.1:%1%2"_s.arg(QString::number(server.serverPort()),
+            u"/long-endpoint"_s.repeated(60))), .profileName = profile.name, .profileId = profile.id,
+            .apiKey = u"fixture-token"_s, .autoReconnect = false, .pollIntervalMs = 60000});
+        QTRY_VERIFY(server.syncRequests > 0);
+        QVERIFY(readableAtMinimum(chinese ? u"连接中"_s : u"Connecting"_s));
+        bar->setMaximumWidth(QWIDGETSIZE_MAX);
+        server.finishSynchronization();
+        QTRY_VERIFY(connection.dataReady());
+        QVERIFY(readableAtMinimum(chinese ? u"已连接"_s : u"Connected"_s));
+    }
+
+    void entireStatusBarDegradesAndRestoresWithoutChangingPreferences()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        server.rateState = R"(,"dl_info_speed":1024,"up_info_speed":2048,"dl_info_data":987654321,"up_info_data":123456789,"dl_rate_limit":4096,"up_rate_limit":8192,"free_space_on_disk":9876543210,"last_external_address_v4":"203.0.113.4","dht_nodes":37)";
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        settings.setValue(u"GUI/ConnectionSummary/ShowAddress"_s, true);
+        settings.setValue(u"GUI/ConnectionSummary/ShowLastSynchronization"_s, true);
+        settings.setValue(u"GUI/FreeSpace"_s, true);
+        settings.setValue(u"GUI/ExternalIP"_s, true);
+        const auto savedKeys = settings.allKeys();
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.resize(1800, window.height());
+        window.show();
+        Remote::ConnectionOptions options {.baseUrl = QUrl(u"http://127.0.0.1:%1"_s.arg(server.serverPort())),
+            .profileName = u"Compact target"_s, .apiKey = u"fixture-token"_s, .autoReconnect = false, .pollIntervalMs = 60000};
+        connection.connectToServer(options);
+        QTRY_VERIFY(connection.dataReady());
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        auto *statusBar = window.findChild<Remote::StatusBar *>();
+        QVERIFY(statusBar);
+        qInfo("Bottom-bar layout: platform=%s DPR=%.2f", qPrintable(QGuiApplication::platformName()), window.devicePixelRatioF());
+        statusBar->setInformationVisible(true, true);
+        QTRY_VERIFY(showsMessage(*statusBar, u"External IP:"));
+        QTRY_VERIFY(showsMessage(*statusBar, u"Free space:"));
+        QTRY_VERIFY(showsMessage(*statusBar, u"DHT:"));
+        const auto rates = [statusBar]
+        {
+            QList<QAbstractButton *> result;
+            for (auto *button : statusBar->findChildren<QAbstractButton *>())
+                if (button->isVisible() && button->toolTip() == u"Set the remote server's global speed limits.")
+                    result.append(button);
+            return result;
+        };
+        QTRY_COMPARE(rates().size(), 2);
+        QTest::qWait(50); // Native style/layout requests settle after the sync notification.
+        const int supportedMinimum = window.minimumSizeHint().width();
+        const int statusMinimum = statusBar->minimumSizeHint().width();
+        options.profileName = u"Very long target name "_s.repeated(60);
+        options.baseUrl.setPath(u"/long-endpoint"_s.repeated(60));
+        connection.connectToServer(options);
+        QTRY_VERIFY(connection.dataReady());
+        QTest::qWait(50);
+        QCOMPARE(window.minimumSizeHint().width(), supportedMinimum);
+        QCOMPARE(statusBar->minimumSizeHint().width(), statusMinimum);
+        bool sawExternalYield = false;
+        bool sawFreeYield = false;
+        bool sawDhtYield = false;
+        bool sawCompactRates = false;
+        for (int width = window.width(); width >= statusMinimum; width -= 10)
+        {
+            window.resize((std::max)(width, supportedMinimum), window.height());
+            // The central panes can have a larger minimum than the bottom bar.
+            // Measure the supported bottom-bar allocation itself below that.
+            statusBar->setMaximumWidth(width);
+            QCoreApplication::processEvents();
+            const bool external = showsMessage(*statusBar, u"External IP:");
+            const bool free = showsMessage(*statusBar, u"Free space:");
+            const bool dht = showsMessage(*statusBar, u"DHT:");
+            sawExternalYield |= !external && free && dht;
+            sawFreeYield |= !external && !free && dht;
+            sawDhtYield |= !external && !free && !dht;
+            QVERIFY(!external || free);
+            QVERIFY(!free || dht);
+            for (const auto *rate : rates())
+            {
+                if (!rate->text().contains(u'(') && !rate->text().contains(u'['))
+                {
+                    sawCompactRates = true;
+                    QVERIFY(!external && !free && !dht);
+                }
+                QVERIFY(rate->isEnabled());
+                QVERIFY(rate->width() >= rate->sizeHint().width());
+            }
+            int lines = 0;
+            for (const auto *frame : statusBar->findChildren<QFrame *>())
+                if (frame->isVisible() && frame->frameShape() == QFrame::VLine) ++lines;
+            QCOMPARE(lines, 2 + int(external) + int(free) + int(dht));
+            QVERIFY(showsMessage(*bar, u"Connected"));
+        }
+        QVERIFY2(sawExternalYield && sawFreeYield && sawDhtYield && sawCompactRates,
+            qPrintable(u"Observed IP/free/DHT/compact=%1/%2/%3/%4"_s.arg(sawExternalYield).arg(sawFreeYield).arg(sawDhtYield).arg(sawCompactRates)));
+        window.resize(supportedMinimum, window.height());
+        statusBar->setMaximumWidth(statusMinimum);
+        QCoreApplication::processEvents();
+        QCOMPARE(statusBar->width(), statusMinimum);
+        // Other main-window panes may impose a larger floor than the status
+        // bar. Exercise the summary's measured supported allocation inside the
+        // real bar, not an impossible resize(180) that Qt silently clamps.
+        bar->setMaximumWidth(bar->minimumSizeHint().width());
+        QCoreApplication::processEvents();
+        QCOMPARE(bar->width(), bar->minimumSizeHint().width());
+        QVERIFY(!buttonNamed(*bar, u"Switch..."));
+        auto *summary = summaryFor(*bar, u"Very long target name");
+        QVERIFY(summary && summary->isVisible());
+        summary->setFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(summary->hasFocus());
+        statusBar->showMessage(QString(2000, u'长'));
+        QCoreApplication::processEvents();
+        QVERIFY(showsMessage(*bar, u"Connected"));
+        for (const auto *rate : rates()) QVERIFY(rate->width() >= rate->sizeHint().width());
+        statusBar->clearMessage();
+        QTest::keyClick(summary, Qt::Key_Return);
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel && panel->isVisible());
+        QVERIFY(buttonNamed(*panel, u"Switch..."));
+        panel->dismiss();
+        for (auto *rate : rates())
+        {
+            QVERIFY(rate->focusPolicy() != Qt::NoFocus);
+            rate->setFocus(Qt::TabFocusReason);
+            QTRY_VERIFY(rate->hasFocus());
+        }
+        bool limitsOpened = false;
+        QTimer closeLimits;
+        connect(&closeLimits, &QTimer::timeout, &window, [&]
+        {
+            if (auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget()))
+            {
+                limitsOpened = qobject_cast<Remote::SpeedLimitDialog *>(dialog) && dialog->isVisible();
+                dialog->reject();
+            }
+        });
+        closeLimits.start(10);
+        QTest::keyClick(rates().last(), Qt::Key_Space);
+        QVERIFY(limitsOpened);
+        closeLimits.stop();
+        bar->setMaximumWidth(QWIDGETSIZE_MAX);
+        statusBar->setMaximumWidth(QWIDGETSIZE_MAX);
+        window.resize(1800, window.height());
+        QTRY_VERIFY(buttonNamed(*bar, u"Switch..."));
+        QTRY_VERIFY(showsMessage(*statusBar, u"External IP:"));
+        QVERIFY(showsMessage(*statusBar, u"Free space:"));
+        QVERIFY(showsMessage(*statusBar, u"DHT:"));
+        for (const auto *rate : rates()) QVERIFY(rate->text().contains(u'(') && rate->text().contains(u'['));
+        QCOMPARE(settings.allKeys(), savedKeys);
+        for (const auto &key : savedKeys) QVERIFY(settings.value(key).toBool());
+    }
+
+    // Optional fields yield before the name; at the supported minimum the
+    // summary action may yield too, with the same action available in the panel.
     void summaryDegradesInFixedOrderOnNarrowWindows()
     {
         Server server;
@@ -916,24 +1189,30 @@ private slots:
         QVERIFY(buttonNamed(*bar, u"Switch..."));
         QVERIFY2(singleLine(), "The summary must stay a single status-bar row");
 
-        // Only the core status and the primary action may remain; the optional
-        // address/time go first.
+        // The core status and panel entry remain; the optional address/time
+        // and, if necessary, the summary primary action give way.
         window.resize(320, window.height());
         QCoreApplication::processEvents();
         narrowText = visibleSummaryText();
         QVERIFY2(narrowText.contains(u"Connected"), qPrintable(narrowText));
         QVERIFY2(!narrowText.contains(u"Last synchronized:"), qPrintable(narrowText));
-        QVERIFY(buttonNamed(*bar, u"Switch..."));
         QVERIFY2(singleLine(), "The summary must stay a single status-bar row");
 
-        window.resize(180, window.height());
+        window.resize(window.minimumSizeHint().width(), window.height());
         QCoreApplication::processEvents();
         narrowText = visibleSummaryText();
         QVERIFY2(narrowText.contains(u"Connected"), qPrintable(narrowText));
         const auto *summary = bar->findChild<QToolButton *>();
         QVERIFY(summary && summary->isVisible());
-        QVERIFY(buttonNamed(*bar, u"Switch..."));
         QVERIFY2(singleLine(), "The summary must stay a single status-bar row");
+        QTest::mouseClick(const_cast<QToolButton *>(summary), Qt::LeftButton);
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel && panel->isVisible());
+        QVERIFY(buttonNamed(*panel, u"Switch..."));
+        panel->dismiss();
+        window.resize(1400, window.height());
+        QTRY_VERIFY(buttonNamed(*bar, u"Switch..."));
+        QTRY_VERIFY(showsMessage(*bar, u"Last synchronized:"));
         QCOMPARE(connection.state(), Remote::Connection::State::Connected);
     }
 
@@ -3266,11 +3545,15 @@ private slots:
         QVERIFY2(primaryButton && primaryButton->isVisible(), qPrintable(primary));
         QVERIFY(primaryButton->width() >= primaryButton->sizeHint().width());
 
-        // Narrow window: core status text and the primary action survive.
-        window.resize(window.minimumSizeHint().width() + 120, window.height());
+        // At the supported minimum protect the core state and panel entry;
+        // the summary action may yield, and the same action remains in the panel.
+        window.resize(window.minimumSizeHint().width(), window.height());
         QCoreApplication::processEvents();
         QVERIFY(showsMessage(*bar, connected));
-        QVERIFY(buttonNamed(*bar, bar->primaryActionText()));
+        QVERIFY(summary->isVisible());
+        for (const auto *button : window.statusBar()->findChildren<QAbstractButton *>())
+            if (button->isVisible() && button->toolTip() == u"Set the remote server's global speed limits.")
+                QVERIFY(button->width() >= button->sizeHint().width());
         QVERIFY(bar->height() <= window.statusBar()->height());
         summary->setFocus(Qt::TabFocusReason);
         QTRY_VERIFY(summary->hasFocus());
