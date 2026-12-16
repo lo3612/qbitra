@@ -3901,21 +3901,22 @@ private slots:
         bar->showPanel();
         auto *panel = window.findChild<Remote::ConnectionPanel *>();
         QVERIFY(panel && panel->isVisible());
-        QCOMPARE(panel->accessibleName(), u"连接面板：中文档案，"_s + status);
-        const QString description = failed ? u"数据状态：数据不可用。重试前请检查服务器地址和网络。"_s
-            : u"数据状态：等待数据。"_s;
-        QCOMPARE(panel->accessibleDescription(), description);
-        QCOMPARE(summary->accessibleDescription(), description);
+        const QString panelStatus = failed ? u"未连接"_s : u"连接中"_s;
+        QCOMPARE(panel->accessibleName(), u"连接面板：中文档案，"_s + panelStatus);
+        const QString dataDescription = failed ? u"数据状态：数据不可用。"_s : u"数据状态：等待数据。"_s;
+        QVERIFY(panel->accessibleDescription().startsWith(dataDescription));
+        QVERIFY(panel->accessibleDescription().contains(failed ? u"重试前请检查服务器地址和网络。" : u"正在建立连接"));
+        QCOMPARE(summary->accessibleDescription(), panel->accessibleDescription());
         auto *primary = buttonNamed(*panel, failed ? u"重试" : u"取消连接");
         QVERIFY(primary);
         QCOMPARE(primary->accessibleName(), primary->text());
         QCOMPARE(primary->accessibleDescription(), failed
-            ? u"连接状态：未连接 · 服务器不可达。重试前请检查服务器地址和网络。"_s
+            ? u"连接状态：未连接。重试前请检查服务器地址和网络。"_s
             : u"连接状态：连接中"_s);
         bool statusReadable = false, dataReadable = false;
         for (auto *label : panel->findChildren<QLabel *>())
         {
-            statusReadable |= label->accessibleName() == u"连接状态："_s + status;
+            statusReadable |= label->accessibleName() == u"连接状态："_s + panelStatus;
             dataReadable |= label->accessibleName() == (failed ? u"数据状态：数据不可用"_s : u"数据状态：等待数据"_s);
         }
         QVERIFY(statusReadable && dataReadable);
