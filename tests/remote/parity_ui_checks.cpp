@@ -49,6 +49,7 @@
 #include "remote/connectionpanel.h"
 #include "remote/localization.h"
 #include "remote/mainwindow.h"
+#include "remote/optionsdialog.h"
 #include "remote/rssrulesdialog.h"
 #include "remote/searchwidget.h"
 #include "remote/sensitiveinfo.h"
@@ -438,6 +439,162 @@ private slots:
         QVERIFY(summaryEntry(*bar, chinese ? u"选择连接" : u"Choose connection"));
     }
 
+    void connectionBarMenuCommitsThreeModes_data()
+    {
+        QTest::addColumn<int>("mode");
+        QTest::newRow("always") << 0;
+        QTest::newRow("not-ready") << 1;
+        QTest::newRow("hidden") << 2;
+    }
+
+    void connectionBarMenuCommitsThreeModes()
+    {
+        QFETCH(int, mode);
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"client.ini"_s), QSettings::IniFormat);
+        settings.setValue(u"GUI/ConnectionBar/Visibility"_s, 2);
+        settings.sync();
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar && bar->isVisible());
+        QMenu *view = nullptr;
+        QMenu *visibility = nullptr;
+        for (auto *menu : window.findChildren<QMenu *>())
+        {
+            if (menu->title().remove(u'&') == u"View") view = menu;
+            if (menu->title() == u"Connection bar") visibility = menu;
+        }
+        QVERIFY(view && visibility);
+        QVERIFY(view->actions().contains(visibility->menuAction()));
+        QVERIFY(!visibility->menuAction()->isCheckable());
+        const QStringList modes {u"Always visible"_s, u"Only when connection or data is not ready"_s, u"Hidden"_s};
+        QCOMPARE(visibility->actions().size(), 3);
+        for (int index = 0; index < 3; ++index)
+        {
+            QCOMPARE(visibility->actions()[index]->text(), modes[index]);
+            QVERIFY(visibility->actions()[index]->isCheckable());
+            QCOMPARE(visibility->actions()[index]->isChecked(), index == 0);
+        }
+        QVERIFY(chooseMenuAction(modes[mode], [&] { visibility->popup(window.mapToGlobal(QPoint())); }));
+        QSettings saved(settings.fileName(), QSettings::IniFormat);
+        QCOMPARE(saved.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), mode);
+        QCOMPARE(saved.value(u"GUI/ConnectionBar/Visibility"_s).toInt(), 2);
+        QTRY_COMPARE(bar->isVisible(), mode != 2);
+        for (int index = 0; index < 3; ++index)
+            QCOMPARE(visibility->actions()[index]->isChecked(), index == mode);
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel && !panel->isVisible());
+        QAction *entry = nullptr;
+        for (auto *action : window.findChildren<QAction *>())
+            if (action->text() == u"Connection") entry = action;
+        QVERIFY(entry && entry->isEnabled());
+        const auto openSettings = [&]() -> Remote::OptionsDialog *
+        {
+            entry->trigger();
+            auto *open = buttonNamed(*panel, u"Connection bar settings...");
+            if (!open) return nullptr;
+            QTest::mouseClick(open, Qt::LeftButton);
+            return window.findChild<Remote::OptionsDialog *>();
+        };
+        const auto visibilityField = [](const QWidget &dialog) -> QComboBox *
+        {
+            for (auto *field : dialog.findChildren<QComboBox *>())
+                if (field->isVisible() && field->findText(u"Always visible"_s) >= 0) return field;
+            return nullptr;
+        };
+        auto *dialog = openSettings();
+        QVERIFY(dialog && dialog->isVisible());
+        auto *field = visibilityField(*dialog);
+        QVERIFY(field);
+        QCOMPARE(field->currentText(), modes[mode]);
+        const int draftMode = (mode + 1) % 3;
+        field->setCurrentIndex(draftMode);
+        QCOMPARE(settings.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), mode);
+        QCOMPARE(bar->isVisible(), mode != 2);
+        dialog->reject();
+        QTRY_VERIFY(!window.findChild<Remote::OptionsDialog *>());
+        QCOMPARE(settings.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), mode);
+        dialog = openSettings();
+        QVERIFY(dialog);
+        field = visibilityField(*dialog);
+        QVERIFY(field);
+        QCOMPARE(field->currentText(), modes[mode]);
+        field->setCurrentIndex(draftMode);
+        auto *buttons = dialog->findChild<QDialogButtonBox *>();
+        QVERIFY(buttons && buttons->button(QDialogButtonBox::Apply)->isEnabled());
+        buttons->button(QDialogButtonBox::Apply)->click();
+        QCOMPARE(settings.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), draftMode);
+        QTRY_COMPARE(bar->isVisible(), draftMode != 2);
+        for (int index = 0; index < 3; ++index)
+            QCOMPARE(visibility->actions()[index]->isChecked(), index == draftMode);
+        dialog->reject();
+        QCOMPARE(settings.value(u"GUI/ConnectionBar/Visibility"_s).toInt(), 2);
+    }
+
+    void connectionBarRespectsHiddenParent_data()
+    {
+        QTest::addColumn<int>("mode");
+        QTest::newRow("always") << 0;
+        QTest::newRow("not-ready") << 1;
+        QTest::newRow("hidden") << 2;
+    }
+
+    void connectionBarRespectsHiddenParent()
+    {
+        QFETCH(int, mode);
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"client.ini"_s), QSettings::IniFormat);
+        settings.setValue(u"GUI/StatusBar"_s, false);
+        settings.setValue(u"GUI/ConnectionSummary/Visibility"_s, (mode + 1) % 3);
+        settings.sync();
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(bar && panel);
+        QVERIFY(!window.statusBar()->isVisible() && !bar->isVisible() && !panel->isVisible());
+        QAction *statusBar = nullptr;
+        QMenu *visibility = nullptr;
+        QMenu *file = nullptr;
+        for (auto *action : window.findChildren<QAction *>())
+            if (action->text().remove(u'&') == u"Status Bar") statusBar = action;
+        for (auto *menu : window.findChildren<QMenu *>())
+        {
+            if (menu->title().startsWith(u"Connection bar")) visibility = menu;
+            if (menu->title().remove(u'&') == u"File") file = menu;
+        }
+        QVERIFY(statusBar && visibility && file);
+        QVERIFY(!statusBar->isChecked());
+        QVERIFY(visibility->title().contains(u"status bar is hidden"));
+        const QStringList modes {u"Always visible"_s, u"Only when connection or data is not ready"_s, u"Hidden"_s};
+        QVERIFY(chooseMenuAction(modes[mode], [&] { visibility->popup(window.mapToGlobal(QPoint())); }));
+        QCOMPARE(settings.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), mode);
+        QVERIFY(!settings.value(u"GUI/StatusBar"_s).toBool());
+        QVERIFY(!statusBar->isChecked() && !window.statusBar()->isVisible() && !bar->isVisible());
+        QVERIFY(visibility->title().contains(u"status bar is hidden"));
+        QVERIFY(!panel->isVisible());
+        QVERIFY(chooseMenuAction(u"Connection", [&] { file->popup(window.mapToGlobal(QPoint())); }));
+        QTRY_VERIFY(panel->isVisible());
+        auto *primary = buttonNamed(*panel, u"Choose connection...");
+        QVERIFY(primary && primary->isEnabled());
+        QTest::mouseClick(primary, Qt::LeftButton);
+        auto *list = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        QVERIFY(list && list->isVisible());
+        list->close();
+        panel->dismiss();
+        statusBar->trigger();
+        QTRY_VERIFY(window.statusBar()->isVisible());
+        QTRY_COMPARE(bar->isVisible(), mode != 2);
+        QCOMPARE(settings.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), mode);
+        QVERIFY(!visibility->title().contains(u"status bar is hidden"));
+        statusBar->trigger();
+        QTRY_VERIFY(!window.statusBar()->isVisible() && !bar->isVisible());
+        QCOMPARE(settings.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), mode);
+    }
+
     void connectionBarMenuSaveFailureKeepsCommittedVisibility()
     {
         QTemporaryDir temporary;
@@ -449,10 +606,19 @@ private slots:
         window.show();
         auto *bar = window.findChild<Remote::ConnectionBar *>();
         QVERIFY(bar && bar->isVisible());
-        QAction *toggle = nullptr;
-        for (auto *action : window.findChildren<QAction *>())
-            if (action->text() == u"Connection bar") toggle = action;
-        QVERIFY(toggle && toggle->isChecked());
+        QMenu *visibility = nullptr;
+        for (auto *menu : window.findChildren<QMenu *>())
+            if (menu->title() == u"Connection bar") visibility = menu;
+        QVERIFY(visibility);
+        QVERIFY(visibility->actions()[0]->isChecked());
+        Remote::OptionsDialog dialog(&connection, &window, &settings);
+        dialog.show();
+        dialog.showConnectionBarSettings();
+        QComboBox *field = nullptr;
+        for (auto *combo : dialog.findChildren<QComboBox *>())
+            if (combo->findText(u"Always visible"_s) >= 0) field = combo;
+        QVERIFY(field && field->isVisible());
+        QCOMPARE(field->currentText(), u"Always visible"_s);
         bool warned = false;
         QTimer answer;
         connect(&answer, &QTimer::timeout, &window, [&]
@@ -464,10 +630,20 @@ private slots:
             }
         });
         answer.start(10);
-        toggle->trigger();
+        QVERIFY(chooseMenuAction(u"Hidden", [&] { visibility->popup(window.mapToGlobal(QPoint())); }));
         QVERIFY(warned);
         QVERIFY(bar->isVisible());
-        QVERIFY(toggle->isChecked());
+        QVERIFY(visibility->actions()[0]->isChecked());
+        QVERIFY(!visibility->actions()[1]->isChecked() && !visibility->actions()[2]->isChecked());
+        QCOMPARE(settings.value(u"GUI/ConnectionSummary/Visibility"_s, 0).toInt(), 0);
+        QCOMPARE(field->currentText(), u"Always visible"_s);
+        dialog.reject();
+        Remote::OptionsDialog reopened(&connection, &window, &settings);
+        reopened.show();
+        reopened.showConnectionBarSettings();
+        for (auto *combo : reopened.findChildren<QComboBox *>())
+            if (combo->findText(u"Always visible"_s) >= 0)
+                QCOMPARE(combo->currentText(), u"Always visible"_s);
     }
 
     void connectionPanelOpensDisplaySettings()

@@ -6213,6 +6213,22 @@ The server may also remove its subcategories. All affected torrents are reassign
         <source>Operation result unconfirmed — check it after the connection recovers.</source>
         <translation>操作结果未确认，连接恢复后请核对。</translation>
     </message>
+    <message>
+        <source>Always visible</source>
+        <translation>始终显示</translation>
+    </message>
+    <message>
+        <source>Only when connection or data is not ready</source>
+        <translation>仅在连接或数据未就绪时显示</translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation>隐藏</translation>
+    </message>
+    <message>
+        <source>Connection bar (status bar is hidden)</source>
+        <translation>连接栏（状态栏已隐藏）</translation>
+    </message>
 </context>
     <context>
         <name>Remote::OptionsDialog</name>

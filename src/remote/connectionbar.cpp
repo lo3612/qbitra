@@ -310,9 +310,8 @@ bool Remote::ConnectionBar::showLastSynchronization() const
 
 bool Remote::ConnectionBar::shouldShow() const
 {
-    // 0 always, 1 while connection or data is not ready, 2 hidden.
-    const int mode = m_settings ? m_settings->value(u"GUI/ConnectionSummary/Visibility"_s, 0).toInt() : 0;
-    return mode == 0 || (mode == 1 && !m_connection->dataReady());
+    const Visibility mode = visibility();
+    return mode == Visibility::Always || (mode == Visibility::WhenNotReady && !m_connection->dataReady());
 }
 
 void Remote::ConnectionBar::updatePresentation()
@@ -750,9 +749,15 @@ void Remote::ConnectionBar::showPanelAt(const QPoint &globalAnchor)
     m_panel->showNear(QRect(globalAnchor, QSize(1, 1)));
 }
 
-void Remote::ConnectionBar::setShown(const bool shown)
+Remote::ConnectionBar::Visibility Remote::ConnectionBar::visibility() const
 {
-    saveSettings({{u"Visibility"_s, shown ? 0 : 2}});
+    return static_cast<Visibility>(qBound(0,
+        m_settings ? m_settings->value(u"GUI/ConnectionSummary/Visibility"_s, 0).toInt() : 0, 2));
+}
+
+void Remote::ConnectionBar::setVisibility(const Visibility visibility)
+{
+    saveSettings({{u"Visibility"_s, static_cast<int>(visibility)}});
 }
 
 void Remote::ConnectionBar::saveSettings(const QVariantMap &values)

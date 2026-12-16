@@ -23,6 +23,7 @@
 #include <QScopeGuard>
 #include <QScrollBar>
 #include <QSettings>
+#include <QStatusBar>
 #include <QSignalSpy>
 #include <QSslCertificate>
 #include <QSslConfiguration>
@@ -395,6 +396,21 @@ private slots:
         QVERIFY(!actionNamed(window, u"Add Torrent File..."_s)->isEnabled());
         QTRY_COMPARE(bar->isVisible(), mode != 2);
         if (mode != 2) QVERIFY(visibleLabelContaining(*bar, u"Connected · Synchronizing"));
+        const int firstSyncRequests = server.requestCount;
+        auto *notReadyMode = actionNamed(window, u"Only when connection or data is not ready"_s);
+        auto *hiddenMode = actionNamed(window, u"Hidden"_s);
+        QVERIFY(notReadyMode && hiddenMode);
+        hiddenMode->trigger();
+        QTRY_VERIFY(!bar->isVisible());
+        notReadyMode->trigger();
+        QTRY_VERIFY(bar->isVisible()); // The session is connected, but its first sync is incomplete.
+        QVERIFY(visibleLabelContaining(*bar, u"Connected · Synchronizing"));
+        const QStringList initialModes {u"Always visible"_s, u"Only when connection or data is not ready"_s, u"Hidden"_s};
+        actionNamed(window, initialModes[mode])->trigger();
+        QTest::qWait(50);
+        QCOMPARE(server.requestCount, firstSyncRequests);
+        auto *initialPanel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(initialPanel && !initialPanel->isVisible());
         QVERIFY(server.releaseSync());
         QTRY_VERIFY(actionNamed(window, u"Add Torrent File..."_s)->isEnabled());
         QTRY_COMPARE(bar->isVisible(), mode == 0);
@@ -422,6 +438,29 @@ private slots:
         QTRY_COMPARE(bar->isVisible(), (mode + 1) % 3 == 0);
         QVERIFY(window.windowTitle().contains(u"Display fixture"));
         QVERIFY(window.windowTitle().contains(u"Connected"));
+        // Menu changes at data-ready time never start another handshake or synchronization.
+        const QStringList menuModes {u"Always visible"_s, u"Only when connection or data is not ready"_s, u"Hidden"_s};
+        auto *parentBar = actionNamed(window, u"Status Bar"_s);
+        QVERIFY(parentBar && parentBar->isChecked());
+        for (int menuMode = 0; menuMode < 3; ++menuMode)
+        {
+            auto *selection = actionNamed(window, menuModes[menuMode]);
+            QVERIFY(selection && selection->isEnabled());
+            selection->trigger();
+            QTRY_COMPARE(bar->isVisible(), menuMode == 0);
+            parentBar->trigger();
+            QVERIFY(!window.statusBar()->isVisible() && !bar->isVisible());
+            selection->trigger();
+            QVERIFY(!parentBar->isChecked() && !window.statusBar()->isVisible());
+            QCOMPARE(settings.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), menuMode);
+            parentBar->trigger();
+            QTRY_COMPARE(bar->isVisible(), menuMode == 0);
+            QTest::qWait(50);
+            QCOMPARE(server.requestCount, readyRequests);
+            QCOMPARE(server.taskPosts, 0);
+            QVERIFY(actionNamed(window, u"Add Torrent File..."_s)->isEnabled());
+        }
+        actionNamed(window, menuModes[(mode + 1) % 3])->trigger();
         // Restore this row's mode; turning the optional sync field off cannot suppress cache notices.
         visibility->setCurrentIndex(mode);
         for (auto *check : dialog->findChildren<QCheckBox *>())
@@ -444,11 +483,16 @@ private slots:
         QTest::qWait(50);
         QCOMPARE(server.requestCount, failedRequests);
         panel->dismiss();
-        auto *toggle = actionNamed(window, u"Connection bar"_s);
-        QVERIFY(toggle && toggle->isEnabled());
-        QCOMPARE(toggle->isChecked(), mode != 2);
-        toggle->trigger();
-        QTRY_COMPARE(bar->isVisible(), mode == 2);
+        const QStringList visibilityModes {u"Always visible"_s, u"Only when connection or data is not ready"_s, u"Hidden"_s};
+        auto *selectedMode = actionNamed(window, visibilityModes[mode]);
+        const int nextMode = (mode + 1) % 3;
+        auto *chooseMode = actionNamed(window, visibilityModes[nextMode]);
+        QVERIFY(selectedMode && selectedMode->isEnabled() && selectedMode->isChecked());
+        QVERIFY(chooseMode && chooseMode->isEnabled());
+        chooseMode->trigger();
+        QVERIFY(!selectedMode->isChecked() && chooseMode->isChecked());
+        QCOMPARE(settings.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), nextMode);
+        QTRY_COMPARE(bar->isVisible(), nextMode != 2);
         QTest::qWait(50);
         QCOMPARE(server.requestCount, failedRequests);
         dialog->show();
@@ -462,10 +506,10 @@ private slots:
         for (auto *field : dialog->findChildren<QComboBox *>())
             if (field->findText(u"Always visible"_s) >= 0) reopened = field;
         QVERIFY(reopened);
-        QCOMPARE(reopened->currentText(), mode == 2 ? u"Always visible"_s : u"Hidden"_s);
+        QCOMPARE(reopened->currentText(), visibilityModes[nextMode]);
         dialog->reject();
         connection.disconnectFromServer();
-        QTRY_COMPARE(bar->isVisible(), mode == 2);
+        QTRY_COMPARE(bar->isVisible(), nextMode != 2);
     }
 
     void authenticatedSessionWaitsForData_data()
