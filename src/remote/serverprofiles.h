@@ -75,6 +75,7 @@ namespace Remote
             IdRole = Qt::UserRole + 1,
             NameRole,
             EndpointRole,
+            IdentityHintRole,
             DefaultRole = Qt::UserRole + 5
         };
         Q_ENUM(Role)

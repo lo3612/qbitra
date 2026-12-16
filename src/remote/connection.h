@@ -150,6 +150,9 @@ namespace Remote
         int reconnectAttempts() const;
         int maxReconnectAttempts() const;
         QString serverDisplayName() const;
+        // Saved presentation metadata only; never apply endpoint or credentials
+        // from an edited profile to the running session.
+        void updateProfileDisplayName(const QString &id, const QString &name);
         // Profile identity of the usable session, never the retained target.
         QString connectedProfileId() const;
         QUrl serverUrl() const;
@@ -188,6 +191,7 @@ namespace Remote
 
     signals:
         void runtimeStateChanged();
+        void profileDisplayNameChanged(const QString &id, const QString &name);
         void stateChanged(Remote::Connection::State state);
         void dataReadyChanged(bool ready);
         void errorOccurred(Remote::Connection::Failure failure, const QString &message);

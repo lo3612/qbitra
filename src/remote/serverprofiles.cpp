@@ -250,16 +250,23 @@ QVariant Remote::ServerProfileModel::data(const QModelIndex &index, const int ro
     if (!index.isValid() || (index.row() < 0) || (index.row() >= m_profiles.size()))
         return {};
     const ServerProfile &profile = m_profiles.at(index.row());
+    // Full IDs are needed only for conflicting visible name/endpoint pairs.
+    // Arbitrary fixed-length prefixes can collide even for distinct profiles.
+    const bool conflict = std::count_if(m_profiles.cbegin(), m_profiles.cend(), [&profile](const ServerProfile &other)
+        { return other.name == profile.name && serverProfileEndpoint(other) == serverProfileEndpoint(profile); }) > 1;
+    const QString identityHint = conflict ? u"  ["_s + profile.id + u']' : QString();
     switch (role)
     {
     case Qt::DisplayRole:
     case Qt::AccessibleTextRole:
-        return QString(profile.name + (profile.isDefault ? u"  "_s + tr("[Default]") : QString())
+        return QString(profile.name + identityHint + (profile.isDefault ? u"  "_s + tr("[Default]") : QString())
             + u" — "_s + serverProfileEndpoint(profile));
     case NameRole:
         return profile.name;
     case IdRole:
         return profile.id;
+    case IdentityHintRole:
+        return identityHint;
     case EndpointRole:
         return serverProfileEndpoint(profile);
     case DefaultRole:
@@ -282,7 +289,7 @@ QVariant Remote::ServerProfileModel::data(const QModelIndex &index, const int ro
 QHash<int, QByteArray> Remote::ServerProfileModel::roleNames() const
 {
     static const QHash<int, QByteArray> names {{IdRole, "id"}, {NameRole, "name"},
-        {EndpointRole, "endpoint"}, {DefaultRole, "isDefault"}};
+        {EndpointRole, "endpoint"}, {IdentityHintRole, "identityHint"}, {DefaultRole, "isDefault"}};
     return names;
 }
 

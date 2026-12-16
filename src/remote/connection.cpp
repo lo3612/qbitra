@@ -494,6 +494,20 @@ QString Remote::Connection::serverDisplayName() const
     return name.isEmpty() ? serverUrl().toDisplayString() : name;
 }
 
+void Remote::Connection::updateProfileDisplayName(const QString &id, const QString &name)
+{
+    if (id.isEmpty() || name.trimmed().isEmpty())
+        return;
+    const bool changed = m_options.profileId == id && m_options.profileName != name;
+    if (changed)
+        m_options.profileName = name;
+    // Retained targets also need the saved name, even after disconnect cleared
+    // the live options. Publish before runtime consumers refresh their titles.
+    emit profileDisplayNameChanged(id, name);
+    if (changed)
+        emit runtimeStateChanged();
+}
+
 QString Remote::Connection::connectedProfileId() const
 {
     return m_state == State::Connected ? m_options.profileId : QString();

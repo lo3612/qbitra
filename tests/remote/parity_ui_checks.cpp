@@ -14,6 +14,8 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QLockFile>
+#include <QSpinBox>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPlainTextEdit>
@@ -264,6 +266,7 @@ public:
     const QByteArray first = QByteArray(40, 'a');
     const QByteArray second = QByteArray(40, 'b');
     QByteArray toggled;
+    QByteArray toggleAuthorization;
     bool deferPreferences = false;
     bool failVersion = false;
     bool deferSync = false;
@@ -353,6 +356,9 @@ public:
                     if (path.endsWith("/torrents/toggleSequentialDownload"))
                     {
                         toggled = data->sliced(end + 4, length);
+                        for (const auto &header : headers)
+                            if (header.toLower().startsWith("authorization:"))
+                                toggleAuthorization = header.sliced(14).trimmed();
                         reply = {};
                     }
                     if (path.endsWith("/search/status")) reply = R"([{"id":4,"pattern":"existing","category":"all","plugins":["fixture"],"status":"Stopped","total":1}])";
@@ -2196,6 +2202,255 @@ private slots:
         QVERIFY(showsMessage(observer, u"Connected and synchronized."));
     }
 
+    void savedProfileNameRefreshesTheRunningSession_data()
+    {
+        QTest::addColumn<bool>("changeIdentity");
+        QTest::newRow("name-only") << false;
+        QTest::newRow("name-endpoint-and-credentials") << true;
+    }
+
+    void savedProfileNameRefreshesTheRunningSession()
+    {
+        QFETCH(bool, changeIdentity);
+        Server server, editedServer;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QVERIFY(editedServer.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        settings.setValue(u"GUI/ConnectionSummary/DetailedTitle"_s, true);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Original session"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false};
+        QString error;
+        QVERIFY2(repository.saveProfile(profile, {}, &error), qPrintable(error));
+
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        Remote::ConnectionOptions options {.baseUrl = QUrl(Remote::serverProfileEndpoint(profile)),
+            .profileName = profile.name, .profileId = profile.id, .apiKey = u"session-token"_s,
+            .pollIntervalMs = 60000};
+        connection.connectToServer(options);
+        window.show();
+        QTRY_VERIFY(connection.dataReady());
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        auto *view = window.taskView();
+        QVERIFY(bar && view && view->model());
+        QTRY_COMPARE(view->model()->rowCount(), 2);
+        QVERIFY(window.windowTitle().contains(profile.name));
+        auto *summary = summaryFor(*bar, profile.name);
+        QVERIFY(summary);
+        QTest::mouseClick(summary, Qt::LeftButton);
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel && panel->isVisible());
+        QVERIFY(showsMessage(*panel, profile.name));
+        // The existing, non-modal settings window is also named after this
+        // session and must not retain a connecting-time title.
+        QTest::keyClick(&window, Qt::Key_O, Qt::AltModifier);
+        auto *optionsDialog = window.findChild<Remote::OptionsDialog *>();
+        QTRY_VERIFY(optionsDialog && optionsDialog->isVisible());
+        QVERIFY(optionsDialog->windowTitle().contains(profile.name));
+        QVERIFY2(settledRequestCount(server) >= 0, "Initial traffic did not settle");
+        const int sessions = server.sessionRequests;
+        const int syncs = server.syncRequests;
+        const auto tasks = view->model()->rowCount();
+
+        manager.show();
+        auto *more = buttonNamed(manager, u"More actions");
+        QVERIFY(more && more->isEnabled());
+        bool edited = false;
+        QTimer edit;
+        connect(&edit, &QTimer::timeout, &manager, [&]
+        {
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            if (!dialog || dialog->windowTitle() != u"Edit remote connection")
+                return;
+            auto *name = textFieldLabeled(*dialog, u"Name:");
+            auto *buttons = dialog->findChild<QDialogButtonBox *>();
+            auto *save = buttons ? buttons->button(QDialogButtonBox::Save) : nullptr;
+            if (!name || !save)
+            {
+                dialog->reject();
+                return;
+            }
+            edit.stop();
+            name->setText(u"Saved session name"_s);
+            if (changeIdentity)
+            {
+                for (auto *label : dialog->findChildren<QLabel *>())
+                    if (label->text() == u"Port:")
+                        if (auto *port = qobject_cast<QSpinBox *>(label->buddy())) port->setValue(editedServer.serverPort());
+                if (auto *secret = textFieldLabeled(*dialog, u"API key:")) secret->setText(u"edited-token"_s);
+            }
+            edited = true;
+            QTest::mouseClick(save, Qt::LeftButton);
+        });
+        edit.start(10);
+        QVERIFY(chooseMenuAction(u"Edit…", [&] { QTest::mouseClick(more, Qt::LeftButton); }));
+        QVERIFY(edited);
+        QTRY_VERIFY(summaryFor(*bar, u"Saved session name"));
+        QVERIFY(!summaryFor(*bar, u"Original session"));
+        QVERIFY(showsMessage(*panel, u"Saved session name"));
+        QVERIFY(window.windowTitle().contains(u"Saved session name"));
+        QVERIFY(!window.windowTitle().contains(u"Original session"));
+        QVERIFY(optionsDialog->windowTitle().contains(u"Saved session name"));
+        QVERIFY(!optionsDialog->windowTitle().contains(u"Original session"));
+        QVERIFY(showsMessage(manager, u"Connected and synchronized.\nConnection profile: Saved session name"));
+        QCOMPARE(connection.state(), Remote::Connection::State::Connected);
+        QVERIFY(connection.dataReady());
+        QCOMPARE(view->model()->rowCount(), tasks);
+        QCOMPARE(settings.value(u"Remote/ServerProfiles/Profiles/1/Name"_s).toString(), u"Saved session name"_s);
+        QVERIFY2(settledRequestCount(server) >= 0, "Traffic did not settle after rename");
+        QCOMPARE(server.sessionRequests, sessions);
+        QCOMPARE(server.syncRequests, syncs);
+        if (changeIdentity)
+        {
+            QCOMPARE(settings.value(u"Remote/ServerProfiles/Profiles/1/Port"_s).toUInt(), uint(editedServer.serverPort()));
+            QVERIFY(optionsDialog->windowTitle().contains(QString::number(server.serverPort())));
+            QVERIFY(showsMessage(*panel, Remote::serverProfileEndpoint(profile)));
+            manager.hide();
+            optionsDialog->hide();
+            if (panel->isVisible()) QTest::keyClick(panel, Qt::Key_Escape);
+            view->setFocus();
+            view->selectAll();
+            QVERIFY(chooseMenuAction(u"Sequential download", [&]
+            {
+                const auto point = view->visualRect(view->model()->index(0, 0)).center();
+                emit view->customContextMenuRequested(point);
+            }));
+            QTRY_COMPARE(server.toggled, QByteArray("hashes=") + server.second);
+            QCOMPARE(server.toggleAuthorization, QByteArray("Bearer session-token"));
+            QVERIFY2(settledRequestCount(server) >= 0, "Task operation traffic did not settle");
+            QCOMPARE(server.sessionRequests, sessions);
+        }
+        QCOMPARE(editedServer.requestCount, 0);
+    }
+
+    void profileNameEditsRespectTheSaveBoundary_data()
+    {
+        QTest::addColumn<QString>("mode");
+        QTest::newRow("cancel") << u"cancel"_s;
+        QTest::newRow("invalid-draft") << u"invalid"_s;
+        QTest::newRow("save-failure") << u"failure"_s;
+        QTest::newRow("saved-disconnected-target") << u"target"_s;
+    }
+
+    void profileNameEditsRespectTheSaveBoundary()
+    {
+        QFETCH(QString, mode);
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Saved original name"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false};
+        QVERIFY(repository.saveProfile(profile));
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        window.show();
+        connection.connectToServer({.baseUrl = QUrl(Remote::serverProfileEndpoint(profile)),
+            .profileName = profile.name, .profileId = profile.id, .apiKey = u"fixture-token"_s,
+            .pollIntervalMs = 60000});
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        auto *view = window.taskView();
+        QVERIFY(bar && view);
+        QTRY_VERIFY(connection.dataReady());
+        QTRY_COMPARE(view->model()->rowCount(), 2);
+        auto *summary = summaryFor(*bar, profile.name);
+        QVERIFY(summary);
+        QTest::mouseClick(summary, Qt::LeftButton);
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel && panel->isVisible());
+        if (mode == u"target")
+        {
+            auto *disconnect = buttonNamed(*panel, u"Disconnect");
+            QVERIFY(disconnect);
+            QTest::mouseClick(disconnect, Qt::LeftButton);
+            QTRY_VERIFY(showsMessage(*bar, u"Not connected"));
+            QCOMPARE(view->model()->rowCount(), 0);
+        }
+        QVERIFY2(settledRequestCount(server) >= 0, "Initial traffic did not settle");
+        const int sessions = server.sessionRequests, syncs = server.syncRequests;
+        manager.show();
+        auto *more = buttonNamed(manager, u"More actions");
+        QVERIFY(more && more->isEnabled());
+        QLockFile writerLock(settings.fileName() + u".qbitra-profiles.lock"_s);
+        bool edited = false, oldNameDuringDraft = false, failedSaveShown = false, lockAcquired = false;
+        QTimer edit;
+        connect(&edit, &QTimer::timeout, &manager, [&]
+        {
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            if (auto *failure = qobject_cast<QMessageBox *>(dialog))
+            {
+                failedSaveShown = failure->text().contains(u"Cannot lock the server profiles");
+                failure->accept();
+                return;
+            }
+            if (!dialog || edited || dialog->windowTitle() != u"Edit remote connection")
+                return;
+            auto *name = textFieldLabeled(*dialog, u"Name:");
+            auto *buttons = dialog->findChild<QDialogButtonBox *>();
+            if (!name || !buttons)
+            {
+                dialog->reject();
+                return;
+            }
+            edited = true;
+            name->setText(u"Unsubmitted name"_s);
+            oldNameDuringDraft = summaryFor(*bar, profile.name) && !summaryFor(*bar, u"Unsubmitted name");
+            if (mode == u"cancel")
+                QTest::mouseClick(buttons->button(QDialogButtonBox::Cancel), Qt::LeftButton);
+            else if (mode == u"invalid")
+            {
+                if (auto *host = textFieldLabeled(*dialog, u"Host name or IP address:")) host->clear();
+                QTest::mouseClick(buttons->button(QDialogButtonBox::Save), Qt::LeftButton);
+                oldNameDuringDraft = oldNameDuringDraft && dialog->isVisible() && summaryFor(*bar, profile.name);
+                QTest::mouseClick(buttons->button(QDialogButtonBox::Cancel), Qt::LeftButton);
+            }
+            else
+            {
+                if (mode == u"failure") lockAcquired = writerLock.tryLock();
+                QTest::mouseClick(buttons->button(QDialogButtonBox::Save), Qt::LeftButton);
+            }
+        });
+        edit.start(10);
+        QVERIFY(chooseMenuAction(u"Edit…", [&] { QTest::mouseClick(more, Qt::LeftButton); }));
+        edit.stop();
+        QVERIFY(edited && oldNameDuringDraft);
+        if (mode == u"failure")
+        {
+            QVERIFY(lockAcquired && failedSaveShown);
+            writerLock.unlock();
+        }
+        const QString expected = mode == u"target" ? u"Unsubmitted name"_s : profile.name;
+        QVERIFY(summaryFor(*bar, expected));
+        QCOMPARE(settings.value(u"Remote/ServerProfiles/Profiles/1/Name"_s).toString(), expected);
+        manager.hide();
+        if (panel->isVisible()) QTest::keyClick(panel, Qt::Key_Escape);
+        QTest::mouseClick(summaryFor(*bar, expected), Qt::LeftButton);
+        QVERIFY(panel->isVisible());
+        QVERIFY(showsMessage(*panel, expected));
+        if (mode == u"target")
+        {
+            QVERIFY(showsMessage(*bar, u"Not connected"));
+            QVERIFY(buttonNamed(*bar, u"Connect"));
+        }
+        else
+        {
+            QVERIFY(showsMessage(*bar, u"Connected"));
+            QVERIFY(window.windowTitle().contains(profile.name));
+            QCOMPARE(view->model()->rowCount(), 2);
+        }
+        QVERIFY2(settledRequestCount(server) >= 0, "Traffic did not settle after profile edit");
+        QCOMPARE(server.sessionRequests, sessions);
+        QCOMPARE(server.syncRequests, syncs);
+    }
+
     void connectionManagerOffersKeyboardProfileActions()
     {
         Server server;
@@ -2871,6 +3126,80 @@ private slots:
         QVERIFY2(confirmationDialogs == 0, "Switching must not add a confirmation step");
 
         manager.reject();
+    }
+
+    void identicalProfilesWithSharedIdPrefixesRemainDistinguishable()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Identical saved name"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false};
+        for (const auto &id : {u"12345678-abcd-4000-8000-000000000001"_s,
+            u"12345678-abcd-4000-8000-000000000002"_s, u"12345678-abcd-4000-8000-000000000003"_s})
+        {
+            auto saved = profile;
+            saved.id = id;
+            QVERIFY(repository.saveProfile(saved));
+        }
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        window.show();
+        connection.connectToServer({.baseUrl = QUrl(Remote::serverProfileEndpoint(profile)),
+            .profileName = profile.name, .profileId = u"12345678-abcd-4000-8000-000000000001"_s,
+            .apiKey = u"fixture-token"_s, .pollIntervalMs = 60000});
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        QTRY_VERIFY(connection.dataReady());
+        QVERIFY2(settledRequestCount(server) >= 0, "Initial traffic did not settle");
+        const int sessions = server.sessionRequests, syncs = server.syncRequests;
+        QTest::mouseClick(buttonNamed(*bar, u"Switch..."), Qt::LeftButton);
+        auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        QVERIFY(menu);
+        QStringList otherLabels;
+        for (auto *action : menu->actions())
+            if (action->text().startsWith(profile.name) && !action->text().contains(u"(Current)"))
+                otherLabels.append(action->text());
+        QCOMPARE(otherLabels.size(), 2);
+        QVERIFY2(otherLabels.at(0) != otherLabels.at(1), "Identity hints must distinguish actual prefix conflicts");
+        QTest::keyClick(menu, Qt::Key_Escape);
+
+        manager.show();
+        auto *list = manager.findChild<QListView *>();
+        QVERIFY(list && list->isVisible());
+        QCOMPARE(list->model()->rowCount(), 3);
+        QSet<QString> labels;
+        for (int row = 0; row < 3; ++row)
+        {
+            const auto index = list->model()->index(row, 0);
+            const auto text = index.data(Qt::AccessibleTextRole).toString();
+            QVERIFY(text.contains(profile.name));
+            QVERIFY(text.contains(Remote::serverProfileEndpoint(profile)));
+            labels.insert(text);
+        }
+        QCOMPARE(labels.size(), 3);
+        list->setFocus();
+        QTest::keyClick(list, Qt::Key_End);
+        auto browsed = repository.profile(u"12345678-abcd-4000-8000-000000000003"_s);
+        QVERIFY(browsed);
+        browsed->name = u"Browsed profile has a different saved name"_s;
+        QVERIFY(repository.saveProfile(*browsed));
+        manager.hide();
+        manager.show();
+        QVERIFY(list->currentIndex().data(Qt::AccessibleTextRole).toString().startsWith(browsed->name));
+        QVERIFY(summaryFor(*bar, profile.name));
+        QVERIFY(!summaryFor(*bar, browsed->name));
+        QVERIFY(window.windowTitle().contains(profile.name));
+        QVERIFY(!window.windowTitle().contains(browsed->name));
+        QVERIFY(showsMessage(manager, u"Connected and synchronized.\nConnection profile: Identical saved name"));
+        QVERIFY2(settledRequestCount(server) >= 0, "Browsing traffic did not settle");
+        QCOMPARE(server.sessionRequests, sessions);
+        QCOMPARE(server.syncRequests, syncs);
     }
 
     void quickSwitcherDistinguishesProfileIds()
