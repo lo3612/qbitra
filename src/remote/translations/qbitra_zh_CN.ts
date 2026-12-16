@@ -4417,6 +4417,19 @@ The inputs have been kept. Check the remote task list before submitting again; s
     </context>
     <context>
         <name>Remote::ConnectionPanel</name>
+        <message><source>Copying to clipboard…</source><translation>正在复制到剪贴板…</translation></message>
+        <message><source>Copied to clipboard.</source><translation>已复制到剪贴板。</translation></message>
+        <message><source>Copy failed — clipboard was not updated. Try again.</source><translation>复制失败 — 剪贴板未更新，请重试。</translation></message>
+        <message><source>Not configured</source><translation>未配置</translation></message>
+        <message><source>Connecting</source><translation>连接中</translation></message>
+        <message><source>Connected</source><translation>已连接</translation></message>
+        <message><source>Not connected</source><translation>未连接</translation></message>
+        <message><source>Switching server</source><translation>正在切换服务器</translation></message>
+        <message><source>Retrying</source><translation>正在重试</translation></message>
+        <message><source>Establishing connection</source><translation>正在建立连接</translation></message>
+        <message><source>Reconnecting — attempt %1 of %2</source><translation>正在重连 — 第 %1 次，共 %2 次</translation></message>
+        <message><source>Reconnection stopped</source><translation>重连已停止</translation></message>
+        <message><source>Next connection: choose a profile</source><translation>下一次连接：选择连接档案</translation></message>
         <message>
             <source>Connection panel: %1, %2</source>
             <translation>连接面板：%1，%2</translation>

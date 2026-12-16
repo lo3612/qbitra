@@ -56,6 +56,8 @@ namespace Remote
         void copyToClipboard(const QString &payload, int attempt = 0);
         void copyAddress();
         void copyDiagnostics();
+        QString connectionStatusText() const;
+        QString processText() const;
         QString endpointText() const;
         QString dataStatusText() const;
         QString lastSyncText() const;
@@ -85,6 +87,7 @@ namespace Remote
         QLabel *m_error;
         QLabel *m_advice;
         QLabel *m_unconfirmed;
+        QLabel *m_copyFeedback;
         QToolButton *m_details;
         QWidget *m_detailsBody;
         QLabel *m_transport;
@@ -92,9 +95,6 @@ namespace Remote
         QLabel *m_apiVersion;
         QLabel *m_incoming;
         QLabel *m_interval;
-        QLabel *m_detailsLastSync;
-        QLabel *m_problemTitle;
-        QLabel *m_problem;
         QPushButton *m_retryRead;
         QPushButton *m_primary;
         QPushButton *m_dismissUnconfirmed;

@@ -164,14 +164,18 @@ namespace
                     if (OpenClipboard(nullptr))
                     {
                         m_opened = true;
-                        std::this_thread::sleep_for(std::chrono::milliseconds(m_holdMs));
+                        if (m_holdMs < 0)
+                            while (!m_released) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                        else
+                            std::this_thread::sleep_for(std::chrono::milliseconds(m_holdMs));
                         CloseClipboard();
                         return;
                     }
                     std::this_thread::sleep_for(std::chrono::milliseconds(10));
                 }
-#endif
+#else
                 m_opened = true;
+#endif
             });
         }
 
@@ -188,6 +192,7 @@ namespace
 
         void join()
         {
+            m_released = true;
             if (m_thread.joinable())
                 m_thread.join();
         }
@@ -195,6 +200,7 @@ namespace
     private:
         int m_holdMs;
         std::atomic_bool m_opened {false};
+        std::atomic_bool m_released {false};
         std::thread m_thread;
     };
 
@@ -720,6 +726,235 @@ private slots:
         QVERIFY(buttonNamed(*bar, u"Choose connection..."));
     }
 
+    void nameAreaOnlyTogglesPanelAndPrimaryOpensUnifiedList()
+    {
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        auto *summary = summaryEntry(*bar, u"Choose connection");
+        QVERIFY(summary);
+        QVERIFY2(!summary->menu(), "The name area must not offer a separate profile dropdown");
+        auto *primary = buttonNamed(*bar, u"Choose connection...");
+        QVERIFY(primary);
+        QTest::mouseClick(summary, Qt::LeftButton);
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel && panel->isVisible());
+        int primaryCount = 0;
+        for (auto *button : panel->findChildren<QAbstractButton *>())
+            if (button->isVisible() && button->text() == primary->text()) ++primaryCount;
+        QCOMPARE(primaryCount, 1);
+        QTest::mouseClick(summary, Qt::LeftButton);
+        QTRY_VERIFY(!panel->isVisible());
+        QTRY_VERIFY(summary->hasFocus());
+        QTest::mouseClick(primary, Qt::LeftButton);
+        QTRY_VERIFY(qobject_cast<QMenu *>(QApplication::activePopupWidget()));
+        auto *list = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        QTest::keyClick(list, Qt::Key_Escape);
+        QTest::keyClick(summary, Qt::Key_Space);
+        QTRY_VERIFY(panel->isVisible());
+        QTest::mouseClick(buttonNamed(*panel, u"Choose connection..."), Qt::LeftButton);
+        QTRY_VERIFY(list->isVisible());
+        QCOMPARE(qobject_cast<QMenu *>(QApplication::activePopupWidget()), list);
+        QVERIFY(!panel->isVisible());
+        QTest::keyClick(list, Qt::Key_Escape);
+    }
+
+    void panelKeepsConnectionFactsSeparateAndDetailsSupplementary_data()
+    {
+        QTest::addColumn<QString>("phase");
+        QTest::newRow("unconfigured") << u"unconfigured"_s;
+        QTest::newRow("connecting") << u"connecting"_s;
+        QTest::newRow("connected") << u"connected"_s;
+        QTest::newRow("failed") << u"failed"_s;
+    }
+
+    void panelKeepsConnectionFactsSeparateAndDetailsSupplementary()
+    {
+        QFETCH(QString, phase);
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        server.deferSync = phase == u"connecting";
+        server.failVersion = phase == u"failed";
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        const QString name = QString(100, u'长') + u" complete profile name"_s;
+        if (phase != u"unconfigured")
+        {
+            Remote::ServerProfileRepository repository(&settings);
+            Remote::ServerProfile profile {.name = name, .host = u"127.0.0.1"_s,
+                .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+                .rememberCredentials = false, .autoReconnect = false};
+            QVERIFY(repository.saveProfile(profile));
+            connection.connectToServer({.baseUrl = QUrl(u"http://127.0.0.1:%1"_s.arg(server.serverPort())),
+                .profileName = name, .profileId = profile.id, .apiKey = u"fixture-token"_s,
+                .autoReconnect = false, .pollIntervalMs = 60000}, Remote::Connection::AttemptKind::Retry);
+            if (phase == u"connecting") QTRY_COMPARE(server.syncRequests, 1);
+            else QTRY_VERIFY(showsMessage(*bar, phase == u"failed" ? u"Not connected" : u"Connected"));
+        }
+        QTest::mouseClick(bar->findChild<QToolButton *>(), Qt::LeftButton);
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel && panel->isVisible());
+        const QString expectedStatus = phase == u"unconfigured" ? u"Not configured"_s
+            : phase == u"connecting" ? u"Connecting"_s : phase == u"failed" ? u"Not connected"_s : u"Connected"_s;
+        const QLabel *status = nullptr;
+        for (auto *label : panel->findChildren<QLabel *>())
+            if (label->isVisible() && label->accessibleName().startsWith(u"Connection status:")) status = label;
+        QVERIFY(status);
+        QCOMPARE(status->text(), expectedStatus);
+        if (phase != u"unconfigured")
+        {
+            const QLabel *fullName = nullptr;
+            for (auto *label : panel->findChildren<QLabel *>())
+                if (label->isVisible() && label->text() == name) fullName = label;
+            QVERIFY(fullName && fullName->wordWrap());
+        }
+        auto *details = buttonNamed(*panel, u"Technical details");
+        QVERIFY(details && !details->isChecked());
+        QTest::mouseClick(details, Qt::LeftButton);
+        int syncTitles = 0;
+        QStringList facts;
+        for (auto *label : panel->findChildren<QLabel *>())
+        {
+            if (!label->isVisible()) continue;
+            syncTitles += label->text() == u"Last synchronized:";
+            if (phase == u"failed" && label->text().contains(u"closed")) facts.append(label->text());
+        }
+        QCOMPARE(syncTitles, 1);
+        if (phase == u"failed")
+        {
+            QCOMPARE(facts.size(), 1);
+            QVERIFY(buttonNamed(*panel, u"Retry"));
+        }
+        if (phase == u"connecting") QVERIFY(showsMessage(*panel, u"Retrying"));
+        QVERIFY(panel->accessibleName().contains(expectedStatus));
+        QVERIFY(!panel->accessibleDescription().isEmpty());
+    }
+
+    void dismissingPanelKeepsPendingAttemptAndReturnsFocus_data()
+    {
+        QTest::addColumn<QString>("dismissal");
+        QTest::newRow("collapse") << u"collapse"_s;
+        QTest::newRow("escape") << u"escape"_s;
+        QTest::newRow("outside-click") << u"outside-click"_s;
+    }
+
+    void dismissingPanelKeepsPendingAttemptAndReturnsFocus()
+    {
+        QFETCH(QString, dismissal);
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        server.deferSync = true;
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        connection.connectToServer({.baseUrl = QUrl(u"http://127.0.0.1:%1"_s.arg(server.serverPort())),
+            .profileName = u"Pending attempt"_s, .apiKey = u"fixture-token"_s,
+            .autoReconnect = false, .pollIntervalMs = 60000});
+        QTRY_COMPARE(server.syncRequests, 1);
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        auto *summary = summaryFor(*bar, u"Pending attempt");
+        QVERIFY(summary);
+        summary->setFocus(Qt::TabFocusReason);
+        QTest::keyClick(summary, Qt::Key_Return);
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel && panel->isVisible());
+        QVERIFY(buttonNamed(*panel, u"Cancel connection"));
+        const int sessions = server.sessionRequests;
+        if (dismissal == u"collapse") QTest::mouseClick(summary, Qt::LeftButton);
+        else if (dismissal == u"escape") QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+        else QTest::mouseClick(window.statusBar(), Qt::LeftButton, Qt::NoModifier, window.statusBar()->rect().topRight());
+        QTRY_VERIFY(!panel->isVisible());
+        QTRY_VERIFY(summary->hasFocus());
+        QVERIFY(showsMessage(*bar, u"Connecting"));
+        QVERIFY(buttonNamed(*bar, u"Cancel connection"));
+        QCOMPARE(server.sessionRequests, sessions);
+        server.finishSynchronization();
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        QCOMPARE(server.sessionRequests, sessions);
+        QCOMPARE(server.syncRequests, 1);
+    }
+
+    void pollingPreservesPanelReadingAndProfileBrowsing()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        const QString name = QString(1600, u'长') + u" reading target"_s;
+        Remote::ServerProfile first {.name = name, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        auto second = first;
+        second.name = u"Browse without connecting"_s;
+        QVERIFY(repository.saveProfile(first) && repository.saveProfile(second));
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.resize(800, 500);
+        window.show();
+        connection.connectToServer({.baseUrl = QUrl(Remote::serverProfileEndpoint(first)),
+            .profileName = name, .profileId = first.id, .apiKey = u"fixture-token"_s,
+            .autoReconnect = false, .pollIntervalMs = 60000});
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        QTest::mouseClick(bar->findChild<QToolButton *>(), Qt::LeftButton);
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel && panel->isVisible());
+        auto *details = buttonNamed(*panel, u"Technical details");
+        QVERIFY(details);
+        details->click();
+        auto *scroller = panel->findChild<QScrollArea *>();
+        QLabel *fullName = nullptr;
+        for (auto *label : panel->findChildren<QLabel *>())
+            if (label->text() == name) fullName = label;
+        QVERIFY(scroller && fullName);
+        fullName->setFocus(Qt::TabFocusReason);
+        fullName->setSelection(0, 8);
+        QTRY_VERIFY(scroller->verticalScrollBar()->maximum() > 0);
+        scroller->verticalScrollBar()->setValue(scroller->verticalScrollBar()->maximum());
+        const int scroll = scroller->verticalScrollBar()->value();
+        const QString selection = fullName->selectedText();
+        const int syncs = server.syncRequests;
+        connection.refresh();
+        QTRY_VERIFY(server.syncRequests > syncs);
+        QTest::qWait(100);
+        QVERIFY(details->isChecked());
+        QVERIFY(fullName->hasFocus());
+        QCOMPARE(scroller->verticalScrollBar()->value(), scroll);
+        QCOMPARE(fullName->selectedText(), selection);
+        // Browse a primary-action list through another successful poll.
+        QTest::keyClick(fullName, Qt::Key_Escape);
+        QTest::mouseClick(buttonNamed(*bar, u"Switch..."), Qt::LeftButton);
+        auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        QVERIFY(menu);
+        QTest::keyClick(menu, Qt::Key_Down);
+        QTest::keyClick(menu, Qt::Key_Down);
+        auto *browsing = menu->activeAction();
+        QVERIFY(browsing && browsing->text().contains(second.name));
+        const int sessions = server.sessionRequests;
+        const int before = server.syncRequests;
+        connection.refresh();
+        QTRY_VERIFY(server.syncRequests > before);
+        QTest::qWait(100);
+        QVERIFY(menu->isVisible());
+        QCOMPARE(menu->activeAction(), browsing);
+        QCOMPARE(server.sessionRequests, sessions);
+        QTest::keyClick(menu, Qt::Key_Escape);
+    }
+
     void connectionSummaryOpensNonModalPanel()
     {
         QTemporaryDir temporary;
@@ -765,6 +1000,66 @@ private slots:
     // A single click must publish the filtered payload even while another
     // process holds the clipboard: the summary/panel copies have to retry
     // themselves instead of dropping the write silently.
+    void panelCopyReportsConfirmedResult_data()
+    {
+        QTest::addColumn<QString>("copyAction");
+        QTest::addColumn<bool>("blocked");
+        QTest::newRow("address-success") << u"Copy address"_s << false;
+        QTest::newRow("diagnostics-success") << u"Copy diagnostic info"_s << false;
+        QTest::newRow("address-failure") << u"Copy address"_s << true;
+        QTest::newRow("diagnostics-failure") << u"Copy diagnostic info"_s << true;
+    }
+
+    void panelCopyReportsConfirmedResult()
+    {
+        QFETCH(QString, copyAction);
+        QFETCH(bool, blocked);
+        if (blocked && QGuiApplication::platformName() != u"windows")
+            QSKIP("Clipboard failure requires native Windows contention");
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        const QString endpoint = u"http://127.0.0.1:%1"_s.arg(server.serverPort());
+        connection.connectToServer({.baseUrl = QUrl(endpoint), .profileName = u"Copy feedback target"_s,
+            .apiKey = u"feedback-secret"_s, .autoReconnect = false, .pollIntervalMs = 60000});
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        QTest::mouseClick(bar->findChild<QToolButton *>(), Qt::LeftButton);
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel && panel->isVisible());
+        auto *copy = buttonNamed(*panel, copyAction);
+        QVERIFY(copy && copy->isEnabled());
+        QVERIFY(setClipboardText(u"unchanged clipboard"_s));
+        if (blocked)
+        {
+            // Hold the real clipboard until the product exhausts its retries;
+            // Qt's own OLE read delays vary with the native host.
+            ClipboardHolder holder(-1);
+            QVERIFY(holder.waitUntilOpened());
+            copy->click();
+            QTRY_VERIFY_WITH_TIMEOUT(showsMessage(*panel, u"Copy failed"), 15000);
+            QVERIFY(!showsMessage(*panel, u"Copied"));
+            holder.join();
+            // The Windows OLE failure may also clear a previous clipboard value.
+            // It must not publish the requested value or report success.
+            const QString failedContents = QApplication::clipboard()->text();
+            QVERIFY(copyAction == u"Copy address" ? failedContents != endpoint
+                : !failedContents.contains(u"Copy feedback target"));
+        }
+        copy->click();
+        QTRY_VERIFY(showsMessage(*panel, u"Copied"));
+        const QString published = QApplication::clipboard()->text();
+        QVERIFY(copyAction == u"Copy address" ? published == endpoint : published.contains(u"Copy feedback target"));
+        QVERIFY(!published.contains(u"feedback-secret"));
+        QVERIFY(panel->isVisible());
+        QVERIFY(!showsMessage(*panel, u"Copy failed"));
+    }
+
     void panelCopySurvivesClipboardContention_data()
     {
         QTest::addColumn<QString>("copyAction");
@@ -2636,16 +2931,13 @@ private slots:
         QTest::qWait(100);
         QCOMPARE(first.syncRequests, before);
         QCOMPARE(second.syncRequests, 0);
-        // Disconnecting retains the target, but must remove the current mark.
-        QTest::mouseClick(summaryFor(*bar, a.name), Qt::LeftButton);
-        auto *disconnect = buttonNamed(window, u"Disconnect");
-        QVERIFY(disconnect);
-        QTest::mouseClick(disconnect, Qt::LeftButton);
+        // An already open primary-action list must remove the current mark
+        // when the shared session disconnects; the name is not a second list entry.
+        QTest::mouseClick(buttonNamed(*bar, u"Switch..."), Qt::LeftButton);
+        menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        QVERIFY(menu);
+        connection.disconnectFromServer();
         QTRY_VERIFY(showsMessage(*bar, u"Not connected"));
-        auto *summary = bar->findChild<QToolButton *>();
-        QVERIFY(summary && summary->isVisible());
-        summary->menu()->popup(summary->mapToGlobal(QPoint()));
-        menu = summary->menu();
         QStringList unmarked;
         for (auto *action : menu->actions())
         {
@@ -2821,31 +3113,44 @@ private slots:
         settings.sync();
         auto *summary = summaryFor(*bar, profile.name);
         QVERIFY(summary);
-        auto *menu = summary->menu();
-        menu->popup(summary->mapToGlobal(QPoint()));
-        QTRY_VERIFY(menu->isVisible());
-        bool readError = false, retry = false;
-        QAction *retryAction = nullptr;
-        for (auto *action : menu->actions())
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel);
+        QMenu *menu = nullptr;
+        if (connected)
         {
-            readError |= action->text() == u"Unable to read connection profiles.";
-            retry |= action->text() == u"Retry reading" && action->isEnabled();
-            if (action->text() == u"Retry reading") retryAction = action;
-            QVERIFY(!action->text().startsWith(profile.name));
-            QVERIFY(!action->text().contains(u"Not configured"));
+            QTest::mouseClick(buttonNamed(*bar, u"Switch..."), Qt::LeftButton);
+            menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+            QVERIFY(menu && menu->isVisible());
+            bool readError = false;
+            QAction *retryAction = nullptr;
+            for (auto *action : menu->actions())
+            {
+                readError |= action->text() == u"Unable to read connection profiles.";
+                if (action->text() == u"Retry reading") retryAction = action;
+                QVERIFY(!action->text().startsWith(profile.name));
+                QVERIFY(!action->text().contains(u"Not configured"));
+            }
+            QVERIFY(readError && retryAction && retryAction->isEnabled());
+            QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier, menu->actionGeometry(retryAction).center());
+            QTRY_VERIFY(!menu->isVisible());
         }
-        QVERIFY(readError);
-        QVERIFY(retry && retryAction);
-        QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier, menu->actionGeometry(retryAction).center());
-        QTRY_VERIFY(!menu->isVisible());
+        else
+        {
+            // With a retained disconnected target the primary action retries
+            // the local read; it must not open a second name-button menu.
+            QTest::mouseClick(summary, Qt::LeftButton);
+            auto *read = buttonNamed(window, u"Retry reading");
+            QVERIFY(read && read->isEnabled());
+            QTest::mouseClick(read, Qt::LeftButton);
+        }
         QCOMPARE(server.requestCount, requests);
         QVERIFY(showsMessage(*bar, connected ? u"Connected" : u"Not connected"));
         QVERIFY(!showsMessage(*bar, u"Not configured"));
-        QTest::mouseClick(summary, Qt::LeftButton);
+        if (!panel->isVisible()) QTest::mouseClick(summary, Qt::LeftButton);
+        QVERIFY(panel->isVisible());
         QVERIFY(showsMessage(window, u"Unable to read connection profiles."));
-        auto *close = buttonNamed(window, u"Close");
+        auto *close = buttonNamed(*panel, u"Close");
         QVERIFY(close);
-        auto *panel = close->parentWidget();
         QVERIFY(buttonNamed(*panel, u"Retry reading"));
         QVERIFY(!buttonNamed(window, u"Retry"));
         QVERIFY(!buttonNamed(window, u"Connect"));
@@ -2866,18 +3171,33 @@ private slots:
         QVERIFY(!buttonNamed(window, u"Retry reading"));
         if (!connected) QVERIFY(buttonNamed(window, u"Connect"));
         QCOMPARE(server.requestCount, requests);
-        QTest::mouseClick(buttonNamed(window, u"Close"), Qt::LeftButton);
-        menu->popup(summary->mapToGlobal(QPoint()));
-        QTRY_VERIFY(menu->isVisible());
-        bool restored = false;
-        for (const auto *action : menu->actions())
-            restored |= action->text().startsWith(profile.name) && action->isEnabled();
-        QVERIFY(restored);
-        QTest::keyClick(menu, Qt::Key_Escape);
+        QVERIFY(close->isVisible());
+        QTest::mouseClick(close, Qt::LeftButton);
+        QTRY_VERIFY(!panel->isVisible());
+        if (connected)
+        {
+            QTest::mouseClick(buttonNamed(*bar, u"Switch..."), Qt::LeftButton);
+            menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+            QVERIFY(menu && menu->isVisible());
+            bool restored = false;
+            for (const auto *action : menu->actions())
+                restored |= action->text().startsWith(profile.name) && action->isEnabled();
+            QVERIFY(restored);
+            QTest::keyClick(menu, Qt::Key_Escape);
+        }
+        else
+            QVERIFY(buttonNamed(*bar, u"Connect"));
         settings.remove(u"Remote/ServerProfiles"_s);
         settings.sync();
-        menu->popup(summary->mapToGlobal(QPoint()));
-        QTRY_VERIFY(menu->isVisible());
+        // Opening the panel refreshes the now-deleted target before choosing.
+        QTest::mouseClick(summary, Qt::LeftButton);
+        QVERIFY(panel->isVisible() && close->isVisible());
+        QTest::mouseClick(close, Qt::LeftButton);
+        auto *choose = buttonNamed(*bar, connected ? u"Switch..." : u"Choose connection...");
+        QVERIFY(choose);
+        QTest::mouseClick(choose, Qt::LeftButton);
+        menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        QVERIFY(menu && menu->isVisible());
         bool empty = false;
         for (const auto *action : menu->actions())
         {
@@ -2967,7 +3287,8 @@ private slots:
         {
             QTest::mouseClick(summary, Qt::LeftButton);
             QVERIFY(showsMessage(window, u"Data ready"));
-            QVERIFY(showsMessage(window, u"Connected · Next connection: choose a profile"));
+            QVERIFY(showsMessage(window, u"Connected"));
+            QVERIFY(showsMessage(window, u"Next connection: choose a profile"));
             QVERIFY(showsMessage(window, a.name));
             QVERIFY(showsMessage(window, u"http://127.0.0.1:"));
             QTest::mouseClick(buttonNamed(window, u"Disconnect"), Qt::LeftButton);
@@ -3580,21 +3901,22 @@ private slots:
         bar->showPanel();
         auto *panel = window.findChild<Remote::ConnectionPanel *>();
         QVERIFY(panel && panel->isVisible());
-        QCOMPARE(panel->accessibleName(), u"连接面板：中文档案，"_s + status);
-        const QString description = failed ? u"数据状态：数据不可用。重试前请检查服务器地址和网络。"_s
-            : u"数据状态：等待数据。"_s;
-        QCOMPARE(panel->accessibleDescription(), description);
-        QCOMPARE(summary->accessibleDescription(), description);
+        const QString panelStatus = failed ? u"未连接"_s : u"连接中"_s;
+        QCOMPARE(panel->accessibleName(), u"连接面板：中文档案，"_s + panelStatus);
+        const QString dataDescription = failed ? u"数据状态：数据不可用。"_s : u"数据状态：等待数据。"_s;
+        QVERIFY(panel->accessibleDescription().startsWith(dataDescription));
+        QVERIFY(panel->accessibleDescription().contains(failed ? u"重试前请检查服务器地址和网络。" : u"正在建立连接"));
+        QCOMPARE(summary->accessibleDescription(), panel->accessibleDescription());
         auto *primary = buttonNamed(*panel, failed ? u"重试" : u"取消连接");
         QVERIFY(primary);
         QCOMPARE(primary->accessibleName(), primary->text());
         QCOMPARE(primary->accessibleDescription(), failed
-            ? u"连接状态：未连接 · 服务器不可达。重试前请检查服务器地址和网络。"_s
+            ? u"连接状态：未连接。重试前请检查服务器地址和网络。"_s
             : u"连接状态：连接中"_s);
         bool statusReadable = false, dataReadable = false;
         for (auto *label : panel->findChildren<QLabel *>())
         {
-            statusReadable |= label->accessibleName() == u"连接状态："_s + status;
+            statusReadable |= label->accessibleName() == u"连接状态："_s + panelStatus;
             dataReadable |= label->accessibleName() == (failed ? u"数据状态：数据不可用"_s : u"数据状态：等待数据"_s);
         }
         QVERIFY(statusReadable && dataReadable);

@@ -557,7 +557,12 @@ private slots:
         bar->showPanel();
         auto *panel = window.findChild<Remote::ConnectionPanel *>();
         QVERIFY(panel && panel->isVisible());
-        if (explicitAcknowledgement) QVERIFY(visibleLabelContaining(*panel, u"Connected · Synchronizing"));
+        const auto *panelStatus = visibleLabelContaining(*panel, explicitAcknowledgement ? u"Connected" : u"Connecting");
+        QVERIFY(panelStatus);
+        QCOMPARE(panelStatus->text(), explicitAcknowledgement ? u"Connected"_s : u"Connecting"_s);
+        auto *summary = bar->findChild<QToolButton *>();
+        QVERIFY(summary && summary->accessibleName().contains(explicitAcknowledgement ? u"Connected · Synchronizing" : u"Connecting"));
+        QVERIFY(panel->accessibleDescription().contains(explicitAcknowledgement ? u"Synchronizing data" : u"Waiting for data"));
         QVERIFY(visibleButtonNamed(*panel, explicitAcknowledgement ? u"Disconnect" : u"Cancel connection"));
         QVERIFY(!visibleButtonNamed(*panel, explicitAcknowledgement ? u"Cancel connection" : u"Disconnect"));
         // The legacy family is entered through its own version routes; its
@@ -1809,7 +1814,7 @@ private slots:
         auto *panel = window.findChild<Remote::ConnectionPanel *>();
         QVERIFY(bar && panel);
         auto *summary = bar->findChild<QToolButton *>();
-        auto *menu = summary->menu();
+        QVERIFY(summary && !summary->menu());
         bool rejectSwitch = false;
         int prompts = 0;
         QTimer answer;
@@ -1848,10 +1853,8 @@ private slots:
         QVERIFY(localEnabled && remoteDisabled && connectionMenu);
         connectionMenu->trigger();
         QVERIFY(visibleButtonNamed(*panel, u"Cancel connection"));
-        menu->popup(summary->mapToGlobal(QPoint()));
-        QVERIFY(!menu->actions().first()->isEnabled());
-        menu->close();
-        connectionMenu->trigger();
+        QVERIFY(!visibleButtonNamed(*bar, u"Switch..."));
+        QVERIFY(!visibleButtonNamed(*panel, u"Switch..."));
         visibleButtonNamed(*panel, u"Manage connections...")->click();
         QTRY_VERIFY(manager.isVisible());
         QVERIFY(visibleButtonNamed(manager, u"Cancel connection"));
@@ -1984,7 +1987,9 @@ private slots:
         if (phase == u"exhausted")
         {
             QTRY_COMPARE(connection.state(), Connection::State::Failed);
-            QVERIFY(visibleLabelContaining(*panel, u"Not connected · Reconnection stopped"));
+            const auto *status = visibleLabelContaining(*panel, u"Not connected");
+            QVERIFY(status && status->text() == u"Not connected");
+            QVERIFY(visibleLabelContaining(*panel, u"Reconnection stopped"));
             QVERIFY(visibleButtonNamed(*bar, u"Retry"));
             QVERIFY(visibleButtonNamed(*panel, u"Retry"));
             return;
@@ -1994,7 +1999,7 @@ private slots:
             QTRY_COMPARE(server.versionRequests, 2);
             QCOMPARE(connection.state(), Connection::State::Connecting);
         }
-        QVERIFY(visibleLabelContaining(*panel, u"1/1"));
+        QVERIFY(visibleLabelContaining(*panel, u"Reconnecting — attempt 1 of 1"));
         QVERIFY(visibleLabelContaining(*panel, u"closed the connection"));
         QVERIFY(visibleButtonNamed(*panel, u"Stop reconnecting"));
         QVERIFY(visibleButtonNamed(*bar, u"Stop reconnecting"));
@@ -2381,19 +2386,16 @@ private slots:
         QVERIFY(!visibleButtonNamed(*panel, u"Disconnect"));
         QTest::keyClick(panel, Qt::Key_Escape);
         QVERIFY(!panel->isVisible());
-        // While the attempt is pending, both duplicate and alternate entries
-        // must be visibly disabled. Mouse/Enter cannot submit a second request.
+        // Pending attempts offer cancellation, not a second profile-list entry.
+        // Already-open lists becoming disabled are covered by
+        // quickListDisablesEntriesWhenRecoveryStartsWhileOpen.
         auto *summary = bar->findChild<QToolButton *>();
-        summary->menu()->popup(summary->mapToGlobal(QPoint()));
-        menu = summary->menu();
-        for (auto *action : menu->actions())
-        {
-            if (!action->text().startsWith(a.name) && !action->text().startsWith(b.name)) continue;
-            QVERIFY(!action->isEnabled());
-            QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier, menu->actionGeometry(action).center());
-            QTest::keyClick(menu, Qt::Key_Return);
-        }
-        QTest::keyClick(menu, Qt::Key_Escape);
+        QVERIFY(summary && !summary->menu());
+        QVERIFY(!visibleButtonNamed(*bar, u"Switch..."));
+        QTest::keyClick(summary, Qt::Key_Return);
+        QVERIFY(panel->isVisible());
+        QVERIFY(visibleButtonNamed(*panel, u"Cancel connection"));
+        QTest::keyClick(panel, Qt::Key_Escape);
         QCOMPARE(second.versionRequests, 1);
         QCOMPARE(first.requestCount, oldRequests);
         if (outcome == u"failure")
@@ -2417,10 +2419,8 @@ private slots:
         QVERIFY(visibleLabelContaining(*panel, b.name));
         QVERIFY(visibleLabelContaining(*panel, QString::number(second.serverPort())));
         QVERIFY(!visibleButtonNamed(*panel, u"Disconnect"));
-        summary->menu()->popup(summary->mapToGlobal(QPoint()));
-        for (auto *action : summary->menu()->actions())
-            QVERIFY(!action->text().contains(u"(Current)"));
-        QTest::keyClick(summary->menu(), Qt::Key_Escape);
+        QVERIFY(!summary->accessibleName().contains(u"Connected"));
+        QVERIFY(visibleButtonNamed(*panel, outcome == u"failure" ? u"Retry" : u"Connect"));
         QTest::qWait(150);
         QCOMPARE(first.requestCount, oldRequests);
         QCOMPARE(prompts, 2);
@@ -2564,9 +2564,12 @@ private slots:
         });
         poll.start(10);
         auto *summary = bar->findChild<QToolButton *>();
-        QVERIFY(summary && summary->menu());
-        auto *menu = summary->menu();
-        menu->popup(summary->mapToGlobal(QPoint()));
+        QVERIFY(summary && !summary->menu());
+        auto *primary = visibleButtonNamed(*bar, u"选择连接…");
+        QVERIFY(primary);
+        QTest::mouseClick(primary, Qt::LeftButton);
+        auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        QVERIFY(menu);
         auto *choose = menu->actions().first();
         QVERIFY(choose->text().startsWith(profile.name));
         QVERIFY(choose->text().contains(Remote::serverProfileEndpoint(profile)));

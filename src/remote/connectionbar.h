@@ -102,6 +102,7 @@ namespace Remote
         QHash<QString, QString> m_profileNames;
         QHash<QString, QUrl> m_profileEndpoints;
         QToolButton *m_server;
+        QMenu *m_quickList;
         QPushButton *m_primary;
         QLabel *m_address;
         QLabel *m_status;
