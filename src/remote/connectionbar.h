@@ -45,7 +45,9 @@ namespace Remote
         void showPanelAt(const QPoint &globalAnchor);
         QSize sizeHint() const override;
         QSize minimumSizeHint() const override;
-        void setShown(bool shown);
+        enum class Visibility { Always, WhenNotReady, Hidden };
+        Visibility visibility() const;
+        void setVisibility(Visibility visibility);
 
     signals:
         void settingsChanged();
