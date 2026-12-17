@@ -1036,6 +1036,72 @@ void Remote::OptionsDialog::showConnectionBarSettings()
         }
 }
 
+QJsonObject Remote::OptionsDialog::savedDisplaySettings() const
+{
+    QJsonObject values {{u"GUI/ConnectionSummary/Visibility"_s, 0},
+        {u"GUI/ConnectionSummary/ShowAddress"_s, false},
+        {u"GUI/ConnectionSummary/ShowLastSynchronization"_s, false},
+        {u"GUI/ConnectionSummary/AddressFormat"_s, 0},
+        {u"GUI/ConnectionSummary/DetailedTitle"_s, false},
+        {u"GUI/FreeSpace"_s, false}, {u"GUI/ExternalIP"_s, false}};
+    if (m_settings)
+    {
+        const QFileInfo source(m_settings->fileName());
+        if (source.exists() && !source.isFile())
+            return {};
+        QSettings reader(m_settings->fileName(), m_settings->format());
+        reader.setFallbacksEnabled(m_settings->fallbacksEnabled());
+        reader.beginGroup(m_settings->group());
+        reader.sync();
+        if (reader.status() != QSettings::NoError)
+            return {};
+        for (auto it = values.begin(); it != values.end(); ++it)
+        {
+            const QVariant value = reader.value(it.key(), it.value().toVariant());
+            it.value() = it.value().isBool() ? QJsonValue(value.toBool())
+                : QJsonValue(qBound(0, value.toInt(), it.key().endsWith(u"Visibility") ? 2 : 1));
+        }
+    }
+    return values;
+}
+
+void Remote::OptionsDialog::displaySettings(const QJsonObject &values)
+{
+    for (const auto &[combo, key] : {std::pair {m_ui->connectionBarVisibility, u"GUI/ConnectionSummary/Visibility"_s},
+        std::pair {m_ui->connectionBarAddressFormat, u"GUI/ConnectionSummary/AddressFormat"_s}})
+        if (values.contains(key))
+        {
+            const QSignalBlocker blocker(combo);
+            combo->setCurrentIndex(values.value(key).toInt());
+        }
+    for (const auto &[check, key] : {std::pair {m_ui->connectionBarAddress, u"GUI/ConnectionSummary/ShowAddress"_s},
+        std::pair {m_ui->connectionBarUpdated, u"GUI/ConnectionSummary/ShowLastSynchronization"_s},
+        std::pair {m_ui->connectionBarDetailedTitle, u"GUI/ConnectionSummary/DetailedTitle"_s},
+        std::pair {m_ui->checkBoxFreeDiskSpaceStatusBar, u"GUI/FreeSpace"_s},
+        std::pair {m_ui->checkBoxExternalIPStatusBar, u"GUI/ExternalIP"_s}})
+        if (values.contains(key))
+        {
+            const QSignalBlocker blocker(check);
+            check->setChecked(values.value(key).toBool());
+        }
+}
+
+void Remote::OptionsDialog::refreshSavedDisplaySettings()
+{
+    const auto saved = savedDisplaySettings();
+    const auto draft = presentationSettings();
+    QJsonObject following;
+    for (auto it = saved.begin(); it != saved.end(); ++it)
+        if (draft.value(it.key()) == m_initialPresentation.value(it.key())
+            || draft.value(it.key()) == it.value())
+        {
+            following.insert(it.key(), it.value());
+            m_initialPresentation.insert(it.key(), it.value());
+        }
+    displaySettings(following);
+    updateControls();
+}
+
 void Remote::OptionsDialog::configureConnectionBarSettings()
 {
     // New summary preferences deliberately never consult legacy ConnectionBar keys.
@@ -1116,6 +1182,17 @@ QJsonObject Remote::OptionsDialog::presentationSettings() const
 
 bool Remote::OptionsDialog::applyLocalSettings()
 {
+    // Re-read before every submit and retry. Never construct a writer when the
+    // saved display values cannot be read: a failed write to a directory can
+    // otherwise clear QSettings' shared cache, including untouched menu values.
+    const auto savedDisplay = savedDisplaySettings();
+    if (savedDisplay.isEmpty())
+    {
+        m_status->setText(tr("Client settings could not be saved. Check that the settings location is writable, "
+            "then try again. Your input is preserved."));
+        return false;
+    }
+    refreshSavedDisplaySettings();
     if (!localSettingsChanged())
         return true;
     const QString language = m_ui->comboLanguage->currentData().toString();
@@ -1148,7 +1225,37 @@ bool Remote::OptionsDialog::applyLocalSettings()
         }
     }
 
-    const QJsonObject presentation = presentationSettings();
+    QJsonObject presentation = presentationSettings();
+    const QString visibilityKey = u"GUI/ConnectionSummary/Visibility"_s;
+    const int draftVisibility = m_ui->connectionBarVisibility->currentIndex();
+    const int baselineVisibility = m_initialPresentation.value(visibilityKey).toInt();
+    const int savedVisibility = savedDisplay.value(visibilityKey).toInt();
+    int resolvedVisibility = draftVisibility;
+    if (draftVisibility == baselineVisibility)
+        resolvedVisibility = savedVisibility;
+    else if (savedVisibility != baselineVisibility && savedVisibility != draftVisibility)
+    {
+        QMessageBox confirmation(QMessageBox::Question, tr("Review display setting conflict"),
+            tr("Visibility was changed outside this form.\nDraft: %1\nSaved: %2")
+                .arg(m_ui->connectionBarVisibility->itemText(draftVisibility),
+                    m_ui->connectionBarVisibility->itemText(savedVisibility)),
+            QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel, this);
+        confirmation.setTextFormat(Qt::PlainText);
+        confirmation.button(QMessageBox::Yes)->setText(tr("Use draft"));
+        confirmation.button(QMessageBox::No)->setText(tr("Keep saved value"));
+        confirmation.setDefaultButton(QMessageBox::Cancel);
+        confirmation.setEscapeButton(QMessageBox::Cancel);
+        const auto answer = confirmation.exec();
+        if (answer != QMessageBox::Yes && answer != QMessageBox::No)
+            return false;
+        if (answer == QMessageBox::No)
+            resolvedVisibility = savedVisibility;
+    }
+    // 未修改或保留外部保存的字段不参与本次写入及失败回滚。
+    presentation.insert(visibilityKey, resolvedVisibility);
+    for (auto it = savedDisplay.begin(); it != savedDisplay.end(); ++it)
+        if (presentation.value(it.key()) == it.value())
+            presentation.remove(it.key());
     QStringList writtenKeys {u"GUI/Language"_s, u"GUI/Style"_s, u"GUI/ColorScheme"_s};
     for (auto it = presentation.begin(); it != presentation.end(); ++it)
         writtenKeys.append(it.key());
@@ -1272,6 +1379,10 @@ bool Remote::OptionsDialog::applyLocalSettings()
     m_initialStyle = style;
     m_initialColorScheme = scheme;
     m_initialLanguage = language;
+    {
+        const QSignalBlocker blocker(m_ui->connectionBarVisibility);
+        m_ui->connectionBarVisibility->setCurrentIndex(resolvedVisibility);
+    }
     m_initialPresentation = presentationSettings();
     if (m_themeDraftLoaded)
     {

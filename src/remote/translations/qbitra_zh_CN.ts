@@ -6237,6 +6237,20 @@ The server may also remove its subcategories. All affected torrents are reassign
     <context>
         <name>Remote::OptionsDialog</name>
         <message>
+            <source>Review display setting conflict</source>
+            <translation>确认显示设置冲突</translation>
+        </message>
+        <message>
+            <source>Visibility was changed outside this form.
+Draft: %1
+Saved: %2</source>
+            <translation>可见性已在此表单以外更改。
+草稿：%1
+已保存：%2</translation>
+        </message>
+        <message><source>Use draft</source><translation>使用草稿</translation></message>
+        <message><source>Keep saved value</source><translation>保留已保存值</translation></message>
+        <message>
             <source>Number and date format:</source>
             <translation>数字与日期格式：</translation>
         </message>

@@ -2279,6 +2279,8 @@ void Remote::MainWindow::showOptions()
         return;
     }
     m_optionsDialog = new OptionsDialog(m_connection, this, m_settings);
+    connect(m_connectionBar, &ConnectionBar::settingsChanged, m_optionsDialog,
+        &OptionsDialog::refreshSavedDisplaySettings);
     connect(m_optionsDialog, &OptionsDialog::localSettingsApplied, this, [this]
     {
         applyPresentationSettings();
