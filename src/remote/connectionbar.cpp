@@ -67,6 +67,9 @@ Remote::ConnectionBar::ConnectionBar(Connection *connection, QSettings *settings
     setObjectName(u"remoteConnectionBar"_s);
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
     m_layout->setContentsMargins(0, 0, 0, 0);
+    // Child widths describe this frame's allocation, not its supported floor.
+    // Let minimumSizeHint() protect only the core state and panel entry.
+    m_layout->setSizeConstraint(QLayout::SetNoConstraint);
     m_server->setObjectName(u"connectionServerButton"_s);
     m_server->setMinimumWidth(style()->pixelMetric(QStyle::PM_SmallIconSize) + 12);
     // The entire name area has one meaning: expand or collapse the panel.
@@ -132,7 +135,7 @@ Remote::ConnectionBar::PrimaryActionKind Remote::ConnectionBar::primaryActionKin
         return PrimaryActionKind::Switch;
     if (!runtime.profileLoadError.isEmpty())
         return PrimaryActionKind::RetryRead;
-    if (runtime.targetProfileId.isEmpty() || !m_settings)
+    if (runtime.targetProfileId.isEmpty() || !m_settings || m_profileErrors.contains(runtime.targetProfileId))
         return PrimaryActionKind::ChooseProfile;
     if (m_connection->state() == Connection::State::Disconnected)
         return PrimaryActionKind::Connect;
@@ -267,6 +270,11 @@ QString Remote::ConnectionBar::statusText() const
     return tr("Not connected");
 }
 
+QString Remote::ConnectionBar::targetConfigurationError() const
+{
+    return m_profileErrors.value(m_connection->runtimeState().targetProfileId);
+}
+
 QString Remote::ConnectionBar::serverStatusText() const
 {
     if (!m_connection->dataReady())
@@ -398,14 +406,12 @@ void Remote::ConnectionBar::updatePresentation()
 
 QSize Remote::ConnectionBar::minimumSizeHint() const
 {
-    const auto action = m_primary->isHidden() ? QSize(0, 0) : m_primary->sizeHint();
-    const int iconWidth = (std::max)(m_nameIconWidth, style()->pixelMetric(QStyle::PM_SmallIconSize) + 12);
-    // The status word is core information: it is never traded away for the
-    // optional fields or for the name, so it belongs to the minimum width.
-    const int statusWidth = m_status->isHidden() ? 0 : coreStatusWidth();
-    return {iconWidth + statusWidth + (statusWidth ? m_layout->spacing() : 0)
-        + action.width() + (action.width() ? m_layout->spacing() : 0),
-        (std::max)({m_server->sizeHint().height(), action.height(), m_status->sizeHint().height()})};
+    // At the supported minimum the panel owns the primary action. Neither a
+    // long name, optional endpoint nor action caption may inflate that minimum.
+    const int iconWidth = m_nameIconWidth;
+    const int statusWidth = coreStatusWidth();
+    return {iconWidth + statusWidth + m_layout->spacing(),
+        (std::max)({m_server->sizeHint().height(), m_primary->sizeHint().height(), m_status->sizeHint().height()})};
 }
 
 // Width of the leading state word ("Connected", "Not connected", ...) without
@@ -437,8 +443,9 @@ int Remote::ConnectionBar::coreStatusWidth() const
 QSize Remote::ConnectionBar::sizeHint() const
 {
     int width = minimumSizeHint().width();
-    width += (std::max)(0, m_namePreferredWidth
-        - (std::max)(m_nameIconWidth, style()->pixelMetric(QStyle::PM_SmallIconSize) + 12));
+    if (!m_primary->text().isEmpty())
+        width += m_primary->sizeHint().width() + m_layout->spacing();
+    width += (std::max)(0, m_namePreferredWidth - m_nameIconWidth);
     for (const auto &[shown, label] : {std::pair {true, m_status},
         std::pair {showAddress(), m_address}, std::pair {showLastSynchronization(), m_updated}})
     {
@@ -486,10 +493,14 @@ void Remote::ConnectionBar::updateAdaptiveFields()
         fields.append({key, label, preferred, (std::min)(preferred, readable)});
     }
     const int spacing = m_layout->spacing();
-    const int iconWidth = (std::max)(m_nameIconWidth, style()->pixelMetric(QStyle::PM_SmallIconSize) + 12);
+    const int iconWidth = m_nameIconWidth;
     int nameWidth = iconWidth;
-    const auto action = m_primary->isHidden() ? QSize(0, 0) : m_primary->sizeHint();
-    int used = iconWidth + action.width() + (action.width() ? spacing : 0);
+    const QSize preferredAction = m_primary->text().isEmpty() ? QSize(0, 0) : m_primary->sizeHint();
+    const bool showAction = !m_primary->text().isEmpty()
+        && width() >= minimumSizeHint().width() + preferredAction.width() + spacing;
+    m_primary->setVisible(showAction);
+    const QSize action = showAction ? preferredAction : QSize(0, 0);
+    int used = iconWidth + action.width() + (showAction ? spacing : 0);
     // Degradation order on narrow windows: the optional address and last-sync
     // time go first, then the name is elided. The leading connection status
     // word always stays readable.
@@ -632,8 +643,15 @@ QList<Remote::ServerProfile> Remote::ConnectionBar::readProfiles()
     const auto profiles = repository.profiles();
     m_profileNames.clear();
     m_profileEndpoints.clear();
+    m_profileErrors.clear();
     for (const auto &profile : profiles)
     {
+        if (!profile.configurationError.isEmpty())
+        {
+            m_profileErrors.insert(profile.id, profile.configurationError);
+            m_profileNames.insert(profile.id, tr("Configuration abnormal"));
+            continue;
+        }
         m_profileNames.insert(profile.id, Remote::redactSensitiveInfo(profile.name));
         m_profileEndpoints.insert(profile.id, QUrl(Remote::filteredEndpoint(QUrl(serverProfileEndpoint(profile)))));
     }
@@ -644,7 +662,7 @@ QList<Remote::ServerProfile> Remote::ConnectionBar::readProfiles()
     if (!m_connection->runtimeState().targetProfileId.isEmpty()
         && !repository.profile(m_connection->runtimeState().targetProfileId))
         m_connection->clearTargetProfile();
-    m_connection->updateProfileAvailability(!profiles.isEmpty());
+    m_connection->updateProfileAvailability(!profiles.isEmpty(), {}, repository.configurationError());
     return profiles;
 }
 
@@ -675,8 +693,10 @@ void Remote::ConnectionBar::populateQuickList()
         }
         else if (runtime.hasProfiles == std::optional<bool>(false))
             menu->addAction(tr("No saved connections."))->setEnabled(false);
-        const auto displayLabel = [](const ServerProfile &profile)
+        const auto displayLabel = [this](const ServerProfile &profile) -> QString
         {
+            if (!profile.configurationError.isEmpty())
+                return tr("Configuration abnormal") + u" — "_s + profile.configurationError;
             return Remote::redactSensitiveInfo(profile.name) + u"  "_s
                 + Remote::redactSensitiveInfo(Remote::filteredEndpoint(QUrl(serverProfileEndpoint(profile))));
         };
@@ -685,7 +705,8 @@ void Remote::ConnectionBar::populateQuickList()
             QString label = displayLabel(profile);
             // Only collision labels (same name and endpoint) need an identity
             // hint; the visible name/endpoint pair stays the normal case.
-            if (std::count_if(profiles.cbegin(), profiles.cend(), [&label, &displayLabel](const ServerProfile &other)
+            if (profile.configurationError.isEmpty()
+                && std::count_if(profiles.cbegin(), profiles.cend(), [&label, &displayLabel](const ServerProfile &other)
                 { return displayLabel(other) == label; }) > 1)
                 label += u"  ["_s + profile.id + u']';
             auto *action = menu->addAction(label);
@@ -693,8 +714,11 @@ void Remote::ConnectionBar::populateQuickList()
             action->setProperty("profileLabel", label);
             if (!connectedId.isEmpty() && profile.id == connectedId)
                 action->setText(label + u"  "_s + tr("(Current)"));
-            action->setToolTip(Remote::redactSensitiveInfo(Remote::filteredEndpoint(QUrl(serverProfileEndpoint(profile)))));
-            action->setEnabled(!busy && m_connection->runtimeState().profileLoadError.isEmpty());
+            action->setToolTip(profile.configurationError.isEmpty()
+                ? Remote::redactSensitiveInfo(Remote::filteredEndpoint(QUrl(serverProfileEndpoint(profile))))
+                : profile.configurationError);
+            action->setEnabled(!busy && profile.configurationError.isEmpty()
+                && m_connection->runtimeState().profileLoadError.isEmpty());
             connect(action, &QAction::triggered, this, [this, id = profile.id]
             {
                 if (m_connection->attemptingConnection() || m_connection->runtimeState().preparingProfile
@@ -724,7 +748,8 @@ void Remote::ConnectionBar::refreshQuickList()
         const QString id = action->data().toString();
         if (id.isEmpty())
             continue;
-        action->setEnabled(!busy && m_connection->runtimeState().profileLoadError.isEmpty());
+        action->setEnabled(!busy && !m_profileErrors.contains(id)
+            && m_connection->runtimeState().profileLoadError.isEmpty());
         const QString label = action->property("profileLabel").toString();
         action->setText(label + (id == current ? u"  "_s + tr("(Current)") : QString()));
     }

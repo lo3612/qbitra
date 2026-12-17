@@ -57,6 +57,7 @@
 #include "remote/sensitiveinfo.h"
 #include "remote/servercapabilitiesdialog.h"
 #include "remote/statusbar.h"
+#include "remote/speedlimitdialog.h"
 #include "remote/torrentcreatordialog.h"
 #include "remote/uitememanager.h"
 
@@ -270,6 +271,8 @@ public:
     bool deferPreferences = false;
     bool failVersion = false;
     bool deferSync = false;
+    bool failSync = false;
+    QByteArray rateState;
     QByteArray incomingStatus = "connected";
     QByteArray versionReply = "v5.3.0";
     QByteArray apiVersionReply = "2.16.2";
@@ -287,8 +290,10 @@ public:
 
     QByteArray synchronizationReply() const
     {
-        return QByteArray(R"({"rid":1,"full_update":true,"torrents":{"%1":{"name":"Enabled","state":"downloading","seq_dl":true},"%2":{"name":"Disabled","state":"downloading","seq_dl":false}},"server_state":{"connection_status":"%3"}})")
-            .replace("%1", first).replace("%2", second).replace("%3", incomingStatus);
+        if (failSync)
+            return "{invalid";
+        return QByteArray(R"({"rid":1,"full_update":true,"torrents":{"%1":{"name":"Enabled","state":"downloading","seq_dl":true},"%2":{"name":"Disabled","state":"downloading","seq_dl":false}},"server_state":{"connection_status":"%3"%4}})")
+            .replace("%1", first).replace("%2", second).replace("%3", incomingStatus).replace("%4", rateState);
     }
     QList<QPointer<QTcpSocket>> pendingPreferences;
 
@@ -679,6 +684,114 @@ private slots:
             if (field->isVisible() && field->findText(u"Always visible"_s) >= 0) visibility = field;
         QTRY_VERIFY(visibility && visibility->isVisible());
         QCOMPARE(visibility->currentText(), u"Hidden"_s);
+    }
+
+    void statusBarShowsUnknownRatesUntilDataIsReady()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        server.deferSync = true;
+        server.rateState = R"(,"dl_info_speed":1024,"up_info_speed":2048,"dl_info_data":8192,"up_info_data":16384)";
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.resize(1400, window.height());
+        window.show();
+        const auto rates = [&window]
+        {
+            QList<QAbstractButton *> result;
+            for (auto *button : window.statusBar()->findChildren<QAbstractButton *>())
+                if (button->isVisible() && button->toolTip() == u"Set the remote server's global speed limits.")
+                    result.append(button);
+            return result;
+        };
+        QTRY_COMPARE(rates().size(), 2);
+        for (const auto *rate : rates()) QCOMPARE(rate->text(), u"—"_s);
+        const Remote::ConnectionOptions options {.baseUrl = QUrl(u"http://127.0.0.1:%1"_s.arg(server.serverPort())),
+            .profileName = u"Rate source"_s, .apiKey = u"fixture-token"_s, .autoReconnect = false, .pollIntervalMs = 60000};
+        connection.connectToServer(options);
+        QTRY_VERIFY(server.syncRequests > 0);
+        QVERIFY(!connection.dataReady());
+        for (const auto *rate : rates()) QCOMPARE(rate->text(), u"—"_s);
+        server.finishSynchronization();
+        QTRY_VERIFY(connection.dataReady());
+        QTRY_VERIFY(rates().first()->text().contains(u"KiB/s"));
+        QTRY_VERIFY(rates().last()->text().contains(u"KiB/s"));
+        QCOMPARE(Remote::numberDateLocale().toDouble(rates().first()->text().section(QChar::Nbsp, 0, 0)), 1.0);
+        QCOMPARE(Remote::numberDateLocale().toDouble(rates().last()->text().section(QChar::Nbsp, 0, 0)), 2.0);
+        QCOMPARE(window.taskView()->model()->rowCount(), 2);
+        server.failSync = true;
+        connection.refresh();
+        QTRY_VERIFY(!connection.dataReady());
+        for (const auto *rate : rates()) QCOMPARE(rate->text(), u"—"_s);
+        QCOMPARE(window.taskView()->model()->rowCount(), 2);
+        QVERIFY(showsMessage(window, u"Not updated"));
+        for (const auto *action : window.findChildren<QAction *>())
+            if (action->text() == u"Add Torrent File...") QVERIFY(!action->isEnabled());
+        server.failSync = false;
+        server.deferSync = true;
+        const int syncs = server.syncRequests;
+        connection.connectToServer(options);
+        QTRY_VERIFY(server.syncRequests > syncs);
+        for (const auto *rate : rates()) QCOMPARE(rate->text(), u"—"_s);
+        QCOMPARE(window.taskView()->model()->rowCount(), 2);
+        server.rateState = R"(,"dl_info_speed":0,"up_info_speed":0,"dl_info_data":0,"up_info_data":0)";
+        server.finishSynchronization();
+        QTRY_VERIFY(connection.dataReady());
+        for (const auto *rate : rates())
+        {
+            QVERIFY(rate->text().contains(u"B/s"));
+            QCOMPARE(Remote::numberDateLocale().toDouble(rate->text().section(QChar::Nbsp, 0, 0)), 0.0);
+        }
+        connection.disconnectFromServer();
+        for (const auto *rate : rates()) QCOMPARE(rate->text(), u"—"_s);
+        QCOMPARE(window.taskView()->model()->rowCount(), 0);
+    }
+
+    void statusBarRemeasuresRatesWhenFontChangesWhileIdle()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        server.rateState = R"(,"dl_info_speed":1024,"up_info_speed":2048,"dl_info_data":8192,"up_info_data":16384)";
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.resize(1800, window.height());
+        window.show();
+        connection.connectToServer({.baseUrl = QUrl(u"http://127.0.0.1:%1"_s.arg(server.serverPort())),
+            .profileName = u"Idle rate source"_s, .apiKey = u"fixture-token"_s,
+            .autoReconnect = false, .pollIntervalMs = 60000});
+        QTRY_VERIFY(connection.dataReady());
+        QList<QAbstractButton *> rates;
+        for (auto *button : window.statusBar()->findChildren<QAbstractButton *>())
+            if (button->isVisible() && button->toolTip() == u"Set the remote server's global speed limits.")
+                rates.append(button);
+        QCOMPARE(rates.size(), 2);
+        const int syncs = server.syncRequests;
+        const QFont original = window.font();
+        QFont enlarged = original;
+        enlarged.setPointSizeF(original.pointSizeF() * 2);
+        // A local appearance change must not wait for the next remote poll to
+        // remeasure the actual styled speed buttons and restore their content.
+        window.setFont(enlarged);
+        QCoreApplication::processEvents();
+        for (const auto *rate : rates)
+        {
+            QVERIFY(rate->font().pointSizeF() > original.pointSizeF());
+            QVERIFY2(rate->width() >= rate->sizeHint().width(), qPrintable(rate->text()));
+            QVERIFY(rate->text().contains(u"KiB/s"));
+        }
+        window.setFont(original);
+        QCoreApplication::processEvents();
+        for (const auto *rate : rates)
+        {
+            QVERIFY(rate->width() >= rate->sizeHint().width());
+            QVERIFY(rate->text().contains(u'('));
+        }
+        QCOMPARE(server.syncRequests, syncs);
     }
 
     void connectionSummarySurvivesTemporaryMessages()
@@ -1303,9 +1416,214 @@ private slots:
         QVERIFY(panel->focusWidget()->isEnabled());
     }
 
-    // Narrow windows give up optional information in a fixed order: address and
-    // last-synchronized time first, then the name; the core status text and the
-    // primary action always survive on one single-line summary.
+    void summaryCoreStatesFitSupportedMinimum_data()
+    {
+        QTest::addColumn<QString>("language");
+        QTest::newRow("english") << u"en"_s;
+        QTest::newRow("chinese") << u"zh_CN"_s;
+    }
+
+    void summaryCoreStatesFitSupportedMinimum()
+    {
+        QFETCH(QString, language);
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(language));
+        const bool chinese = language == u"zh_CN";
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        server.deferSync = true;
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        const auto readableAtMinimum = [&](const QString &core)
+        {
+            bar->setMaximumWidth(QWIDGETSIZE_MAX);
+            bar->updatePresentation();
+            bar->setMaximumWidth(bar->minimumSizeHint().width());
+            QCoreApplication::processEvents();
+            for (auto *label : bar->findChildren<QLabel *>())
+            {
+                if (!label->isVisible() || !label->text().startsWith(core)) continue;
+                if (!label->fontMetrics().elidedText(label->text(), Qt::ElideRight, label->width()).startsWith(core)) return false;
+                if (label->height() < label->fontMetrics().height()) return false;
+                const auto *entry = summaryEntry(*bar, core);
+                if (!entry || !entry->isVisible()) return false;
+                if (label->geometry().intersects(entry->geometry())) return false;
+                window.statusBar()->showMessage(QString(2000, u'长'));
+                QCoreApplication::processEvents();
+                const bool preserved = label->isVisible() && label->text().startsWith(core) && entry->isVisible();
+                window.statusBar()->clearMessage();
+                return preserved;
+            }
+            return false;
+        };
+        QVERIFY(readableAtMinimum(chinese ? u"未配置"_s : u"Not configured"_s));
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Long profile identity "_s.repeated(80).trimmed(), .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey, .rememberCredentials = false};
+        QVERIFY(repository.saveProfile(profile));
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        QVERIFY(readableAtMinimum(chinese ? u"未连接"_s : u"Not connected"_s));
+        bar->setMaximumWidth(QWIDGETSIZE_MAX);
+        connection.connectToServer({.baseUrl = QUrl(u"http://127.0.0.1:%1%2"_s.arg(QString::number(server.serverPort()),
+            u"/long-endpoint"_s.repeated(60))), .profileName = profile.name, .profileId = profile.id,
+            .apiKey = u"fixture-token"_s, .autoReconnect = false, .pollIntervalMs = 60000});
+        QTRY_VERIFY(server.syncRequests > 0);
+        QVERIFY(readableAtMinimum(chinese ? u"连接中"_s : u"Connecting"_s));
+        bar->setMaximumWidth(QWIDGETSIZE_MAX);
+        server.finishSynchronization();
+        QTRY_VERIFY(connection.dataReady());
+        QVERIFY(readableAtMinimum(chinese ? u"已连接"_s : u"Connected"_s));
+    }
+
+    void entireStatusBarDegradesAndRestoresWithoutChangingPreferences()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        server.rateState = R"(,"dl_info_speed":1024,"up_info_speed":2048,"dl_info_data":987654321,"up_info_data":123456789,"dl_rate_limit":4096,"up_rate_limit":8192,"free_space_on_disk":9876543210,"last_external_address_v4":"203.0.113.4","dht_nodes":37)";
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        settings.setValue(u"GUI/ConnectionSummary/ShowAddress"_s, true);
+        settings.setValue(u"GUI/ConnectionSummary/ShowLastSynchronization"_s, true);
+        settings.setValue(u"GUI/FreeSpace"_s, true);
+        settings.setValue(u"GUI/ExternalIP"_s, true);
+        const auto savedKeys = settings.allKeys();
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.resize(1800, window.height());
+        window.show();
+        Remote::ConnectionOptions options {.baseUrl = QUrl(u"http://127.0.0.1:%1"_s.arg(server.serverPort())),
+            .profileName = u"Compact target"_s, .apiKey = u"fixture-token"_s, .autoReconnect = false, .pollIntervalMs = 60000};
+        connection.connectToServer(options);
+        QTRY_VERIFY(connection.dataReady());
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        auto *statusBar = window.findChild<Remote::StatusBar *>();
+        QVERIFY(statusBar);
+        qInfo("Bottom-bar layout: platform=%s DPR=%.2f", qPrintable(QGuiApplication::platformName()), window.devicePixelRatioF());
+        statusBar->setInformationVisible(true, true);
+        QTRY_VERIFY(showsMessage(*statusBar, u"External IP:"));
+        QTRY_VERIFY(showsMessage(*statusBar, u"Free space:"));
+        QTRY_VERIFY(showsMessage(*statusBar, u"DHT:"));
+        const auto rates = [statusBar]
+        {
+            QList<QAbstractButton *> result;
+            for (auto *button : statusBar->findChildren<QAbstractButton *>())
+                if (button->isVisible() && button->toolTip() == u"Set the remote server's global speed limits.")
+                    result.append(button);
+            return result;
+        };
+        QTRY_COMPARE(rates().size(), 2);
+        QTest::qWait(50); // Native style/layout requests settle after the sync notification.
+        const int supportedMinimum = window.minimumSizeHint().width();
+        const int statusMinimum = statusBar->minimumSizeHint().width();
+        options.profileName = u"Very long target name "_s.repeated(60);
+        options.baseUrl.setPath(u"/long-endpoint"_s.repeated(60));
+        connection.connectToServer(options);
+        QTRY_VERIFY(connection.dataReady());
+        QTest::qWait(50);
+        QCOMPARE(window.minimumSizeHint().width(), supportedMinimum);
+        QCOMPARE(statusBar->minimumSizeHint().width(), statusMinimum);
+        bool sawExternalYield = false;
+        bool sawFreeYield = false;
+        bool sawDhtYield = false;
+        bool sawCompactRates = false;
+        for (int width = window.width(); width >= statusMinimum; width -= 10)
+        {
+            window.resize((std::max)(width, supportedMinimum), window.height());
+            // The central panes can have a larger minimum than the bottom bar.
+            // Measure the supported bottom-bar allocation itself below that.
+            statusBar->setMaximumWidth(width);
+            QCoreApplication::processEvents();
+            const bool external = showsMessage(*statusBar, u"External IP:");
+            const bool free = showsMessage(*statusBar, u"Free space:");
+            const bool dht = showsMessage(*statusBar, u"DHT:");
+            sawExternalYield |= !external && free && dht;
+            sawFreeYield |= !external && !free && dht;
+            sawDhtYield |= !external && !free && !dht;
+            QVERIFY(!external || free);
+            QVERIFY(!free || dht);
+            for (const auto *rate : rates())
+            {
+                if (!rate->text().contains(u'(') && !rate->text().contains(u'['))
+                {
+                    sawCompactRates = true;
+                    QVERIFY(!external && !free && !dht);
+                }
+                QVERIFY(rate->isEnabled());
+                QVERIFY(rate->width() >= rate->sizeHint().width());
+            }
+            int lines = 0;
+            for (const auto *frame : statusBar->findChildren<QFrame *>())
+                if (frame->isVisible() && frame->frameShape() == QFrame::VLine) ++lines;
+            QCOMPARE(lines, 2 + int(external) + int(free) + int(dht));
+            QVERIFY(showsMessage(*bar, u"Connected"));
+        }
+        QVERIFY2(sawExternalYield && sawFreeYield && sawDhtYield && sawCompactRates,
+            qPrintable(u"Observed IP/free/DHT/compact=%1/%2/%3/%4"_s.arg(sawExternalYield).arg(sawFreeYield).arg(sawDhtYield).arg(sawCompactRates)));
+        window.resize(supportedMinimum, window.height());
+        statusBar->setMaximumWidth(statusMinimum);
+        QCoreApplication::processEvents();
+        QCOMPARE(statusBar->width(), statusMinimum);
+        // Other main-window panes may impose a larger floor than the status
+        // bar. Exercise the summary's measured supported allocation inside the
+        // real bar, not an impossible resize(180) that Qt silently clamps.
+        bar->setMaximumWidth(bar->minimumSizeHint().width());
+        QCoreApplication::processEvents();
+        QCOMPARE(bar->width(), bar->minimumSizeHint().width());
+        QVERIFY(!buttonNamed(*bar, u"Switch..."));
+        auto *summary = summaryFor(*bar, u"Very long target name");
+        QVERIFY(summary && summary->isVisible());
+        summary->setFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(summary->hasFocus());
+        statusBar->showMessage(QString(2000, u'长'));
+        QCoreApplication::processEvents();
+        QVERIFY(showsMessage(*bar, u"Connected"));
+        for (const auto *rate : rates()) QVERIFY(rate->width() >= rate->sizeHint().width());
+        statusBar->clearMessage();
+        QTest::keyClick(summary, Qt::Key_Return);
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel && panel->isVisible());
+        QVERIFY(buttonNamed(*panel, u"Switch..."));
+        panel->dismiss();
+        for (auto *rate : rates())
+        {
+            QVERIFY(rate->focusPolicy() != Qt::NoFocus);
+            rate->setFocus(Qt::TabFocusReason);
+            QTRY_VERIFY(rate->hasFocus());
+        }
+        bool limitsOpened = false;
+        QTimer closeLimits;
+        connect(&closeLimits, &QTimer::timeout, &window, [&]
+        {
+            if (auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget()))
+            {
+                limitsOpened = qobject_cast<Remote::SpeedLimitDialog *>(dialog) && dialog->isVisible();
+                dialog->reject();
+            }
+        });
+        closeLimits.start(10);
+        QTest::keyClick(rates().last(), Qt::Key_Space);
+        QVERIFY(limitsOpened);
+        closeLimits.stop();
+        bar->setMaximumWidth(QWIDGETSIZE_MAX);
+        statusBar->setMaximumWidth(QWIDGETSIZE_MAX);
+        window.resize(1800, window.height());
+        QTRY_VERIFY(buttonNamed(*bar, u"Switch..."));
+        QTRY_VERIFY(showsMessage(*statusBar, u"External IP:"));
+        QVERIFY(showsMessage(*statusBar, u"Free space:"));
+        QVERIFY(showsMessage(*statusBar, u"DHT:"));
+        for (const auto *rate : rates()) QVERIFY(rate->text().contains(u'(') && rate->text().contains(u'['));
+        QCOMPARE(settings.allKeys(), savedKeys);
+        for (const auto &key : savedKeys) QVERIFY(settings.value(key).toBool());
+    }
+
+    // Optional fields yield before the name; at the supported minimum the
+    // summary action may yield too, with the same action available in the panel.
     void summaryDegradesInFixedOrderOnNarrowWindows()
     {
         Server server;
@@ -1393,24 +1711,30 @@ private slots:
         QVERIFY(buttonNamed(*bar, u"Switch..."));
         QVERIFY2(singleLine(), "The summary must stay a single status-bar row");
 
-        // Only the core status and the primary action may remain; the optional
-        // address/time go first.
+        // The core status and panel entry remain; the optional address/time
+        // and, if necessary, the summary primary action give way.
         window.resize(320, window.height());
         QCoreApplication::processEvents();
         narrowText = visibleSummaryText();
         QVERIFY2(narrowText.contains(u"Connected"), qPrintable(narrowText));
         QVERIFY2(!narrowText.contains(u"Last synchronized:"), qPrintable(narrowText));
-        QVERIFY(buttonNamed(*bar, u"Switch..."));
         QVERIFY2(singleLine(), "The summary must stay a single status-bar row");
 
-        window.resize(180, window.height());
+        window.resize(window.minimumSizeHint().width(), window.height());
         QCoreApplication::processEvents();
         narrowText = visibleSummaryText();
         QVERIFY2(narrowText.contains(u"Connected"), qPrintable(narrowText));
         const auto *summary = bar->findChild<QToolButton *>();
         QVERIFY(summary && summary->isVisible());
-        QVERIFY(buttonNamed(*bar, u"Switch..."));
         QVERIFY2(singleLine(), "The summary must stay a single status-bar row");
+        QTest::mouseClick(const_cast<QToolButton *>(summary), Qt::LeftButton);
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel && panel->isVisible());
+        QVERIFY(buttonNamed(*panel, u"Switch..."));
+        panel->dismiss();
+        window.resize(1400, window.height());
+        QTRY_VERIFY(buttonNamed(*bar, u"Switch..."));
+        QTRY_VERIFY(showsMessage(*bar, u"Last synchronized:"));
         QCOMPARE(connection.state(), Remote::Connection::State::Connected);
     }
 
@@ -2683,16 +3007,17 @@ private slots:
             .authentication = Remote::Authentication::ApiKey, .rememberCredentials = false};
         QString error;
         QVERIFY2(repository.saveProfile(profile, {}, &error), qPrintable(error));
-        const auto portKey = u"Remote/ServerProfiles/Profiles/1/Port"_s;
         const auto snapshot = [&settings]
         {
             QFile file(settings.fileName());
             return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
         };
+        const QString retained = settings.fileName() + u".retained";
         const auto breakProfile = [&]
         {
-            settings.setValue(portKey, 0);
-            settings.sync();
+            QVERIFY(QFile::rename(settings.fileName(), retained));
+            QVERIFY(QDir().mkpath(settings.fileName()));
+            QVERIFY(QFile::rename(retained, settings.fileName() + u"/retained.ini"));
         };
         const QByteArray original = snapshot();
         QVERIFY(!original.isEmpty());
@@ -2769,8 +3094,11 @@ private slots:
         for (const auto *action : more->menu()->actions())
             QVERIFY(!action->isEnabled());
 
-        const QByteArray broken = snapshot();
-        QVERIFY(!broken.isEmpty() && broken != original);
+        QVERIFY(QFileInfo(settings.fileName()).isDir());
+        QFile retainedStore(settings.fileName() + u"/retained.ini");
+        QVERIFY(retainedStore.open(QIODevice::ReadOnly));
+        QCOMPARE(retainedStore.readAll(), original);
+        retainedStore.close();
         auto *retry = buttonNamed(manager, u"Retry reading");
         QVERIFY(retry && retry->isEnabled());
         // After the editor closes, the offscreen platform need not activate its parent.
@@ -2780,15 +3108,24 @@ private slots:
         QVERIFY(manager.isVisible());
         QVERIFY(retry->isVisible() && retry->isEnabled());
         QVERIFY(showsMessage(manager, u"Unable to read connection profiles."));
-        QCOMPARE(snapshot(), broken);
+        QVERIFY(QFileInfo(settings.fileName()).isDir());
+        QVERIFY(retainedStore.open(QIODevice::ReadOnly));
+        QCOMPARE(retainedStore.readAll(), original);
+        retainedStore.close();
 
-        if (restoreProfile)
-            settings.setValue(portKey, profile.port);
-        else
-            settings.remove(u"Remote/ServerProfiles"_s);
-        settings.sync();
+        QVERIFY(QFile::rename(retainedStore.fileName(), retained));
+        QVERIFY(QDir().rmdir(settings.fileName()));
+        QVERIFY(QFile::rename(retained, settings.fileName()));
+        if (!restoreProfile)
+        {
+            // Commit an independently empty store. The caller's QSettings cache
+            // may have lost its keys while the path was inaccessible.
+            QFile emptyStore(settings.fileName());
+            QVERIFY(emptyStore.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            QVERIFY(emptyStore.write("[TestFixture]\nMarker=true\n") > 0);
+        }
         const QByteArray repaired = snapshot();
-        QVERIFY(!repaired.isEmpty() && repaired != broken);
+        QVERIFY(!repaired.isEmpty());
         QTest::mouseClick(retry, Qt::LeftButton);
         QCOMPARE(modalDialogs, 0);
         QCOMPARE(snapshot(), repaired);
@@ -2796,7 +3133,7 @@ private slots:
         QVERIFY(!buttonNamed(manager, u"Retry reading"));
         QVERIFY(!showsMessage(manager, u"Unable to read connection profiles."));
         QVERIFY(add->isEnabled());
-        QCOMPARE(showsMessage(manager, u"No saved connections yet."), !restoreProfile);
+        QTRY_COMPARE(showsMessage(manager, u"No saved connections yet."), !restoreProfile);
         QCOMPARE(list->isVisible(), restoreProfile);
         QCOMPARE(connectButton->isEnabled(), restoreProfile);
         QCOMPARE(more->isEnabled(), restoreProfile);
@@ -2872,8 +3209,10 @@ private slots:
         }
         else if (scenario == u"read")
         {
-            settings.setValue(u"Remote/ServerProfiles/Profiles/1/Port"_s, 0);
-            settings.sync();
+            const QString retained = settings.fileName() + u".retained";
+            QVERIFY(QFile::rename(settings.fileName(), retained));
+            QVERIFY(QDir().mkpath(settings.fileName()));
+            QVERIFY(QFile::rename(retained, settings.fileName() + u"/retained.ini"));
             QTest::mouseClick(connectButton, Qt::LeftButton);
             QVERIFY(showsMessage(manager, u"Unable to read connection profiles."));
         }
@@ -3356,6 +3695,482 @@ private slots:
         manager.reject();
     }
 
+    void corruptProfileIsNotUnconfigured()
+    {
+        Server invalid, substitute;
+        QVERIFY(invalid.listen(QHostAddress::LocalHost) && substitute.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/size"_s, 1);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Id"_s, u"invalid-profile"_s);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Name"_s, QString());
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Host"_s, u"127.0.0.1"_s);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Port"_s, invalid.serverPort());
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Authentication"_s, u"apiKey"_s);
+        settings.setValue(u"Remote/ServerProfiles/DefaultProfileId"_s, u"invalid-profile"_s);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/AutoConnectOnStartup"_s, true);
+        settings.sync();
+        QFile store(settings.fileName());
+        QVERIFY(store.open(QIODevice::ReadOnly));
+        const QByteArray original = store.readAll();
+        store.close();
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        connect(&window, &Remote::MainWindow::connectionProfileRequested, &manager,
+            [&](const QString &id) { manager.startInlineProfile(id, &window); });
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QVERIFY(showsMessage(*bar, u"Not connected"));
+        QVERIFY(!showsMessage(*bar, u"Not configured"));
+        auto *summary = summaryEntry(*bar, u"Choose connection");
+        QVERIFY(summary);
+        QTest::mouseClick(summary, Qt::LeftButton);
+        QVERIFY(showsMessage(window, u"Configuration abnormal"));
+        QVERIFY(buttonNamed(window, u"Manage connections..."));
+        QTest::mouseClick(buttonNamed(window, u"Close"), Qt::LeftButton);
+        QTest::mouseClick(buttonNamed(*bar, u"Choose connection..."), Qt::LeftButton);
+        auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        QVERIFY(menu);
+        bool abnormal = false;
+        for (const auto *action : menu->actions())
+            if (action->text().contains(u"Configuration abnormal"))
+            { abnormal = true; QVERIFY(!action->isEnabled()); }
+        QVERIFY(abnormal);
+        QTest::keyClick(menu, Qt::Key_Escape);
+        manager.show();
+        QTRY_VERIFY(manager.isVisible());
+        auto *connectButton = buttonNamed(manager, u"Connect");
+        QVERIFY(connectButton && !connectButton->isEnabled());
+        QTest::qWait(150);
+        QCOMPARE(invalid.requestCount, 0);
+        QCOMPARE(substitute.requestCount, 0);
+        manager.reject();
+        QVERIFY(store.open(QIODevice::ReadOnly));
+        QCOMPARE(store.readAll(), original);
+    }
+
+    void mixedProfilesKeepValidEntriesUsable_data()
+    {
+        QTest::addColumn<QString>("damagedKey");
+        QTest::addColumn<QVariant>("damagedValue");
+        QTest::newRow("host") << u"Host"_s << QVariant(u"127.0.0.1/invalid?api_key=endpoint-secret"_s);
+        QTest::newRow("path") << u"WebUiPath"_s << QVariant(u"/web?password=path-secret"_s);
+        QTest::newRow("port-zero") << u"Port"_s << QVariant(0);
+        QTest::newRow("port-negative") << u"Port"_s << QVariant(-1);
+        QTest::newRow("port-overflow") << u"Port"_s << QVariant(65536);
+        QTest::newRow("port-text") << u"Port"_s << QVariant(u"Bearer port-secret"_s);
+        QTest::newRow("blank-name") << u"Name"_s << QVariant(u"  "_s);
+        QTest::newRow("missing-id") << u"Id"_s << QVariant(QString());
+        QTest::newRow("blank-id") << u"Id"_s << QVariant(u"  "_s);
+        QTest::newRow("unknown-authentication") << u"Authentication"_s << QVariant(u"Bearer authentication-secret"_s);
+    }
+
+    void mixedProfilesKeepValidEntriesUsable()
+    {
+        QFETCH(QString, damagedKey);
+        QFETCH(QVariant, damagedValue);
+        Server valid, unreachable;
+        QVERIFY(valid.listen(QHostAddress::LocalHost) && unreachable.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        const auto seed = [&settings](const int index, const QString &id, const QString &name,
+            const QString &host, const quint16 port)
+        {
+            settings.setValue(u"Remote/ServerProfiles/Profiles/%1/Id"_s.arg(index), id);
+            settings.setValue(u"Remote/ServerProfiles/Profiles/%1/Name"_s.arg(index), name);
+            settings.setValue(u"Remote/ServerProfiles/Profiles/%1/Host"_s.arg(index), host);
+            settings.setValue(u"Remote/ServerProfiles/Profiles/%1/Port"_s.arg(index), port);
+            settings.setValue(u"Remote/ServerProfiles/Profiles/%1/Authentication"_s.arg(index), u"apiKey"_s);
+            settings.setValue(u"Remote/ServerProfiles/Profiles/%1/RememberCredentials"_s.arg(index), false);
+            settings.setValue(u"Remote/ServerProfiles/Profiles/%1/AutoReconnect"_s.arg(index), false);
+        };
+        settings.setValue(u"Remote/ServerProfiles/Profiles/size"_s, 2);
+        seed(1, u"valid-identity"_s, u"Valid session"_s, u"127.0.0.1"_s, valid.serverPort());
+        seed(2, u"broken-identity"_s, u"Broken session"_s, u"127.0.0.1"_s, unreachable.serverPort());
+        settings.setValue(u"Remote/ServerProfiles/Profiles/2/Username"_s, u"fixture-user"_s);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/2/%1"_s.arg(damagedKey), damagedValue);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/2/Note"_s, u"Authorization: Bearer note-secret"_s);
+        settings.sync();
+        const auto profileValues = [&]
+        {
+            QSettings snapshot(settings.fileName(), QSettings::IniFormat);
+            snapshot.beginGroup(u"Remote/ServerProfiles/Profiles/2"_s);
+            QMap<QString, QVariant> values;
+            for (const auto &key : snapshot.allKeys())
+                values.insert(key, snapshot.value(key));
+            return values;
+        };
+        const auto originalProfiles = profileValues();
+        QFile store(settings.fileName());
+        QVERIFY(store.open(QIODevice::ReadOnly));
+        const QByteArray original = store.readAll();
+        store.close();
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        connect(&window, &Remote::MainWindow::connectionProfileRequested, &manager,
+            [&](const QString &id) { manager.startInlineProfile(id, &window); });
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, &manager, [&]
+        {
+            if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+            {
+                prompt->setTextValue(u"fixture-token"_s);
+                prompt->accept();
+            }
+        });
+        answer.start(10);
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QVERIFY(showsMessage(*bar, u"Not connected"));
+        QVERIFY(!showsMessage(*bar, u"Not configured"));
+        QTest::mouseClick(buttonNamed(*bar, u"Choose connection..."), Qt::LeftButton);
+        auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        QVERIFY(menu);
+        bool validEntry = false, brokenEntry = false;
+        for (const auto *action : menu->actions())
+        {
+            if (action->text().startsWith(u"Valid session"))
+            { validEntry = true; QVERIFY(action->isEnabled()); }
+            if (action->text().contains(u"Configuration abnormal"))
+            { brokenEntry = true; QVERIFY(!action->isEnabled()); }
+        }
+        QVERIFY(validEntry);
+        QVERIFY(brokenEntry);
+        QTest::keyClick(menu, Qt::Key_Escape);
+        manager.show();
+        QTRY_VERIFY(manager.isVisible());
+        auto *list = manager.findChild<QListView *>();
+        auto *connectButton = buttonNamed(manager, u"Connect");
+        QVERIFY(list && connectButton);
+        QCOMPARE(list->model()->rowCount(), 2);
+        QVERIFY(connectButton->isEnabled());
+        QTest::keyClick(list, Qt::Key_Down);
+        QVERIFY(!connectButton->isEnabled());
+        QVERIFY(showsMessage(manager, u"Configuration abnormal"));
+        QVERIFY(!showsMessage(manager, u"endpoint-secret"));
+        QVERIFY(!showsMessage(manager, u"path-secret"));
+        QVERIFY(!showsMessage(manager, u"port-secret"));
+        QVERIFY(!showsMessage(manager, u"note-secret"));
+        QVERIFY(!showsMessage(manager, u"authentication-secret"));
+        QTest::keyClick(list, Qt::Key_Up);
+        QVERIFY(connectButton->isEnabled());
+        QCOMPARE(unreachable.requestCount, 0);
+        QVERIFY(store.open(QIODevice::ReadOnly));
+        QCOMPARE(store.readAll(), original);
+        store.close();
+        QTest::mouseClick(connectButton, Qt::LeftButton);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        auto *summary = summaryFor(*bar, u"Valid session"_s);
+        QVERIFY(summary);
+        QTest::mouseClick(summary, Qt::LeftButton);
+        QTRY_VERIFY(showsMessage(window, u"Data ready"));
+        QVERIFY(valid.sessionRequests > 0 && valid.syncRequests > 0);
+        QCOMPARE(unreachable.requestCount, 0);
+        // Recording the successful recent profile must not normalize damaged entries.
+        QCOMPARE(profileValues(), originalProfiles);
+    }
+
+    void corruptProfileDoesNotDisturbHealthySession_data()
+    {
+        QTest::addColumn<bool>("damageCurrent");
+        QTest::addColumn<bool>("keepConnected");
+        QTest::newRow("damaged-sibling") << false << true;
+        QTest::newRow("damaged-current-profile") << true << true;
+        QTest::newRow("damaged-retained-target") << true << false;
+    }
+
+    void corruptProfileDoesNotDisturbHealthySession()
+    {
+        QFETCH(bool, damageCurrent);
+        QFETCH(bool, keepConnected);
+        Server healthy, substitute;
+        QVERIFY(healthy.listen(QHostAddress::LocalHost) && substitute.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Healthy session"_s, .host = u"127.0.0.1"_s,
+            .port = healthy.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        QVERIFY(repository.saveProfile(profile));
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        connect(&window, &Remote::MainWindow::connectionProfileRequested, &manager,
+            [&](const QString &id) { manager.startInlineProfile(id, &window); });
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, &manager, [&]
+        {
+            if (auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
+            {
+                prompt->setTextValue(u"fixture-token"_s);
+                prompt->accept();
+            }
+        });
+        answer.start(10);
+        window.show();
+        manager.startInlineProfile(profile.id, &window);
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        auto *summary = summaryFor(*bar, profile.name);
+        QVERIFY(summary);
+        QTest::mouseClick(summary, Qt::LeftButton);
+        QTRY_VERIFY(showsMessage(window, u"Data ready"));
+        QTest::mouseClick(buttonNamed(window, u"Close"), Qt::LeftButton);
+        QVERIFY2(settledRequestCount(healthy) >= 0, "Initial session traffic did not settle");
+        const int requests = healthy.requestCount;
+        const int sessions = healthy.sessionRequests;
+        if (!keepConnected)
+        {
+            QTest::mouseClick(summary, Qt::LeftButton);
+            auto *disconnect = buttonNamed(window, u"Disconnect");
+            QVERIFY(disconnect);
+            // Disconnecting dismisses the panel as part of the existing flow.
+            QTest::mouseClick(disconnect, Qt::LeftButton);
+        }
+        // Damage may affect the active profile itself, not just a sibling.
+        const int index = damageCurrent ? 1 : 2;
+        settings.setValue(u"Remote/ServerProfiles/Profiles/size"_s, index);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/%1/Id"_s.arg(index),
+            damageCurrent ? profile.id : u"broken-identity"_s);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/%1/Name"_s.arg(index), QString());
+        settings.setValue(u"Remote/ServerProfiles/Profiles/%1/Host"_s.arg(index),
+            u"127.0.0.1/invalid?api_key=damaged-endpoint-secret"_s);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/%1/Port"_s.arg(index), substitute.serverPort());
+        settings.setValue(u"Remote/ServerProfiles/Profiles/%1/Authentication"_s.arg(index), u"apiKey"_s);
+        settings.sync();
+        QFile store(settings.fileName());
+        QVERIFY(store.open(QIODevice::ReadOnly));
+        const QByteArray original = store.readAll();
+        store.close();
+        // Opening the panel refreshes local profiles without submitting a connection.
+        QTest::mouseClick(summary, Qt::LeftButton);
+        QVERIFY(showsMessage(*bar, keepConnected ? u"Connected" : u"Not connected"));
+        QVERIFY(!showsMessage(*bar, u"Not configured"));
+        QVERIFY(!showsMessage(window, u"damaged-endpoint-secret"));
+        if (keepConnected)
+        {
+            QVERIFY(showsMessage(window, u"Data ready"));
+            QVERIFY(showsMessage(window, profile.name));
+            QVERIFY(showsMessage(window, u"http://127.0.0.1:%1"_s.arg(healthy.serverPort())));
+            QVERIFY(!showsMessage(window, u"Configuration abnormal"));
+            QAction *add = nullptr;
+            for (auto *action : window.findChildren<QAction *>())
+                if (action->text() == u"&Add Torrent File...") add = action;
+            QVERIFY(add && add->isEnabled());
+        }
+        else
+        {
+            QVERIFY(showsMessage(window, u"Configuration abnormal"));
+            QVERIFY(buttonNamed(window, u"Manage connections..."));
+            QVERIFY(!buttonNamed(window, u"Connect"));
+        }
+        QTest::mouseClick(buttonNamed(window, u"Close"), Qt::LeftButton);
+        auto *primary = buttonNamed(*bar, keepConnected ? u"Switch..." : u"Choose connection...");
+        QVERIFY(primary);
+        QTest::mouseClick(primary, Qt::LeftButton);
+        auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        QVERIFY(menu);
+        bool abnormal = false;
+        for (const auto *action : menu->actions())
+            if (action->text().contains(u"Configuration abnormal"))
+            { abnormal = true; QVERIFY(!action->isEnabled()); }
+        QVERIFY(abnormal);
+        QTest::keyClick(menu, Qt::Key_Escape);
+        QTest::qWait(200);
+        QCOMPARE(healthy.requestCount, requests);
+        QCOMPARE(healthy.sessionRequests, sessions);
+        QCOMPARE(substitute.requestCount, 0);
+        QVERIFY(store.open(QIODevice::ReadOnly));
+        QCOMPARE(store.readAll(), original);
+    }
+
+    void profileWithoutIdentityIsNotUnconfigured_data()
+    {
+        QTest::addColumn<QString>("identity");
+        QTest::addColumn<bool>("duplicate");
+        QTest::newRow("missing") << QString() << false;
+        QTest::newRow("blank") << u"  "_s << false;
+        QTest::newRow("line-break") << u"broken\nidentity"_s << false;
+        QTest::newRow("duplicate") << u"duplicated-identity"_s << true;
+    }
+
+    void profileWithoutIdentityIsNotUnconfigured()
+    {
+        QFETCH(QString, identity);
+        QFETCH(bool, duplicate);
+        Server substitute;
+        QVERIFY(substitute.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/size"_s, 1);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Id"_s, identity);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Name"_s, u"Identity lost"_s);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Host"_s, u"127.0.0.1"_s);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Port"_s, substitute.serverPort());
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Authentication"_s, u"apiKey"_s);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/RememberCredentials"_s, false);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/AutoConnectOnStartup"_s, true);
+        if (duplicate)
+        {
+            settings.setValue(u"Remote/ServerProfiles/Profiles/size"_s, 2);
+            settings.setValue(u"Remote/ServerProfiles/Profiles/2/Id"_s, identity);
+            settings.setValue(u"Remote/ServerProfiles/Profiles/2/Name"_s, u"Duplicate identity"_s);
+            settings.setValue(u"Remote/ServerProfiles/Profiles/2/Host"_s, u"127.0.0.1"_s);
+            settings.setValue(u"Remote/ServerProfiles/Profiles/2/Port"_s, substitute.serverPort());
+            settings.setValue(u"Remote/ServerProfiles/Profiles/2/Authentication"_s, u"apiKey"_s);
+        }
+        settings.sync();
+        QFile store(settings.fileName());
+        QVERIFY(store.open(QIODevice::ReadOnly));
+        const QByteArray original = store.readAll();
+        store.close();
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        connect(&window, &Remote::MainWindow::connectionProfileRequested, &manager,
+            [&](const QString &id) { manager.startInlineProfile(id, &window); });
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QVERIFY(showsMessage(*bar, u"Not connected"));
+        QVERIFY(!showsMessage(*bar, u"Not configured"));
+        manager.show();
+        QTRY_VERIFY(manager.isVisible());
+        auto *list = manager.findChild<QListView *>();
+        QVERIFY(list);
+        QCOMPARE(list->model()->rowCount(), duplicate ? 2 : 1);
+        QVERIFY(showsMessage(manager, u"Configuration abnormal"));
+        auto *connectButton = buttonNamed(manager, u"Connect");
+        QVERIFY(connectButton && !connectButton->isEnabled());
+        QTest::qWait(150);
+        QCOMPARE(substitute.requestCount, 0);
+        QVERIFY(store.open(QIODevice::ReadOnly));
+        QCOMPARE(store.readAll(), original);
+    }
+
+    void unreadableProfileStoreIsNotUnconfiguredOrDeleted()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::ServerProfileRepository repository(&settings);
+        Remote::ServerProfile profile {.name = u"Retained target"_s, .host = u"127.0.0.1"_s,
+            .port = server.serverPort(), .authentication = Remote::Authentication::ApiKey,
+            .rememberCredentials = false, .autoReconnect = false};
+        QVERIFY(repository.saveProfile(profile));
+        QFile store(settings.fileName());
+        QVERIFY(store.open(QIODevice::ReadOnly));
+        const QByteArray original = store.readAll();
+        store.close();
+        // An inaccessible store proves nothing about the saved profiles.
+        const QString retained = settings.fileName() + u".retained";
+        QVERIFY(QFile::rename(settings.fileName(), retained));
+        QVERIFY(QDir().mkpath(settings.fileName()));
+        QVERIFY(QFile::rename(retained, settings.fileName() + u"/retained.ini"));
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        connect(&window, &Remote::MainWindow::connectionProfileRequested, &manager,
+            [&](const QString &id) { manager.startInlineProfile(id, &window); });
+        window.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QVERIFY(showsMessage(*bar, u"Not connected"));
+        QVERIFY(!showsMessage(*bar, u"Not configured"));
+        auto *summary = summaryEntry(*bar, u"Choose connection");
+        QVERIFY(summary);
+        QTest::mouseClick(summary, Qt::LeftButton);
+        QVERIFY(showsMessage(window, u"Unable to read connection profiles."));
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel && panel->isVisible());
+        auto *retry = buttonNamed(*panel, u"Retry reading");
+        QVERIFY(retry && retry->isEnabled());
+        QTest::mouseClick(retry, Qt::LeftButton);
+        QVERIFY(QFileInfo(settings.fileName()).isDir());
+        QTRY_VERIFY(showsMessage(window, u"Unable to read connection profiles."));
+        QCOMPARE(server.requestCount, 0);
+        QVERIFY(QFileInfo(settings.fileName()).isDir());
+        QVERIFY(QFile::rename(settings.fileName() + u"/retained.ini", retained));
+        QVERIFY(QDir().rmdir(settings.fileName()));
+        QVERIFY(QFile::rename(retained, settings.fileName()));
+        retry = buttonNamed(*panel, u"Retry reading");
+        QVERIFY(retry && retry->isEnabled());
+        QTest::mouseClick(retry, Qt::LeftButton);
+        QVERIFY(!showsMessage(window, u"Unable to read connection profiles."));
+        QVERIFY(showsMessage(*bar, u"Not connected"));
+        QVERIFY(!showsMessage(*bar, u"Not configured"));
+        auto *close = buttonNamed(*panel, u"Close");
+        QVERIFY(close);
+        QTest::mouseClick(close, Qt::LeftButton);
+        auto *choose = buttonNamed(*bar, u"Choose connection...");
+        QVERIFY(choose);
+        QTest::mouseClick(choose, Qt::LeftButton);
+        auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        QVERIFY(menu);
+        bool restoredEntry = false;
+        for (const auto *action : menu->actions())
+            restoredEntry |= action->text().startsWith(profile.name) && action->isEnabled();
+        QVERIFY(restoredEntry);
+        QTest::keyClick(menu, Qt::Key_Escape);
+        QCOMPARE(server.requestCount, 0);
+        QVERIFY(store.open(QIODevice::ReadOnly));
+        QCOMPARE(store.readAll(), original);
+    }
+
+    void malformedProfileArrayIsNotUnconfigured_data()
+    {
+        QTest::addColumn<QVariant>("size");
+        QTest::newRow("missing-size") << QVariant();
+        QTest::newRow("invalid-size") << QVariant(u"Bearer array-secret"_s);
+        QTest::newRow("negative-size") << QVariant(-1);
+        QTest::newRow("hidden-entry") << QVariant(0);
+    }
+
+    void malformedProfileArrayIsNotUnconfigured()
+    {
+        QFETCH(QVariant, size);
+        Server substitute;
+        QVERIFY(substitute.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Id"_s, u"retained-identity"_s);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Name"_s, u"Retained connection"_s);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Host"_s, u"127.0.0.1"_s);
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Port"_s, substitute.serverPort());
+        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Authentication"_s, u"apiKey"_s);
+        if (size.isValid())
+            settings.setValue(u"Remote/ServerProfiles/Profiles/size"_s, size);
+        settings.sync();
+        QFile store(settings.fileName());
+        QVERIFY(store.open(QIODevice::ReadOnly));
+        const QByteArray original = store.readAll();
+        store.close();
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        Remote::ConnectionManagerDialog manager(&connection, &settings);
+        window.show();
+        manager.show();
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QVERIFY(showsMessage(*bar, u"Not connected"));
+        QVERIFY(!showsMessage(*bar, u"Not configured"));
+        QVERIFY(showsMessage(manager, u"Unable to read connection profiles."));
+        QVERIFY(!showsMessage(manager, u"array-secret"));
+        auto *retry = buttonNamed(manager, u"Retry reading");
+        QVERIFY(retry && retry->isEnabled());
+        QTest::mouseClick(retry, Qt::LeftButton);
+        QVERIFY(showsMessage(manager, u"Unable to read connection profiles."));
+        QCOMPARE(substitute.requestCount, 0);
+        QVERIFY(store.open(QIODevice::ReadOnly));
+        QCOMPARE(store.readAll(), original);
+    }
+
     void quickSwitcherDoesNotUseUnreadableProfiles()
     {
         Server first, second;
@@ -3379,8 +4194,10 @@ private slots:
         auto *bar = window.findChild<Remote::ConnectionBar *>();
         QVERIFY(bar);
         QTRY_VERIFY(showsMessage(*bar, u"Connected"));
-        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Port"_s, 0);
-        settings.sync();
+        const QString retained = settings.fileName() + u".retained";
+        QVERIFY(QFile::rename(settings.fileName(), retained));
+        QVERIFY(QDir().mkpath(settings.fileName()));
+        QVERIFY(QFile::rename(retained, settings.fileName() + u"/retained.ini"));
         auto *switchButton = buttonNamed(*bar, u"Switch...");
         QVERIFY(switchButton);
         QTest::mouseClick(switchButton, Qt::LeftButton);
@@ -3438,8 +4255,10 @@ private slots:
         }
         QTest::qWait(100);
         const int requests = server.requestCount;
-        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Port"_s, 0);
-        settings.sync();
+        const QString retained = settings.fileName() + u".retained";
+        QVERIFY(QFile::rename(settings.fileName(), retained));
+        QVERIFY(QDir().mkpath(settings.fileName()));
+        QVERIFY(QFile::rename(retained, settings.fileName() + u"/retained.ini"));
         auto *summary = summaryFor(*bar, profile.name);
         QVERIFY(summary);
         auto *panel = window.findChild<Remote::ConnectionPanel *>();
@@ -3493,8 +4312,9 @@ private slots:
         QTest::mouseClick(buttonNamed(*panel, u"Retry reading"), Qt::LeftButton);
         QVERIFY(showsMessage(window, u"Unable to read connection profiles."));
         QCOMPARE(server.requestCount, requests);
-        settings.setValue(u"Remote/ServerProfiles/Profiles/1/Port"_s, profile.port);
-        settings.sync();
+        QVERIFY(QFile::rename(settings.fileName() + u"/retained.ini", retained));
+        QVERIFY(QDir().rmdir(settings.fileName()));
+        QVERIFY(QFile::rename(retained, settings.fileName()));
         QTest::mouseClick(buttonNamed(*panel, u"Retry reading"), Qt::LeftButton);
         QVERIFY(!showsMessage(window, u"Unable to read connection profiles."));
         QVERIFY(!buttonNamed(window, u"Retry reading"));
@@ -3969,7 +4789,7 @@ private slots:
         QTest::addColumn<qreal>("scale");
         for (const auto &language : {u"en"_s, u"zh_CN"_s})
             for (const auto &theme : {u"light"_s, u"dark"_s, u"custom"_s})
-                for (const qreal scale : {1.0, 1.5})
+                for (const qreal scale : {1.0, 1.25, 1.5, 2.0})
                     QTest::newRow(qPrintable(u"%1-%2-%3x"_s.arg(language, theme, QString::number(scale))))
                         << language << theme << scale;
     }
@@ -4092,11 +4912,15 @@ private slots:
         QVERIFY2(primaryButton && primaryButton->isVisible(), qPrintable(primary));
         QVERIFY(primaryButton->width() >= primaryButton->sizeHint().width());
 
-        // Narrow window: core status text and the primary action survive.
-        window.resize(window.minimumSizeHint().width() + 120, window.height());
+        // At the supported minimum protect the core state and panel entry;
+        // the summary action may yield, and the same action remains in the panel.
+        window.resize(window.minimumSizeHint().width(), window.height());
         QCoreApplication::processEvents();
         QVERIFY(showsMessage(*bar, connected));
-        QVERIFY(buttonNamed(*bar, bar->primaryActionText()));
+        QVERIFY(summary->isVisible());
+        for (const auto *button : window.statusBar()->findChildren<QAbstractButton *>())
+            if (button->isVisible() && button->toolTip() == u"Set the remote server's global speed limits.")
+                QVERIFY(button->width() >= button->sizeHint().width());
         QVERIFY(bar->height() <= window.statusBar()->height());
         summary->setFocus(Qt::TabFocusReason);
         QTRY_VERIFY(summary->hasFocus());

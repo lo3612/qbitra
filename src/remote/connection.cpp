@@ -389,12 +389,15 @@ const Remote::Connection::RuntimeState &Remote::Connection::runtimeState() const
     return m_runtime;
 }
 
-void Remote::Connection::updateProfileAvailability(const std::optional<bool> hasProfiles, const QString &error)
+void Remote::Connection::updateProfileAvailability(const std::optional<bool> hasProfiles, const QString &error,
+    const QString &configurationError)
 {
-    if (m_runtime.hasProfiles == hasProfiles && m_runtime.profileLoadError == error)
+    if (m_runtime.hasProfiles == hasProfiles && m_runtime.profileLoadError == error
+        && m_runtime.profileConfigurationError == configurationError)
         return;
     m_runtime.hasProfiles = hasProfiles;
     m_runtime.profileLoadError = error;
+    m_runtime.profileConfigurationError = configurationError;
     emit runtimeStateChanged();
 }
 

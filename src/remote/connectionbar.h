@@ -39,6 +39,8 @@ namespace Remote
         QString displayName() const;
         QUrl displayEndpoint() const;
         QString statusText() const;
+        // Transient explanation for the retained target, empty when it is usable.
+        QString targetConfigurationError() const;
         QString primaryActionText() const;
         QDateTime lastSynchronized() const;
         void showPanel();
@@ -101,6 +103,7 @@ namespace Remote
         // Presentation metadata only; connection submissions always re-read by ID.
         QHash<QString, QString> m_profileNames;
         QHash<QString, QUrl> m_profileEndpoints;
+        QHash<QString, QString> m_profileErrors;
         QToolButton *m_server;
         QMenu *m_quickList;
         QPushButton *m_primary;
