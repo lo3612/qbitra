@@ -51,6 +51,7 @@ namespace Remote
         void showConnectionBarSettings();
 
     public slots:
+        void refreshSavedDisplaySettings();
         void accept() override;
         void reject() override;
 
@@ -69,6 +70,8 @@ namespace Remote
         void configureExternalThemeSettings();
         QString updateExternalThemeValidation();
         void configureConnectionBarSettings();
+        QJsonObject savedDisplaySettings() const;
+        void displaySettings(const QJsonObject &values);
         QString noticeForPage(const QString &objectName) const;
         void configureNavigation();
         void configureKeyboardNavigation();

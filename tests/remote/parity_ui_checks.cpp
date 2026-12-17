@@ -4,6 +4,7 @@
 #include <QAbstractButton>
 #include <QAction>
 #include <QClipboard>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QContextMenuEvent>
 #include <QDialogButtonBox>
@@ -543,6 +544,408 @@ private slots:
             QCOMPARE(visibility->actions()[index]->isChecked(), index == draftMode);
         dialog->reject();
         QCOMPARE(settings.value(u"GUI/ConnectionBar/Visibility"_s).toInt(), 2);
+    }
+
+    void displayFormFollowsUneditedMenuVisibility()
+    {
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"client.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        QAction *entry = nullptr;
+        QMenu *menu = nullptr;
+        for (auto *action : window.findChildren<QAction *>())
+            if (action->text() == u"Connection") entry = action;
+        for (auto *candidate : window.findChildren<QMenu *>())
+            if (candidate->title() == u"Connection bar") menu = candidate;
+        QVERIFY(entry && menu);
+        entry->trigger();
+        auto *open = buttonNamed(window, u"Connection bar settings...");
+        QVERIFY(open);
+        QTest::mouseClick(open, Qt::LeftButton);
+        auto *dialog = window.findChild<Remote::OptionsDialog *>();
+        QVERIFY(dialog && dialog->isVisible());
+        QComboBox *visibility = nullptr;
+        for (auto *combo : dialog->findChildren<QComboBox *>())
+            if (combo->isVisible() && combo->findText(u"Always visible"_s) >= 0) visibility = combo;
+        QVERIFY(visibility);
+        QCOMPARE(visibility->currentText(), u"Always visible"_s);
+        QVERIFY(chooseMenuAction(u"Hidden", [&] { menu->popup(window.mapToGlobal(QPoint())); }));
+        QCOMPARE(settings.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), 2);
+        QCOMPARE(visibility->currentText(), u"Hidden"_s);
+        auto *buttons = dialog->findChild<QDialogButtonBox *>();
+        QVERIFY(buttons && !buttons->button(QDialogButtonBox::Apply)->isEnabled());
+        dialog->reject();
+        QCOMPARE(settings.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), 2);
+    }
+
+    void displayFormKeepsDifferentFieldDraftOnApply_data()
+    {
+        QTest::addColumn<QString>("finish");
+        QTest::newRow("apply") << u"apply"_s;
+        QTest::newRow("cancel") << u"cancel"_s;
+        QTest::newRow("same-final-value") << u"same"_s;
+        QTest::newRow("reset-is-draft-only") << u"reset"_s;
+    }
+
+    void displayFormKeepsDifferentFieldDraftOnApply()
+    {
+        QFETCH(QString, finish);
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"client.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        QAction *entry = nullptr;
+        QMenu *menu = nullptr;
+        for (auto *action : window.findChildren<QAction *>())
+            if (action->text() == u"Connection") entry = action;
+        for (auto *candidate : window.findChildren<QMenu *>())
+            if (candidate->title() == u"Connection bar") menu = candidate;
+        QVERIFY(entry && menu);
+        entry->trigger();
+        auto *open = buttonNamed(window, u"Connection bar settings...");
+        QVERIFY(open);
+        QTest::mouseClick(open, Qt::LeftButton);
+        auto *dialog = window.findChild<Remote::OptionsDialog *>();
+        QVERIFY(dialog && dialog->isVisible());
+        QCheckBox *address = nullptr;
+        for (auto *check : dialog->findChildren<QCheckBox *>())
+            if (check->text() == u"Show address in the summary") address = check;
+        QVERIFY(address && address->isVisible());
+        address->setChecked(true);
+        QComboBox *visibility = nullptr;
+        for (auto *combo : dialog->findChildren<QComboBox *>())
+            if (combo->findText(u"Always visible"_s) >= 0) visibility = combo;
+        QVERIFY(visibility);
+        if (finish == u"same") visibility->setCurrentIndex(2);
+        QVERIFY(chooseMenuAction(u"Hidden", [&] { menu->popup(window.mapToGlobal(QPoint())); }));
+        QVERIFY(address->isChecked());
+        auto *buttons = dialog->findChild<QDialogButtonBox *>();
+        QVERIFY(buttons && buttons->button(QDialogButtonBox::Apply)->isEnabled());
+        if (finish == u"reset")
+        {
+            auto *reset = buttonNamed(*dialog, u"Restore connection bar defaults");
+            QVERIFY(reset);
+            reset->click();
+            QCOMPARE(visibility->currentText(), u"Always visible"_s);
+            QVERIFY(!address->isChecked());
+            QCOMPARE(settings.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), 2);
+        }
+        if (finish == u"cancel" || finish == u"reset")
+        {
+            dialog->reject();
+            QSettings saved(settings.fileName(), QSettings::IniFormat);
+            QCOMPARE(saved.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), 2);
+            QVERIFY(!saved.value(u"GUI/ConnectionSummary/ShowAddress"_s).toBool());
+            return;
+        }
+        int prompts = 0;
+        QTimer dismissUnexpected;
+        connect(&dismissUnexpected, &QTimer::timeout, dialog, [&]
+        {
+            if (auto *prompt = qobject_cast<QMessageBox *>(QApplication::activeModalWidget()))
+            { ++prompts; prompt->reject(); }
+        });
+        dismissUnexpected.start(10);
+        QTest::mouseClick(buttons->button(QDialogButtonBox::Apply), Qt::LeftButton);
+        QCOMPARE(prompts, 0);
+        QSettings saved(settings.fileName(), QSettings::IniFormat);
+        QCOMPARE(saved.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), 2);
+        QVERIFY(saved.value(u"GUI/ConnectionSummary/ShowAddress"_s).toBool());
+        QVERIFY(!buttons->button(QDialogButtonBox::Apply)->isEnabled());
+        dialog->reject();
+    }
+
+    void displayFormResolvesVisibilityConflict_data()
+    {
+        QTest::addColumn<QString>("choice");
+        QTest::addColumn<int>("savedVisibility");
+        QTest::newRow("use-draft") << u"Use draft"_s << 1;
+        QTest::newRow("keep-saved") << u"Keep saved value"_s << 2;
+        QTest::newRow("cancel") << u"Cancel"_s << 2;
+    }
+
+    void displayFormResolvesVisibilityConflict()
+    {
+        QFETCH(QString, choice);
+        QFETCH(int, savedVisibility);
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"client.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        QAction *entry = nullptr;
+        QMenu *menu = nullptr;
+        for (auto *action : window.findChildren<QAction *>())
+            if (action->text() == u"Connection") entry = action;
+        for (auto *candidate : window.findChildren<QMenu *>())
+            if (candidate->title() == u"Connection bar") menu = candidate;
+        QVERIFY(entry && menu);
+        entry->trigger();
+        auto *open = buttonNamed(window, u"Connection bar settings...");
+        QVERIFY(open);
+        QTest::mouseClick(open, Qt::LeftButton);
+        auto *dialog = window.findChild<Remote::OptionsDialog *>();
+        QVERIFY(dialog && dialog->isVisible());
+        QComboBox *visibility = nullptr;
+        for (auto *combo : dialog->findChildren<QComboBox *>())
+            if (combo->isVisible() && combo->findText(u"Always visible"_s) >= 0) visibility = combo;
+        QVERIFY(visibility);
+        visibility->setCurrentIndex(1);
+        QVERIFY(chooseMenuAction(u"Hidden", [&] { menu->popup(window.mapToGlobal(QPoint())); }));
+        QCOMPARE(visibility->currentIndex(), 1);
+        auto *buttons = dialog->findChild<QDialogButtonBox *>();
+        QVERIFY(buttons && buttons->button(QDialogButtonBox::Apply)->isEnabled());
+        int prompts = 0;
+        bool reviewedField = false;
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, dialog, [&]
+        {
+            auto *prompt = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+            if (!prompt) return;
+            ++prompts;
+            reviewedField = prompt->text().contains(u"Visibility")
+                && prompt->text().contains(u"Hidden")
+                && prompt->text().contains(u"Only when connection or data is not ready");
+            auto *button = buttonNamed(*prompt, choice);
+            if (button) button->click();
+            else prompt->reject();
+        });
+        answer.start(10);
+        QTest::mouseClick(buttons->button(QDialogButtonBox::Apply), Qt::LeftButton);
+        QCOMPARE(prompts, 1);
+        QVERIFY(reviewedField);
+        QSettings saved(settings.fileName(), QSettings::IniFormat);
+        QCOMPARE(saved.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), savedVisibility);
+        QCOMPARE(visibility->currentIndex(), choice == u"Cancel" ? 1 : savedVisibility);
+        QCOMPARE(buttons->button(QDialogButtonBox::Apply)->isEnabled(), choice == u"Cancel");
+        dialog->reject();
+        QCOMPARE(saved.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), savedVisibility);
+    }
+
+    void displayFormFollowsOtherUneditedFields_data()
+    {
+        QTest::addColumn<QString>("key");
+        QTest::addColumn<QString>("caption");
+        QTest::newRow("address") << u"GUI/ConnectionSummary/ShowAddress"_s << u"Show address in the summary"_s;
+        QTest::newRow("synchronization") << u"GUI/ConnectionSummary/ShowLastSynchronization"_s << u"Show last synchronization in the summary"_s;
+        QTest::newRow("title") << u"GUI/ConnectionSummary/DetailedTitle"_s << u"Show connection details in the window title"_s;
+        QTest::newRow("free-space") << u"GUI/FreeSpace"_s << u"Show free disk space"_s;
+        QTest::newRow("external-ip") << u"GUI/ExternalIP"_s << u"Show external IP"_s;
+        QTest::newRow("address-format") << u"GUI/ConnectionSummary/AddressFormat"_s << u"Host and port"_s;
+    }
+
+    void displayFormFollowsOtherUneditedFields()
+    {
+        QFETCH(QString, key);
+        QFETCH(QString, caption);
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"client.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        QAction *entry = nullptr;
+        QMenu *menu = nullptr;
+        for (auto *action : window.findChildren<QAction *>())
+            if (action->text() == u"Connection") entry = action;
+        for (auto *candidate : window.findChildren<QMenu *>())
+            if (candidate->title() == u"Connection bar") menu = candidate;
+        QVERIFY(entry && menu);
+        entry->trigger();
+        auto *open = buttonNamed(window, u"Connection bar settings...");
+        QVERIFY(open);
+        QTest::mouseClick(open, Qt::LeftButton);
+        auto *dialog = window.findChild<Remote::OptionsDialog *>();
+        QVERIFY(dialog && dialog->isVisible());
+        QCheckBox *check = nullptr;
+        QComboBox *format = nullptr;
+        for (auto *candidate : dialog->findChildren<QCheckBox *>())
+            if (candidate->text() == caption) check = candidate;
+        for (auto *candidate : dialog->findChildren<QComboBox *>())
+            if (candidate->findText(caption) >= 0) format = candidate;
+        QVERIFY(check || format);
+        // 临时 store 的独立写入代表表单打开后的较新已保存值。
+        QSettings external(settings.fileName(), QSettings::IniFormat);
+        external.setValue(key, format ? QVariant(1) : QVariant(true));
+        external.sync();
+        QVERIFY(chooseMenuAction(u"Hidden", [&] { menu->popup(window.mapToGlobal(QPoint())); }));
+        if (check) QVERIFY(check->isChecked());
+        else QCOMPARE(format->currentText(), u"Full URL"_s);
+        auto *buttons = dialog->findChild<QDialogButtonBox *>();
+        QVERIFY(buttons && !buttons->button(QDialogButtonBox::Apply)->isEnabled());
+        dialog->reject();
+        QSettings saved(settings.fileName(), QSettings::IniFormat);
+        QVERIFY(saved.value(key).toBool());
+        QCOMPARE(saved.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), 2);
+    }
+
+    void displayFormRereadsUneditedFieldsBeforeApply()
+    {
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"client.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        QAction *entry = nullptr;
+        QMenu *menu = nullptr;
+        for (auto *action : window.findChildren<QAction *>())
+            if (action->text() == u"Connection") entry = action;
+        for (auto *candidate : window.findChildren<QMenu *>())
+            if (candidate->title() == u"Connection bar") menu = candidate;
+        QVERIFY(entry && menu);
+        entry->trigger();
+        auto *open = buttonNamed(window, u"Connection bar settings...");
+        QVERIFY(open);
+        QTest::mouseClick(open, Qt::LeftButton);
+        auto *dialog = window.findChild<Remote::OptionsDialog *>();
+        QVERIFY(dialog && dialog->isVisible());
+        QCheckBox *address = nullptr;
+        QCheckBox *updated = nullptr;
+        for (auto *check : dialog->findChildren<QCheckBox *>())
+        {
+            if (check->text() == u"Show address in the summary") address = check;
+            if (check->text() == u"Show last synchronization in the summary") updated = check;
+        }
+        QVERIFY(address && updated);
+        address->setChecked(true);
+        QVERIFY(chooseMenuAction(u"Hidden", [&] { menu->popup(window.mapToGlobal(QPoint())); }));
+        QSettings external(settings.fileName(), QSettings::IniFormat);
+        external.setValue(u"GUI/ConnectionSummary/ShowLastSynchronization"_s, true);
+        external.setValue(u"GUI/ExternalIP"_s, true);
+        external.sync();
+        auto *buttons = dialog->findChild<QDialogButtonBox *>();
+        QVERIFY(buttons && buttons->button(QDialogButtonBox::Apply)->isEnabled());
+        QTest::mouseClick(buttons->button(QDialogButtonBox::Apply), Qt::LeftButton);
+        QSettings saved(settings.fileName(), QSettings::IniFormat);
+        QVERIFY(saved.value(u"GUI/ConnectionSummary/ShowLastSynchronization"_s).toBool());
+        QVERIFY(saved.value(u"GUI/ExternalIP"_s).toBool());
+        QVERIFY(saved.value(u"GUI/ConnectionSummary/ShowAddress"_s).toBool());
+        QCOMPARE(saved.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), 2);
+        QVERIFY(updated->isChecked());
+        QVERIFY(!buttons->button(QDialogButtonBox::Apply)->isEnabled());
+        dialog->reject();
+    }
+
+    void displayFormSaveFailureKeepsMenuAndDraft()
+    {
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"client.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        QAction *entry = nullptr;
+        QMenu *menu = nullptr;
+        for (auto *action : window.findChildren<QAction *>())
+            if (action->text() == u"Connection") entry = action;
+        for (auto *candidate : window.findChildren<QMenu *>())
+            if (candidate->title() == u"Connection bar") menu = candidate;
+        QVERIFY(entry && menu);
+        entry->trigger();
+        auto *open = buttonNamed(window, u"Connection bar settings...");
+        QVERIFY(open);
+        QTest::mouseClick(open, Qt::LeftButton);
+        auto *dialog = window.findChild<Remote::OptionsDialog *>();
+        QVERIFY(dialog && dialog->isVisible());
+        QCheckBox *address = nullptr;
+        for (auto *check : dialog->findChildren<QCheckBox *>())
+            if (check->text() == u"Show address in the summary") address = check;
+        QVERIFY(address);
+        address->setChecked(true);
+        QVERIFY(chooseMenuAction(u"Hidden", [&] { menu->popup(window.mapToGlobal(QPoint())); }));
+        const QString path = settings.fileName();
+        QFile store(path);
+        QVERIFY(store.open(QIODevice::ReadOnly));
+        const QByteArray before = store.readAll();
+        store.close();
+        const QString retained = path + u".retained";
+        QVERIFY(QFile::rename(path, retained));
+        QVERIFY(QDir().mkpath(path));
+        QVERIFY(QFile::rename(retained, path + u"/retained.ini"));
+        auto *buttons = dialog->findChild<QDialogButtonBox *>();
+        QVERIFY(buttons && buttons->button(QDialogButtonBox::Apply)->isEnabled());
+        QTest::mouseClick(buttons->button(QDialogButtonBox::Apply), Qt::LeftButton);
+        QVERIFY(showsMessage(*dialog, u"Client settings could not be saved"));
+        QVERIFY(address->isChecked());
+        QVERIFY(buttons->button(QDialogButtonBox::Apply)->isEnabled());
+        QFile retainedStore(path + u"/retained.ini");
+        QVERIFY(retainedStore.open(QIODevice::ReadOnly));
+        QCOMPARE(retainedStore.readAll(), before);
+        retainedStore.close();
+        QVERIFY(QFile::rename(retainedStore.fileName(), retained));
+        QVERIFY(QDir().rmdir(path));
+        QVERIFY(QFile::rename(retained, path));
+        QSettings external(path, QSettings::IniFormat);
+        external.setValue(u"GUI/ExternalIP"_s, true);
+        external.sync();
+        QTest::mouseClick(buttons->button(QDialogButtonBox::Apply), Qt::LeftButton);
+        QVERIFY(showsMessage(*dialog, u"Client settings saved."));
+        QVERIFY(!buttons->button(QDialogButtonBox::Apply)->isEnabled());
+        QSettings saved(path, QSettings::IniFormat);
+        QCOMPARE(saved.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), 2);
+        QVERIFY(saved.value(u"GUI/ConnectionSummary/ShowAddress"_s).toBool());
+        QVERIFY(saved.value(u"GUI/ExternalIP"_s).toBool());
+        dialog->reject();
+    }
+
+    void displayEditsDoNotTouchHealthySession()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QSettings settings(temporary.filePath(u"client.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        connection.connectToServer({.baseUrl = QUrl(u"http://127.0.0.1:%1"_s.arg(server.serverPort())),
+            .profileName = u"Display-only changes"_s, .apiKey = u"fixture-token"_s,
+            .autoReconnect = false, .pollIntervalMs = 60000});
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        auto *summary = summaryFor(*bar, u"Display-only changes");
+        QVERIFY(summary);
+        QTest::mouseClick(summary, Qt::LeftButton);
+        QTRY_VERIFY(showsMessage(window, u"Data ready"));
+        auto *open = buttonNamed(window, u"Connection bar settings...");
+        QVERIFY(open);
+        QTest::mouseClick(open, Qt::LeftButton);
+        auto *dialog = window.findChild<Remote::OptionsDialog *>();
+        QVERIFY(dialog && dialog->isVisible());
+        QCheckBox *address = nullptr;
+        QMenu *menu = nullptr;
+        for (auto *check : dialog->findChildren<QCheckBox *>())
+            if (check->text() == u"Show address in the summary") address = check;
+        for (auto *candidate : window.findChildren<QMenu *>())
+            if (candidate->title() == u"Connection bar") menu = candidate;
+        QVERIFY(address && menu);
+        const int sessionRequests = server.sessionRequests;
+        const int syncRequests = server.syncRequests;
+        address->setChecked(true);
+        QVERIFY(chooseMenuAction(u"Hidden", [&] { menu->popup(window.mapToGlobal(QPoint())); }));
+        QVERIFY(address->isChecked());
+        auto *buttons = dialog->findChild<QDialogButtonBox *>();
+        QVERIFY(buttons);
+        // Opening settings starts an asynchronous server read. Apply must become
+        // available once it completes, without losing the display-only draft.
+        QTRY_VERIFY(buttons->button(QDialogButtonBox::Apply)->isEnabled());
+        QTest::mouseClick(buttons->button(QDialogButtonBox::Apply), Qt::LeftButton);
+        QVERIFY(showsMessage(*dialog, u"Client settings saved."));
+        QVERIFY(!buttons->button(QDialogButtonBox::Apply)->isEnabled());
+        address->setChecked(false);
+        QTest::mouseClick(buttons->button(QDialogButtonBox::Apply), Qt::LeftButton);
+        QVERIFY(!buttons->button(QDialogButtonBox::Apply)->isEnabled());
+        dialog->reject();
+        QVERIFY(chooseMenuAction(u"Always visible", [&] { menu->popup(window.mapToGlobal(QPoint())); }));
+        QTest::mouseClick(summary, Qt::LeftButton);
+        QVERIFY(showsMessage(window, u"Data ready"));
+        QTest::qWait(200);
+        QCOMPARE(server.sessionRequests, sessionRequests);
+        QCOMPARE(server.syncRequests, syncRequests);
+        QSettings saved(settings.fileName(), QSettings::IniFormat);
+        QCOMPARE(saved.value(u"GUI/ConnectionSummary/Visibility"_s).toInt(), 0);
+        QVERIFY(!saved.value(u"GUI/ConnectionSummary/ShowAddress"_s).toBool());
     }
 
     void connectionBarRespectsHiddenParent_data()
