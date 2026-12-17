@@ -1069,20 +1069,23 @@ private slots:
         const QByteArray original = file.readAll();
         file.close();
 
-        QCOMPARE(repository.reload(&error), valid);
+        // A damaged port is isolated to its own profile: the store still reads
+        // successfully and the entry stays visible as a configuration error.
+        QVERIFY(repository.reload(&error));
+        QVERIFY(error.isEmpty());
+        QVERIFY(repository.loadError().isEmpty());
         const auto loaded = repository.profile(profile.id);
         QVERIFY(loaded);
         if (valid)
         {
-            QVERIFY(error.isEmpty());
-            QVERIFY(repository.loadError().isEmpty());
+            QVERIFY(loaded->configurationError.isEmpty());
             QCOMPARE(loaded->port, storedPort.toUShort());
         }
         else
         {
-            QVERIFY(!error.isEmpty());
-            QCOMPARE(repository.loadError(), error);
-            QCOMPARE(loaded->port, profile.port);
+            QVERIFY(!loaded->configurationError.isEmpty());
+            QVERIFY(!repository.configurationError().isEmpty());
+            QCOMPARE(loaded->port, 0);
             Connection connection;
             QSignalSpy states(&connection, &Connection::stateChanged);
             QTimer closeErrors;
@@ -1097,7 +1100,10 @@ private slots:
             QTest::qWait(30);
             auto *servers = manager.findChild<QListView *>(u"serverProfilesList"_s);
             QVERIFY(servers);
-            QCOMPARE(servers->model()->rowCount(), 0);
+            QCOMPARE(servers->model()->rowCount(), 1);
+            auto *connect = manager.findChild<QPushButton *>(u"connectServerProfileButton"_s);
+            QVERIFY(connect);
+            QVERIFY(!connect->isEnabled());
             QCOMPARE(connection.state(), Connection::State::Disconnected);
             QVERIFY(states.isEmpty());
         }
