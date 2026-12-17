@@ -62,7 +62,9 @@ namespace
 
     bool profileMatchesFilter(const Remote::ServerProfile &profile, const QString &filter)
     {
-        const QString text = profile.name + u' ' + Remote::serverProfileEndpoint(profile);
+        const QString text = profile.configurationError.isEmpty()
+        ? profile.name + u' ' + Remote::serverProfileEndpoint(profile)
+        : profile.configurationError;
         return text.contains(filter, Qt::CaseInsensitive);
     }
 
@@ -651,11 +653,13 @@ bool Remote::ConnectionManagerDialog::reloadProfiles(QString preferredId, const 
     if (!m_connection->runtimeState().targetProfileId.isEmpty()
         && !m_repository.profile(m_connection->runtimeState().targetProfileId))
         m_connection->clearTargetProfile();
-    m_connection->updateProfileAvailability(!m_repository.profiles().isEmpty());
-    // Publish only names obtained from a successful repository read. Drafts,
-    // canceled edits and failed saves never reach the shared presentation.
+    m_connection->updateProfileAvailability(!m_repository.profiles().isEmpty(), {}, m_repository.configurationError());
+    // Publish only valid names obtained from a successful repository read.
+    // Drafts, canceled edits, failed saves and damaged profiles never reach
+    // the shared presentation of an otherwise usable session.
     for (const auto &profile : m_repository.profiles())
-        m_connection->updateProfileDisplayName(profile.id, profile.name);
+        if (profile.configurationError.isEmpty())
+            m_connection->updateProfileDisplayName(profile.id, profile.name);
     if (recovering && preferredId.isEmpty())
         preferredId = m_repository.recentProfileId();
     // Compare to the actual rejection snapshot; a write may already have updated the repository cache.
@@ -705,7 +709,7 @@ bool Remote::ConnectionManagerDialog::reloadProfiles(QString preferredId, const 
     {
         if (m_model->profileAt(row)->isDefault)
             selectedRow = row;
-        if (m_model->profileAt(row)->id == preferredId)
+        if (!preferredId.isEmpty() && m_model->profileAt(row)->id == preferredId)
         {
             selectedRow = row;
             break;
@@ -848,9 +852,9 @@ void Remote::ConnectionManagerDialog::updateSelection()
     m_edit->setEnabled(selected && !busy);
     m_remove->setEnabled(selected && !busy);
     m_default->setEnabled(selected && !busy && !profile->isDefault);
-    m_connect->setEnabled(m_attempt || externalAttempt || (selected && !busy));
+    m_connect->setEnabled(m_attempt || externalAttempt || (selected && !busy && profile->configurationError.isEmpty()));
     const bool active = selectedActive && m_connection->dataReady();
-    const bool needsReconnect = profile && (m_profileRequiringReconnect == profile->id);
+    const bool needsReconnect = profile && !profile->id.isEmpty() && (m_profileRequiringReconnect == profile->id);
     const bool needsReauthentication = profile && m_reauthenticationErrors.contains(profile->id);
     m_connect->setText((m_attempt || externalAttempt) && state == Connection::State::Connected ? tr("Disconnect")
         : (m_attempt || externalAttempt) && m_connection->reconnectAttempts() > 0 ? tr("Stop reconnecting")
@@ -871,7 +875,8 @@ void Remote::ConnectionManagerDialog::updateSelection()
         }
         if (needsReconnect)
             summary += u'\n' + tr("Settings changed. Reconnect to apply them.");
-        m_summary->setText(summary);
+        m_summary->setText(profile->configurationError.isEmpty() ? summary
+            : tr("Configuration abnormal") + u'\n' + profile->configurationError);
     }
     else
         m_summary->setText(tr("No connection selected."));
@@ -1068,7 +1073,7 @@ bool Remote::ConnectionManagerDialog::connectionOptions(ServerProfile &profile, 
     if (!reloadProfiles(profile.id))
         return false;
     const auto current = m_repository.profile(profile.id);
-    if (!current || !hasSameCredentialConfiguration(profile, *current))
+    if (!current || !current->configurationError.isEmpty() || !hasSameCredentialConfiguration(profile, *current))
     {
         m_sessionCredentials.remove(profile.id);
         if (m_activeProfileId == profile.id)
@@ -1112,7 +1117,7 @@ void Remote::ConnectionManagerDialog::connectProfile(const bool reauthenticate, 
     if (!reloadProfiles(selectedId))
         return;
     selected = selectedProfile();
-    if (!selected || selected->id != selectedId
+    if (!selected || selected->id != selectedId || !selected->configurationError.isEmpty()
         || (reauthenticate && !inlineParent && !m_reauthenticationErrors.contains(selectedId)))
         return;
     auto profile = *selected;

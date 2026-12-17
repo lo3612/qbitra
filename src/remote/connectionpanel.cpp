@@ -418,6 +418,13 @@ QString Remote::ConnectionPanel::technicalErrorText() const
         errors.append(runtime.errorMessage);
     if (!runtime.profileLoadError.isEmpty())
         errors.append(tr("Unable to read connection profiles.") + u'\n' + runtime.profileLoadError);
+    // A usable session keeps its own facts; local profile damage is only
+    // explained when no session is available to manage that server.
+    else if (!runtime.profileConfigurationError.isEmpty()
+        && (m_connection->state() != Connection::State::Connected)
+        && (runtime.targetProfileId.isEmpty() || !m_bar->targetConfigurationError().isEmpty()))
+        errors.append(tr("Configuration abnormal") + u'\n' + runtime.profileConfigurationError
+            + u'\n' + tr("Check the saved profiles in Manage connections."));
     return Remote::redactSensitiveInfo(errors.join(u'\n'));
 }
 

@@ -207,6 +207,7 @@ Remote::MainWindow::MainWindow(Connection *connection, QWidget *parent, QSetting
     temporaryMessage->setMinimumWidth(0);
     connectionLayout->addWidget(temporaryMessage, 1);
     m_statusBar->insertPermanentWidget(0, connectionArea, 1);
+    m_statusBar->setConnectionArea(connectionArea);
     connect(m_statusBar, &QStatusBar::messageChanged, temporaryMessage, &QLabel::setText);
     connect(m_connectionBar, &ConnectionBar::manageRequested, this, &MainWindow::connectionRequested);
     connect(m_connectionBar, &ConnectionBar::profileRequested, this, &MainWindow::connectionProfileRequested);

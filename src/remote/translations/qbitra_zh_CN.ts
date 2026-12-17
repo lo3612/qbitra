@@ -4103,6 +4103,7 @@ The inputs have been kept. Check the remote task list before submitting again; s
 </context>
     <context>
         <name>Remote::ConnectionBar</name>
+        <message><source>Configuration abnormal</source><translation>配置异常</translation></message>
         <message><source>Retry reading</source><translation>重试读取</translation></message>
         <message><source>Choose connection...</source><translation>选择连接…</translation></message>
         <message><source>No saved connections.</source><translation>没有已保存的连接档案。</translation></message>
@@ -4430,6 +4431,8 @@ The inputs have been kept. Check the remote task list before submitting again; s
         <message><source>Reconnecting — attempt %1 of %2</source><translation>正在重连 — 第 %1 次，共 %2 次</translation></message>
         <message><source>Reconnection stopped</source><translation>重连已停止</translation></message>
         <message><source>Next connection: choose a profile</source><translation>下一次连接：选择连接档案</translation></message>
+        <message><source>Configuration abnormal</source><translation>配置异常</translation></message>
+        <message><source>Check the saved profiles in Manage connections.</source><translation>请通过“管理连接”检查已保存的连接档案。</translation></message>
         <message>
             <source>Connection panel: %1, %2</source>
             <translation>连接面板：%1，%2</translation>
@@ -4662,6 +4665,7 @@ The inputs have been kept. Check the remote task list before submitting again; s
 </context>
     <context>
         <name>Remote::ConnectionManagerDialog</name>
+        <message><source>Configuration abnormal</source><translation>配置异常</translation></message>
         <message>
             <source>Connected · Synchronizing…</source>
             <translation>已连接 · 正在同步…</translation>
@@ -8045,6 +8049,10 @@ The request may have changed server settings. Your input is preserved. Reload be
 </context>
     <context>
         <name>Remote::ServerProfile</name>
+        <message><source>The saved connection has no valid identity and cannot be used until it is repaired.</source><translation>已保存的连接缺少有效身份标识，修复前无法使用。</translation></message>
+        <message><source>The settings path is not a regular file.</source><translation>设置路径不是普通文件。</translation></message>
+        <message><source>The saved connection identity is duplicated. Check the saved profiles before connecting.</source><translation>已保存的连接身份标识重复，请在连接前检查已保存的档案。</translation></message>
+        <message><source>The saved connection port must be a number from 1 to 65535.</source><translation>已保存连接的端口必须是 1 到 65535 之间的数字。</translation></message>
         <message>
             <source>Cannot write to the settings file %1. Check that Qbitra can write to the file and its folder.</source>
             <translation>无法写入设置文件 %1。请检查 Qbitra 是否有权限写入该文件及其所在文件夹。</translation>
@@ -8120,6 +8128,10 @@ The request may have changed server settings. Your input is preserved. Reload be
     </context>
     <context>
         <name>Remote::ServerProfileModel</name>
+        <message>
+            <source>Configuration abnormal</source>
+            <translation>配置异常</translation>
+        </message>
         <message>
             <source>[Default]</source>
             <translation>[默认]</translation>
