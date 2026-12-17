@@ -74,6 +74,34 @@ namespace
         return nullptr;
     }
 
+    // 保留真实菜单与按钮路径，只集中查找和导航，不隐藏各用例的业务断言。
+    QMenu *connectionBarMenu(const QWidget &window)
+    {
+        for (auto *menu : window.findChildren<QMenu *>())
+            if (menu->title() == u"Connection bar") return menu;
+        return nullptr;
+    }
+
+    Remote::OptionsDialog *openConnectionBarSettings(QWidget &window)
+    {
+        QAction *entry = nullptr;
+        for (auto *action : window.findChildren<QAction *>())
+            if (action->text() == u"Connection") entry = action;
+        if (!entry || !entry->isEnabled()) return nullptr;
+        entry->trigger();
+        auto *open = buttonNamed(window, u"Connection bar settings...");
+        if (!open) return nullptr;
+        QTest::mouseClick(open, Qt::LeftButton);
+        return window.findChild<Remote::OptionsDialog *>();
+    }
+
+    QComboBox *connectionBarVisibilityField(const QWidget &dialog)
+    {
+        for (auto *combo : dialog.findChildren<QComboBox *>())
+            if (combo->isVisible() && combo->findText(u"Always visible"_s) >= 0) return combo;
+        return nullptr;
+    }
+
     bool showsMessage(const QWidget &window, const QStringView text)
     {
         for (const auto *label : window.findChildren<QLabel *>())
@@ -558,22 +586,11 @@ private slots:
         Remote::Connection connection;
         Remote::MainWindow window(&connection, nullptr, &settings);
         window.show();
-        QAction *entry = nullptr;
-        QMenu *menu = nullptr;
-        for (auto *action : window.findChildren<QAction *>())
-            if (action->text() == u"Connection") entry = action;
-        for (auto *candidate : window.findChildren<QMenu *>())
-            if (candidate->title() == u"Connection bar") menu = candidate;
-        QVERIFY(entry && menu);
-        entry->trigger();
-        auto *open = buttonNamed(window, u"Connection bar settings...");
-        QVERIFY(open);
-        QTest::mouseClick(open, Qt::LeftButton);
-        auto *dialog = window.findChild<Remote::OptionsDialog *>();
+        auto *menu = connectionBarMenu(window);
+        QVERIFY(menu);
+        auto *dialog = openConnectionBarSettings(window);
         QVERIFY(dialog && dialog->isVisible());
-        QComboBox *visibility = nullptr;
-        for (auto *combo : dialog->findChildren<QComboBox *>())
-            if (combo->isVisible() && combo->findText(u"Always visible"_s) >= 0) visibility = combo;
+        auto *visibility = connectionBarVisibilityField(*dialog);
         QVERIFY(visibility);
         QCOMPARE(visibility->currentText(), u"Always visible"_s);
         QVERIFY(chooseMenuAction(u"Hidden", [&] { menu->popup(window.mapToGlobal(QPoint())); }));
@@ -602,27 +619,16 @@ private slots:
         Remote::Connection connection;
         Remote::MainWindow window(&connection, nullptr, &settings);
         window.show();
-        QAction *entry = nullptr;
-        QMenu *menu = nullptr;
-        for (auto *action : window.findChildren<QAction *>())
-            if (action->text() == u"Connection") entry = action;
-        for (auto *candidate : window.findChildren<QMenu *>())
-            if (candidate->title() == u"Connection bar") menu = candidate;
-        QVERIFY(entry && menu);
-        entry->trigger();
-        auto *open = buttonNamed(window, u"Connection bar settings...");
-        QVERIFY(open);
-        QTest::mouseClick(open, Qt::LeftButton);
-        auto *dialog = window.findChild<Remote::OptionsDialog *>();
+        auto *menu = connectionBarMenu(window);
+        QVERIFY(menu);
+        auto *dialog = openConnectionBarSettings(window);
         QVERIFY(dialog && dialog->isVisible());
         QCheckBox *address = nullptr;
         for (auto *check : dialog->findChildren<QCheckBox *>())
             if (check->text() == u"Show address in the summary") address = check;
         QVERIFY(address && address->isVisible());
         address->setChecked(true);
-        QComboBox *visibility = nullptr;
-        for (auto *combo : dialog->findChildren<QComboBox *>())
-            if (combo->findText(u"Always visible"_s) >= 0) visibility = combo;
+        auto *visibility = connectionBarVisibilityField(*dialog);
         QVERIFY(visibility);
         if (finish == u"same") visibility->setCurrentIndex(2);
         QVERIFY(chooseMenuAction(u"Hidden", [&] { menu->popup(window.mapToGlobal(QPoint())); }));
@@ -681,22 +687,11 @@ private slots:
         Remote::Connection connection;
         Remote::MainWindow window(&connection, nullptr, &settings);
         window.show();
-        QAction *entry = nullptr;
-        QMenu *menu = nullptr;
-        for (auto *action : window.findChildren<QAction *>())
-            if (action->text() == u"Connection") entry = action;
-        for (auto *candidate : window.findChildren<QMenu *>())
-            if (candidate->title() == u"Connection bar") menu = candidate;
-        QVERIFY(entry && menu);
-        entry->trigger();
-        auto *open = buttonNamed(window, u"Connection bar settings...");
-        QVERIFY(open);
-        QTest::mouseClick(open, Qt::LeftButton);
-        auto *dialog = window.findChild<Remote::OptionsDialog *>();
+        auto *menu = connectionBarMenu(window);
+        QVERIFY(menu);
+        auto *dialog = openConnectionBarSettings(window);
         QVERIFY(dialog && dialog->isVisible());
-        QComboBox *visibility = nullptr;
-        for (auto *combo : dialog->findChildren<QComboBox *>())
-            if (combo->isVisible() && combo->findText(u"Always visible"_s) >= 0) visibility = combo;
+        auto *visibility = connectionBarVisibilityField(*dialog);
         QVERIFY(visibility);
         visibility->setCurrentIndex(1);
         QVERIFY(chooseMenuAction(u"Hidden", [&] { menu->popup(window.mapToGlobal(QPoint())); }));
@@ -751,18 +746,9 @@ private slots:
         Remote::Connection connection;
         Remote::MainWindow window(&connection, nullptr, &settings);
         window.show();
-        QAction *entry = nullptr;
-        QMenu *menu = nullptr;
-        for (auto *action : window.findChildren<QAction *>())
-            if (action->text() == u"Connection") entry = action;
-        for (auto *candidate : window.findChildren<QMenu *>())
-            if (candidate->title() == u"Connection bar") menu = candidate;
-        QVERIFY(entry && menu);
-        entry->trigger();
-        auto *open = buttonNamed(window, u"Connection bar settings...");
-        QVERIFY(open);
-        QTest::mouseClick(open, Qt::LeftButton);
-        auto *dialog = window.findChild<Remote::OptionsDialog *>();
+        auto *menu = connectionBarMenu(window);
+        QVERIFY(menu);
+        auto *dialog = openConnectionBarSettings(window);
         QVERIFY(dialog && dialog->isVisible());
         QCheckBox *check = nullptr;
         QComboBox *format = nullptr;
@@ -793,18 +779,9 @@ private slots:
         Remote::Connection connection;
         Remote::MainWindow window(&connection, nullptr, &settings);
         window.show();
-        QAction *entry = nullptr;
-        QMenu *menu = nullptr;
-        for (auto *action : window.findChildren<QAction *>())
-            if (action->text() == u"Connection") entry = action;
-        for (auto *candidate : window.findChildren<QMenu *>())
-            if (candidate->title() == u"Connection bar") menu = candidate;
-        QVERIFY(entry && menu);
-        entry->trigger();
-        auto *open = buttonNamed(window, u"Connection bar settings...");
-        QVERIFY(open);
-        QTest::mouseClick(open, Qt::LeftButton);
-        auto *dialog = window.findChild<Remote::OptionsDialog *>();
+        auto *menu = connectionBarMenu(window);
+        QVERIFY(menu);
+        auto *dialog = openConnectionBarSettings(window);
         QVERIFY(dialog && dialog->isVisible());
         QCheckBox *address = nullptr;
         QCheckBox *updated = nullptr;
@@ -840,18 +817,9 @@ private slots:
         Remote::Connection connection;
         Remote::MainWindow window(&connection, nullptr, &settings);
         window.show();
-        QAction *entry = nullptr;
-        QMenu *menu = nullptr;
-        for (auto *action : window.findChildren<QAction *>())
-            if (action->text() == u"Connection") entry = action;
-        for (auto *candidate : window.findChildren<QMenu *>())
-            if (candidate->title() == u"Connection bar") menu = candidate;
-        QVERIFY(entry && menu);
-        entry->trigger();
-        auto *open = buttonNamed(window, u"Connection bar settings...");
-        QVERIFY(open);
-        QTest::mouseClick(open, Qt::LeftButton);
-        auto *dialog = window.findChild<Remote::OptionsDialog *>();
+        auto *menu = connectionBarMenu(window);
+        QVERIFY(menu);
+        auto *dialog = openConnectionBarSettings(window);
         QVERIFY(dialog && dialog->isVisible());
         QCheckBox *address = nullptr;
         for (auto *check : dialog->findChildren<QCheckBox *>())
@@ -913,17 +881,12 @@ private slots:
         QVERIFY(summary);
         QTest::mouseClick(summary, Qt::LeftButton);
         QTRY_VERIFY(showsMessage(window, u"Data ready"));
-        auto *open = buttonNamed(window, u"Connection bar settings...");
-        QVERIFY(open);
-        QTest::mouseClick(open, Qt::LeftButton);
-        auto *dialog = window.findChild<Remote::OptionsDialog *>();
+        auto *dialog = openConnectionBarSettings(window);
         QVERIFY(dialog && dialog->isVisible());
         QCheckBox *address = nullptr;
-        QMenu *menu = nullptr;
+        auto *menu = connectionBarMenu(window);
         for (auto *check : dialog->findChildren<QCheckBox *>())
             if (check->text() == u"Show address in the summary") address = check;
-        for (auto *candidate : window.findChildren<QMenu *>())
-            if (candidate->title() == u"Connection bar") menu = candidate;
         QVERIFY(address && menu);
         const int sessionRequests = server.sessionRequests;
         const int syncRequests = server.syncRequests;
@@ -3067,6 +3030,9 @@ private slots:
             manager.hide();
             optionsDialog->hide();
             if (panel->isVisible()) QTest::keyClick(panel, Qt::Key_Escape);
+            // 原生 Windows 隐藏活动对话框后，先恢复主窗口激活再操作任务菜单。
+            window.activateWindow();
+            QVERIFY(QTest::qWaitForWindowActive(&window));
             view->setFocus();
             view->selectAll();
             QVERIFY(chooseMenuAction(u"Sequential download", [&]
@@ -4308,15 +4274,21 @@ private slots:
     {
         QTest::addColumn<bool>("damageCurrent");
         QTest::addColumn<bool>("keepConnected");
-        QTest::newRow("damaged-sibling") << false << true;
-        QTest::newRow("damaged-current-profile") << true << true;
-        QTest::newRow("damaged-retained-target") << true << false;
+        QTest::addColumn<QString>("damagedName");
+        QTest::addColumn<bool>("damagePort");
+        QTest::newRow("damaged-sibling") << false << true << QString() << false;
+        QTest::newRow("damaged-current-profile") << true << true << QString() << false;
+        QTest::newRow("damaged-retained-target") << true << false << QString() << false;
+        QTest::newRow("renamed-current-invalid-host") << true << true << u"External damaged rename"_s << false;
+        QTest::newRow("renamed-current-invalid-port") << true << true << u"External damaged rename"_s << true;
     }
 
     void corruptProfileDoesNotDisturbHealthySession()
     {
         QFETCH(bool, damageCurrent);
         QFETCH(bool, keepConnected);
+        QFETCH(QString, damagedName);
+        QFETCH(bool, damagePort);
         Server healthy, substitute;
         QVERIFY(healthy.listen(QHostAddress::LocalHost) && substitute.listen(QHostAddress::LocalHost));
         // 管理器内联连接沿用服务器的 refresh_interval。这里设为 60 秒，
@@ -4324,6 +4296,7 @@ private slots:
         healthy.rateState = R"(,"refresh_interval":60000)";
         QTemporaryDir temporary;
         QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        settings.setValue(u"GUI/ConnectionSummary/DetailedTitle"_s, true);
         Remote::ServerProfileRepository repository(&settings);
         Remote::ServerProfile profile {.name = u"Healthy session"_s, .host = u"127.0.0.1"_s,
             .port = healthy.serverPort(), .authentication = Remote::Authentication::ApiKey,
@@ -4353,10 +4326,21 @@ private slots:
         QVERIFY(summary);
         QTest::mouseClick(summary, Qt::LeftButton);
         QTRY_VERIFY(showsMessage(window, u"Data ready"));
+        QVERIFY(connection.dataReady());
+        auto *view = window.taskView();
+        QVERIFY(view && view->model());
+        QTRY_COMPARE(view->model()->rowCount(), 2);
+        const QVariant firstTask = view->model()->index(0, 0).data();
+        const QVariant secondTask = view->model()->index(1, 0).data();
+        const QString originalTitle = window.windowTitle();
+        QVERIFY(originalTitle.contains(profile.name));
+        const QUrl originalEndpoint(Remote::serverProfileEndpoint(profile));
+        QCOMPARE(connection.serverUrl(), originalEndpoint);
         QTest::mouseClick(buttonNamed(window, u"Close"), Qt::LeftButton);
         QVERIFY2(settledRequestCount(healthy) >= 0, "Initial session traffic did not settle");
         const int requests = healthy.requestCount;
         const int sessions = healthy.sessionRequests;
+        const int syncs = healthy.syncRequests;
         if (!keepConnected)
         {
             QTest::mouseClick(summary, Qt::LeftButton);
@@ -4365,17 +4349,20 @@ private slots:
             // Disconnecting dismisses the panel as part of the existing flow.
             QTest::mouseClick(disconnect, Qt::LeftButton);
         }
-        // Damage may affect the active profile itself, not just a sibling.
+        // 独立 INI 写入模拟外部改名；非空名称不能掩盖同一档案的端点损坏。
         const int index = damageCurrent ? 1 : 2;
-        settings.setValue(u"Remote/ServerProfiles/Profiles/size"_s, index);
-        settings.setValue(u"Remote/ServerProfiles/Profiles/%1/Id"_s.arg(index),
+        QSettings external(settings.fileName(), QSettings::IniFormat);
+        external.setValue(u"Remote/ServerProfiles/Profiles/size"_s, index);
+        external.setValue(u"Remote/ServerProfiles/Profiles/%1/Id"_s.arg(index),
             damageCurrent ? profile.id : u"broken-identity"_s);
-        settings.setValue(u"Remote/ServerProfiles/Profiles/%1/Name"_s.arg(index), QString());
-        settings.setValue(u"Remote/ServerProfiles/Profiles/%1/Host"_s.arg(index),
-            u"127.0.0.1/invalid?api_key=damaged-endpoint-secret"_s);
-        settings.setValue(u"Remote/ServerProfiles/Profiles/%1/Port"_s.arg(index), substitute.serverPort());
-        settings.setValue(u"Remote/ServerProfiles/Profiles/%1/Authentication"_s.arg(index), u"apiKey"_s);
-        settings.sync();
+        external.setValue(u"Remote/ServerProfiles/Profiles/%1/Name"_s.arg(index), damagedName);
+        external.setValue(u"Remote/ServerProfiles/Profiles/%1/Host"_s.arg(index), damagePort
+            ? profile.host : u"127.0.0.1/invalid?api_key=damaged-endpoint-secret"_s);
+        external.setValue(u"Remote/ServerProfiles/Profiles/%1/Port"_s.arg(index), damagePort
+            ? QVariant(u"invalid-port"_s) : QVariant(substitute.serverPort()));
+        external.setValue(u"Remote/ServerProfiles/Profiles/%1/Authentication"_s.arg(index), u"apiKey"_s);
+        external.sync();
+        QCOMPARE(external.status(), QSettings::NoError);
         QFile store(settings.fileName());
         QVERIFY(store.open(QIODevice::ReadOnly));
         const QByteArray original = store.readAll();
@@ -4387,6 +4374,13 @@ private slots:
         QVERIFY(!showsMessage(window, u"damaged-endpoint-secret"));
         if (keepConnected)
         {
+            QVERIFY(summaryFor(*bar, profile.name));
+            QCOMPARE(window.windowTitle(), originalTitle);
+            QVERIFY(connection.dataReady());
+            QCOMPARE(connection.serverUrl(), originalEndpoint);
+            QCOMPARE(view->model()->rowCount(), 2);
+            QCOMPARE(view->model()->index(0, 0).data(), firstTask);
+            QCOMPARE(view->model()->index(1, 0).data(), secondTask);
             QVERIFY(showsMessage(window, u"Data ready"));
             QVERIFY(showsMessage(window, profile.name));
             QVERIFY(showsMessage(window, u"http://127.0.0.1:%1"_s.arg(healthy.serverPort())));
@@ -4417,9 +4411,36 @@ private slots:
         QTest::qWait(200);
         QCOMPARE(healthy.requestCount, requests);
         QCOMPARE(healthy.sessionRequests, sessions);
+        QCOMPARE(healthy.syncRequests, syncs);
         QCOMPARE(substitute.requestCount, 0);
+        if (keepConnected)
+        {
+            QVERIFY(summaryFor(*bar, profile.name));
+            QCOMPARE(window.windowTitle(), originalTitle);
+            QVERIFY(connection.dataReady());
+            QCOMPARE(connection.serverUrl(), originalEndpoint);
+            QCOMPARE(view->model()->rowCount(), 2);
+            QCOMPARE(view->model()->index(0, 0).data(), firstTask);
+            QCOMPARE(view->model()->index(1, 0).data(), secondTask);
+        }
         QVERIFY(store.open(QIODevice::ReadOnly));
         QCOMPARE(store.readAll(), original);
+        if (keepConnected && !damagedName.isEmpty())
+        {
+            // 展示刷新不触发请求；随后真实任务操作仍使用原端点和认证。
+            view->setFocus();
+            view->selectAll();
+            QVERIFY(chooseMenuAction(u"Sequential download", [&]
+            {
+                const auto point = view->visualRect(view->model()->index(0, 0)).center();
+                emit view->customContextMenuRequested(point);
+            }));
+            QTRY_COMPARE(healthy.toggled, QByteArray("hashes=") + healthy.second);
+            QCOMPARE(healthy.toggleAuthorization, QByteArray("Bearer fixture-token"));
+            QVERIFY2(settledRequestCount(healthy) >= 0, "Task operation traffic did not settle");
+            QCOMPARE(healthy.sessionRequests, sessions);
+            QCOMPARE(substitute.requestCount, 0);
+        }
     }
 
     void profileWithoutIdentityIsNotUnconfigured_data()

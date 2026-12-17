@@ -644,6 +644,8 @@ QList<Remote::ServerProfile> Remote::ConnectionBar::readProfiles()
     m_profileNames.clear();
     m_profileEndpoints.clear();
     m_profileErrors.clear();
+    const QString displayId = m_connection->state() == Connection::State::Connected
+        ? connectedProfileId() : m_connection->runtimeState().targetProfileId;
     for (const auto &profile : profiles)
     {
         if (!profile.configurationError.isEmpty())
@@ -654,11 +656,10 @@ QList<Remote::ServerProfile> Remote::ConnectionBar::readProfiles()
         }
         m_profileNames.insert(profile.id, Remote::redactSensitiveInfo(profile.name));
         m_profileEndpoints.insert(profile.id, QUrl(Remote::filteredEndpoint(QUrl(serverProfileEndpoint(profile)))));
+        // 只发布有效读取的名称，损坏档案不能覆盖健康会话的展示名。
+        if (profile.id == displayId)
+            m_connection->updateProfileDisplayName(profile.id, profile.name);
     }
-    const QString displayId = m_connection->state() == Connection::State::Connected
-        ? connectedProfileId() : m_connection->runtimeState().targetProfileId;
-    if (const auto profile = repository.profile(displayId))
-        m_connection->updateProfileDisplayName(profile->id, profile->name);
     if (!m_connection->runtimeState().targetProfileId.isEmpty()
         && !repository.profile(m_connection->runtimeState().targetProfileId))
         m_connection->clearTargetProfile();
