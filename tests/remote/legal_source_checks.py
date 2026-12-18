@@ -13,6 +13,7 @@ import importlib.util
 import json
 from pathlib import Path
 import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -23,6 +24,8 @@ sys.dont_write_bytecode = True
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "tools/check_artwork_notices.py"
+TOOL_SBOM = ROOT / "tools/check_release_sbom.py"
+SBOM = ROOT / "Qbitra.spdx.json"
 MANIFEST = ROOT / "third_party/artwork/artwork-manifest.json"
 NOTICES = (
     ROOT / "third_party/artwork/ARTWORK_NOTICES.txt",
@@ -32,8 +35,21 @@ ACTIVE_TEXTS = (
     "README.md",
     "AUTHORS",
     "THIRD_PARTY_NOTICES.md",
+    "Qbitra.spdx.json",
     "src/remote/aboutdialog.cpp",
 )
+SAMPLE_FILES = (
+    "Qbitra.spdx.json",
+    "CMakeLists.txt",
+    "COPYING",
+    "COPYING.GPLv2",
+    "COPYING.GPLv3",
+    "REUSE.toml",
+    "src/remote/aboutdialog.cpp",
+    "src/remote/aboutdialog.h",
+    "src/remote/translations/qtbase_zh_CN.ts",
+)
+SAMPLE_DIRS = ("LICENSES", "third_party")
 LEGACY_REPOSITORY_NAMES = ("qbitra-remote", "qbittorrent-remote")
 MUTABLE_REFERENCE = re.compile(
     r"https://github\.com/[^/\s)]+/[^/\s)]+/(?:tree|blob)/(?:main|master)(?=[/)#?\s]|$)")
@@ -48,9 +64,34 @@ def load_tool():
     return module
 
 
+def load_sbom_tool():
+    spec = importlib.util.spec_from_file_location("check_release_sbom", TOOL_SBOM)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def write_sbom(root, document):
+    (root / "Qbitra.spdx.json").write_text(
+        json.dumps(document, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8", newline="\n")
+
+
 def active_texts():
     yield from (ROOT / name for name in ACTIVE_TEXTS)
     yield from sorted((ROOT / "doc").glob("*.md"))
+
+
+def active_text(path):
+    text = path.read_text(encoding="utf-8")
+    if path == SBOM:
+        # extractedText is verbatim upstream legal/notice material and must not
+        # be rewritten; scan every SBOM-authored field for URL conventions.
+        document = json.loads(text)
+        for info in document.get("hasExtractedLicensingInfos", []):
+            info.pop("extractedText", None)
+        return json.dumps(document, ensure_ascii=False)
+    return text
 
 
 def stale_url_problems(relative, text):
@@ -149,7 +190,7 @@ class ActiveSourceUrlTest(unittest.TestCase):
         problems = []
         for path in active_texts():
             problems.extend(stale_url_problems(
-                path.relative_to(ROOT).as_posix(), path.read_text(encoding="utf-8")))
+                path.relative_to(ROOT).as_posix(), active_text(path)))
         self.assertEqual(problems, [])
 
     def test_stale_url_detector_catches_legacy_forms(self):
@@ -187,6 +228,143 @@ class ActiveSourceUrlTest(unittest.TestCase):
             if not re.search(r"(?:[0-9a-f]{40}|/refs/tags/|/v\d|/tree/|/blob/|/tar\.gz/)", url):
                 problems.append(f"{name}: not pinned to a tag or commit: {url}")
         self.assertEqual(problems, [])
+
+
+class ReleaseSbomConsistencyTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tool = load_sbom_tool()
+
+    def make_sample_root(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        for relative in SAMPLE_FILES:
+            target = root / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / relative, target)
+        for relative in SAMPLE_DIRS:
+            shutil.copytree(ROOT / relative, root / relative)
+        return root
+
+    def read_document(self, root):
+        return json.loads((root / "Qbitra.spdx.json").read_text(encoding="utf-8"))
+
+    def assert_problem(self, problems, *fragments):
+        self.assertTrue(problems, "expected validation to fail")
+        joined = "\n".join(problems)
+        for fragment in fragments:
+            self.assertIn(fragment, joined, problems)
+
+    def test_release_sbom_passes_all_consistency_checks(self):
+        self.assertEqual(self.tool.validate_release_sbom(ROOT), [])
+
+    def test_unmodified_sample_copy_passes(self):
+        root = self.make_sample_root()
+        self.assertEqual(self.tool.validate_release_sbom(root), [])
+
+    def test_missing_component_fails(self):
+        root = self.make_sample_root()
+        document = self.read_document(root)
+        document["packages"] = [
+            package for package in document["packages"]
+            if package.get("SPDXID") != "SPDXRef-Package-Artwork-Flags"
+        ]
+        write_sbom(root, document)
+        self.assert_problem(
+            self.tool.validate_release_sbom(root),
+            "SPDXRef-Package-Artwork-Flags", "missing expected package")
+
+    def test_tampered_license_expression_fails(self):
+        root = self.make_sample_root()
+        document = self.read_document(root)
+        for package in document["packages"]:
+            if package.get("SPDXID") == "SPDXRef-Package-QtBase":
+                package["licenseConcluded"] = "GPL-3.0-or-later"
+        write_sbom(root, document)
+        self.assert_problem(
+            self.tool.validate_release_sbom(root),
+            "SPDXRef-Package-QtBase", "LGPL-3.0-only")
+
+    def test_tampered_extracted_text_fails(self):
+        root = self.make_sample_root()
+        document = self.read_document(root)
+        for info in document["hasExtractedLicensingInfos"]:
+            if info.get("licenseId") == "LicenseRef-GNU-License-Document":
+                info["extractedText"] = info["extractedText"].replace("verbatim", "altered")
+        write_sbom(root, document)
+        self.assert_problem(
+            self.tool.validate_release_sbom(root),
+            "LicenseRef-GNU-License-Document", "extractedText")
+
+    def test_relationship_drift_or_deletion_fails(self):
+        with self.subTest(mutation="deleted"):
+            root = self.make_sample_root()
+            document = self.read_document(root)
+            document["relationships"] = [
+                relationship for relationship in document["relationships"]
+                if not (
+                    relationship.get("relationshipType") == "CONTAINS"
+                    and relationship.get("relatedSpdxElement")
+                    == "SPDXRef-Package-Artwork-Flags")
+            ]
+            write_sbom(root, document)
+            self.assert_problem(
+                self.tool.validate_release_sbom(root),
+                "CONTAINS", "SPDXRef-Package-Artwork-Flags")
+        with self.subTest(mutation="drifted"):
+            root = self.make_sample_root()
+            document = self.read_document(root)
+            for relationship in document["relationships"]:
+                if (
+                    relationship.get("relationshipType") == "CONTAINS"
+                    and relationship.get("relatedSpdxElement")
+                    == "SPDXRef-Package-Artwork-Flags"
+                ):
+                    relationship["relatedSpdxElement"] = "SPDXRef-Package-Artwork-QbtLogo"
+            write_sbom(root, document)
+            self.assert_problem(
+                self.tool.validate_release_sbom(root),
+                "CONTAINS", "SPDXRef-Package-Artwork-Flags")
+
+    def test_malformed_json_and_wrong_spdx_version_fail(self):
+        with self.subTest(mutation="malformed-json"):
+            root = self.make_sample_root()
+            (root / "Qbitra.spdx.json").write_text(
+                "{not valid json", encoding="utf-8", newline="\n")
+            self.assert_problem(
+                self.tool.validate_release_sbom(root),
+                "Qbitra.spdx.json", "invalid JSON")
+        with self.subTest(mutation="wrong-spdx-version"):
+            root = self.make_sample_root()
+            document = self.read_document(root)
+            document["spdxVersion"] = "SPDX-2.2"
+            write_sbom(root, document)
+            self.assert_problem(
+                self.tool.validate_release_sbom(root),
+                "spdxVersion", "SPDX-2.3")
+
+    def test_extra_license_file_fails(self):
+        root = self.make_sample_root()
+        (root / "LICENSES/LicenseRef-Extra.txt").write_text(
+            "extra\n", encoding="utf-8", newline="\n")
+        self.assert_problem(
+            self.tool.validate_release_sbom(root),
+            "LICENSES", "LicenseRef-Extra.txt")
+
+    def test_missing_license_file_fails(self):
+        with self.subTest(missing="standard-license"):
+            root = self.make_sample_root()
+            (root / "LICENSES/MIT.txt").unlink()
+            self.assert_problem(
+                self.tool.validate_release_sbom(root),
+                "LICENSES", "MIT.txt")
+        with self.subTest(missing="extracted-license"):
+            root = self.make_sample_root()
+            (root / "LICENSES/LicenseRef-Qt-Notices.txt").unlink()
+            self.assert_problem(
+                self.tool.validate_release_sbom(root),
+                "LicenseRef-Qt-Notices", "extractedText")
 
 
 if __name__ == "__main__":
