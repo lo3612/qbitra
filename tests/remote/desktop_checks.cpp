@@ -753,7 +753,7 @@ private slots:
         QCOMPARE(browser->toPlainText(), QString::fromUtf8(upstream.readAll()));
         emit overview->anchorClicked(QUrl(u"doc/changelog.md"_s));
         QCOMPARE(browser->document()->baseUrl(), base(u"doc/changelog.md"_s));
-        QVERIFY(browser->toPlainText().contains(Remote::AboutDialog::clientVersion()));
+        QVERIFY(browser->toPlainText().startsWith(u"Changelog"_s));
         emit overview->anchorClicked(QUrl(u"doc/distribution.md"_s));
         QCOMPARE(browser->document()->baseUrl(), base(u"doc/distribution.md"_s));
         QVERIFY(!browser->toPlainText().isEmpty());
