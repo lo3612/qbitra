@@ -27,14 +27,22 @@
 #include <QFontMetrics>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLabel>
+#include <QLineEdit>
 #include <QList>
+#include <QListWidget>
 #include <QPalette>
+#include <QPushButton>
 #include <QScreen>
 #include <QSignalBlocker>
 #include <QStringList>
 #include <QSysInfo>
-#include <QTabWidget>
+#include <QStackedWidget>
+#include <QStyle>
+#include <QTreeWidget>
 #include <QTextBlock>
 #include <QTextBrowser>
 #include <QTextCharFormat>
@@ -186,33 +194,37 @@ Remote::AboutDialog::AboutDialog(QWidget *parent)
     m_ui->logo->setPixmap(appIcon.pixmap(48, 48));
 
     auto *about = m_ui->textBrowserAbout;
-    about->setHtml(u"<p>%1 %2</p><p>%3</p>"_s.arg(
+    about->setHtml(u"<p>%1</p><p>%2</p><p>%3</p>"_s.arg(
         tr("Independent desktop client for the qBittorrent WebAPI.").toHtmlEscaped(),
-        tr("Downloads and seeding run on your qBittorrent server.").toHtmlEscaped(),
-        tr("Manage remote transfers, content, trackers, search, RSS and server settings from a native Qt interface. Available actions depend on the server API, permissions and configuration.").toHtmlEscaped())
-        + u"<p><b>%1</b><br>%2<br>%3</p>"_s.arg(
-            tr("Stable adaptation reference").toHtmlEscaped(),
-            tr("qBittorrent %1 / WebAPI %2").arg(QStringLiteral(QBITRA_REFERENCE_VERSION),
-                QStringLiteral(QBITRA_REFERENCE_WEBAPI)).toHtmlEscaped(),
-            tr("Adapted feature by feature; this is not a full merge of the upstream release or a claim that every WebAPI endpoint is implemented.").toHtmlEscaped())
-        + u"<p><b>%1</b><br>%2</p><p>%3</p>"_s.arg(
-            tr("Historical source import").toHtmlEscaped(),
-            tr("qBittorrent %1. Retained upstream code, forms and credits keep their original provenance.")
-                .arg(QStringLiteral(QBITRA_IMPORT_VERSION)).toHtmlEscaped(),
-            tr("Qbitra is independently maintained by lo3612 and contributors. It is not an official qBittorrent release and is not endorsed by the qBittorrent project.").toHtmlEscaped())
-        + u"<p>%1</p>"_s.arg(tr("Current distribution: GNU GPL version 3, without warranty. Qbitra-authored code is GPL-3.0-or-later; upstream and third-party components retain their own terms. See Licenses for the complete notices and source-delivery information.").toHtmlEscaped())
-        + u"<p><a href=\"qbitra:webapi\">%1</a> · <a href=\"doc/upstream-reference.md\">%2</a><br>"
-          u"<a href=\"https://github.com/lo3612/qbitra\">%3</a> · "
-          u"<a href=\"https://github.com/lo3612/qbitra/issues\">%4</a><br>"
-          u"<a href=\"qbitra:authors\">%5</a> · <a href=\"qbitra:licenses\">%6</a> · "
-          u"<a href=\"doc/distribution.md\">%7</a></p>"_s.arg(
-            tr("WebAPI Support").toHtmlEscaped(), tr("Upstream reference and compatibility notes").toHtmlEscaped(),
+        tr("Qbitra is independently maintained by lo3612 and contributors. It is not an official qBittorrent release and is not endorsed by the qBittorrent project.").toHtmlEscaped(),
+        releaseLicenseSummary())
+        + u"<p><a href=\"https://github.com/lo3612/qbitra\">%1</a> · "
+          u"<a href=\"https://github.com/lo3612/qbitra/issues\">%2</a><br>"
+          u"<a href=\"doc/distribution.md\">%3</a> · <a href=\"doc/changelog.md\">%4</a><br>"
+          u"<a href=\"qbitra:licenses\">%5</a> · <a href=\"qbitra:authors\">%6</a> · "
+          u"<a href=\"qbitra:webapi\">%7</a></p>"_s.arg(
             tr("Project source").toHtmlEscaped(), tr("Report an issue").toHtmlEscaped(),
-            tr("Authors and Credits").toHtmlEscaped(), tr("Licenses").toHtmlEscaped(),
-            tr("Source code and distribution").toHtmlEscaped()));
+            tr("Get corresponding source code").toHtmlEscaped(), tr("Release notes").toHtmlEscaped(),
+            tr("Licenses").toHtmlEscaped(), tr("Authors and Credits").toHtmlEscaped(),
+            tr("Compatibility").toHtmlEscaped()));
     about->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/"_s));
     updateLinkColors(about);
-    m_ui->webAPITabLayout->addWidget(new WebAPISupportWidget(m_ui->webAPITab));
+    auto *support = new WebAPISupportWidget(m_ui->compatibilityPage);
+    support->setAccessibleName(tr("WebAPI compatibility"));
+    m_ui->compatibilityLayout->addWidget(support);
+    connect(m_ui->aboutNavigation, &QListWidget::currentRowChanged, this, [this](const int row)
+    {
+        if ((row < 0) || (row >= m_ui->aboutPages->count()))
+            return;
+        m_ui->aboutPages->setCurrentIndex(row);
+        configureKeyboardNavigation();
+    });
+    for (int row = 0; row < m_ui->aboutNavigation->count(); ++row)
+    {
+        auto *item = m_ui->aboutNavigation->item(row);
+        item->setData(Qt::AccessibleTextRole, item->text());
+    }
+    m_ui->aboutNavigation->setCurrentRow(0);
 
     auto *credits = m_ui->creditsDocument;
     credits->setAccessibleName(tr("Attribution document"));
@@ -278,20 +290,22 @@ Remote::AboutDialog::AboutDialog(QWidget *parent)
     connect(licenses, &QComboBox::currentIndexChanged, this, showLicense);
     showLicense();
 
-    for (QTextBrowser *browser : {about, m_ui->textBrowserThanks, m_ui->textBrowserLicense})
+    for (QTextBrowser *browser : {about, m_ui->textBrowserThanks, m_ui->textBrowserLicense, m_ui->textBrowserBuild})
     {
+        browser->setOpenExternalLinks(false);
         browser->setOpenLinks(false);
         connect(browser, &QTextBrowser::anchorClicked, this,
             [this, browser](const QUrl &url) { openDocumentLink(browser, url); });
     }
     m_ui->textBrowserBuild->setPlainText(buildInformation());
-    connect(m_ui->btnCopyToClipboard, &QAbstractButton::clicked, this, &AboutDialog::copyVersionsToClipboard);
+    connect(m_ui->btnCopyVersion, &QAbstractButton::clicked, this, &AboutDialog::copyVersionsToClipboard);
+    connect(m_ui->btnCopyBuild, &QAbstractButton::clicked, this, [this]
+    {
+        QGuiApplication::clipboard()->setText(buildInformation());
+    });
     connect(m_ui->buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    const QFontMetrics metrics(font());
-    const QSize preferred = QSize(metrics.averageCharWidth() * 110, metrics.lineSpacing() * 36)
-        .expandedTo(QSize(920, 600));
-    const auto *display = screen();
-    resize(display ? preferred.boundedTo(display->availableGeometry().size() * 0.9) : preferred);
+    configureKeyboardNavigation();
+    updateWindowConstraints(true);
 }
 
 Remote::AboutDialog::~AboutDialog() = default;
@@ -299,14 +313,109 @@ Remote::AboutDialog::~AboutDialog() = default;
 void Remote::AboutDialog::changeEvent(QEvent *event)
 {
     QDialog::changeEvent(event);
-    if (event->type() == QEvent::PaletteChange)
+    if ((event->type() == QEvent::PaletteChange) || (event->type() == QEvent::FontChange)
+        || (event->type() == QEvent::StyleChange))
     {
-        // Defer until construction and Qt's palette propagation have completed.
+        // 等待 Qt 完成字体和调色板传播，也避免构造阶段访问未初始化控件。
         QTimer::singleShot(0, this, [this]
         {
-            for (QTextBrowser *browser : {m_ui->textBrowserAbout, m_ui->textBrowserThanks, m_ui->textBrowserLicense})
+            for (QTextBrowser *browser : findChildren<QTextBrowser *>())
                 updateLinkColors(browser);
+            updateWindowConstraints();
         });
+    }
+}
+
+QString Remote::AboutDialog::releaseLicenseSummary() const
+{
+    const QString resource = u":/qbitra/legal/Qbitra.spdx.json"_s;
+    QFile file(resource);
+    if (!file.open(QIODevice::ReadOnly))
+        return tr("Release license information unavailable: %1").arg(resource).toHtmlEscaped();
+    QJsonParseError error;
+    const QJsonDocument sbom = QJsonDocument::fromJson(file.readAll(), &error);
+    if ((error.error != QJsonParseError::NoError) || !sbom.isObject())
+        return tr("Release license information unavailable: %1").arg(resource).toHtmlEscaped();
+
+    QString projectLicense;
+    QString translationsLicense;
+    for (const QJsonValue &value : sbom.object().value(u"packages"_s).toArray())
+    {
+        const QJsonObject package = value.toObject();
+        const QString id = package.value(u"SPDXID"_s).toString();
+        const QString license = package.value(u"licenseConcluded"_s).toString();
+        if (id == u"SPDXRef-Package-Qbitra")
+            projectLicense = license;
+        else if (id == u"SPDXRef-Package-QtTranslations")
+            translationsLicense = license;
+    }
+    if (projectLicense.isEmpty() || translationsLicense.isEmpty())
+        return tr("Release license information unavailable: %1").arg(resource).toHtmlEscaped();
+
+    const QString distribution = (translationsLicense == u"GPL-3.0-only")
+        ? tr("Current distribution: GNU GPL version 3, without warranty.")
+        : tr("Current distribution: see the release SBOM for applicable license terms.");
+    return distribution.toHtmlEscaped() + u"<br>"_s
+        + tr("Qbitra-authored code: %1. Qt standard-control translations: %2. Other components retain their own terms.")
+            .arg(projectLicense, translationsLicense).toHtmlEscaped();
+}
+
+void Remote::AboutDialog::configureKeyboardNavigation()
+{
+    QList<QWidget *> controls {m_ui->aboutNavigation};
+    switch (m_ui->aboutPages->currentIndex())
+    {
+    case 0:
+        controls.append(m_ui->textBrowserAbout);
+        break;
+    case 1:
+        controls.append({m_ui->licenseDocument, m_ui->textBrowserLicense});
+        break;
+    case 2:
+        controls.append({m_ui->creditsDocument, m_ui->textBrowserThanks});
+        break;
+    case 3:
+        controls.append(m_ui->compatibilityPage->findChild<QLineEdit *>(u"webAPISupportFilter"_s));
+        controls.append(m_ui->compatibilityPage->findChild<QTreeWidget *>(u"webAPISupportTable"_s));
+        controls.append(m_ui->compatibilityPage->findChild<QTextBrowser *>(u"webAPISupportDetails"_s));
+        break;
+    case 4:
+        controls.append(m_ui->textBrowserBuild);
+        break;
+    default:
+        break;
+    }
+    controls.append({m_ui->btnCopyVersion, m_ui->btnCopyBuild, m_ui->buttonBox->button(QDialogButtonBox::Close)});
+    for (int index = 1; index < controls.size(); ++index)
+        setTabOrder(controls.at(index - 1), controls.at(index));
+    setTabOrder(controls.last(), controls.first());
+}
+
+void Remote::AboutDialog::updateWindowConstraints(const bool initial)
+{
+    auto *navigation = m_ui->aboutNavigation;
+    const QFontMetrics metrics(font());
+    const QFontMetrics navigationMetrics(navigation->font());
+    int textWidth = 0;
+    const int padding = navigationMetrics.horizontalAdvance(u"  "_s);
+    for (int row = 0; row < navigation->count(); ++row)
+    {
+        auto *item = navigation->item(row);
+        textWidth = qMax(textWidth, navigationMetrics.horizontalAdvance(item->text()));
+        item->setSizeHint({textWidth + padding, navigationMetrics.lineSpacing() + padding});
+    }
+    const int navigationWidth = textWidth + padding * 2 + navigation->frameWidth() * 2
+        + navigation->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, navigation);
+    navigation->setFixedWidth(navigationWidth);
+    const auto *display = screen();
+    const QSize limit = display ? display->availableGeometry().size() * 0.9 : QSize(1280, 900);
+    const QSize minimum(navigationWidth + metrics.averageCharWidth() * 45 + padding * 4,
+        metrics.lineSpacing() * 20);
+    setMinimumSize(minimum.boundedTo(limit));
+    if (initial)
+    {
+        const QSize preferred(navigationWidth + metrics.averageCharWidth() * 75, metrics.lineSpacing() * 34);
+        resize(preferred.expandedTo(minimumSize()).boundedTo(limit));
     }
 }
 
@@ -392,12 +501,16 @@ QString Remote::AboutDialog::buildInformation() const
         + row(tr("Qt modules"), u"Core, Network, Gui, Widgets, Svg"_s)
         + u'\n' + tr("Build metadata is captured at CMake configuration time. A modified source tree includes changes beyond the source revision; unknown means the source state could not be determined. The version alone does not identify a release source snapshot.")
         + u'\n' + tr("Historical import and stable adaptation reference are distinct from this Qbitra build's source revision. No upstream merge is implied.")
-        + u'\n' + tr("WebAPI support is operation- and parameter-specific. See the WebAPI Support tab for implemented routes, version requirements and limits; accepting a connection is not full API compatibility or proof of live validation.");
+        + u'\n' + tr("Adapted feature by feature; this is not a full merge of the upstream release or a claim that every WebAPI endpoint is implemented.")
+        + u'\n' + tr("qBittorrent %1. Retained upstream code, forms and credits keep their original provenance.").arg(QStringLiteral(QBITRA_IMPORT_VERSION))
+        + u'\n' + tr("WebAPI support is operation- and parameter-specific. See Compatibility for implemented routes, version requirements and limits; accepting a connection is not full API compatibility or proof of live validation.");
 }
 
 void Remote::AboutDialog::copyVersionsToClipboard() const
 {
-    QGuiApplication::clipboard()->setText(buildInformation());
+    QGuiApplication::clipboard()->setText(u"Qbitra %1\n%2: %3\n%4: %5"_s.arg(
+        clientVersion(), tr("Qt runtime"), QString::fromLatin1(qVersion()),
+        tr("Operating system"), QSysInfo::prettyProductName()));
 }
 
 void Remote::AboutDialog::openDocumentLink(QTextBrowser *browser, const QUrl &url)
@@ -406,7 +519,7 @@ void Remote::AboutDialog::openDocumentLink(QTextBrowser *browser, const QUrl &ur
     {
         browser->append(tr("Unable to open link: %1").arg(url.toDisplayString()).toHtmlEscaped());
     };
-    if (url.scheme() == u"https" || url.scheme() == u"mailto")
+    if (url.isValid() && ((url.scheme() == u"http") || (url.scheme() == u"https") || (url.scheme() == u"mailto")))
     {
         if (!QDesktopServices::openUrl(url))
             reportUnavailable();
@@ -415,18 +528,18 @@ void Remote::AboutDialog::openDocumentLink(QTextBrowser *browser, const QUrl &ur
     if (url == QUrl(u"qbitra:authors"_s))
     {
         m_ui->creditsDocument->setCurrentIndex(0);
-        m_ui->tw_tabs->setCurrentWidget(m_ui->thanksTab);
+        m_ui->aboutNavigation->setCurrentRow(2);
         return;
     }
     if (url == QUrl(u"qbitra:webapi"_s))
     {
-        m_ui->tw_tabs->setCurrentWidget(m_ui->webAPITab);
+        m_ui->aboutNavigation->setCurrentRow(3);
         return;
     }
     if (url == QUrl(u"qbitra:licenses"_s))
     {
         m_ui->licenseDocument->setCurrentIndex(0);
-        m_ui->tw_tabs->setCurrentWidget(m_ui->licenseTab);
+        m_ui->aboutNavigation->setCurrentRow(1);
         return;
     }
 
@@ -452,13 +565,13 @@ void Remote::AboutDialog::openDocumentLink(QTextBrowser *browser, const QUrl &ur
         const QSignalBlocker blocker(m_ui->creditsDocument);
         m_ui->creditsDocument->setCurrentIndex(index);
         target = m_ui->textBrowserThanks;
-        m_ui->tw_tabs->setCurrentWidget(m_ui->thanksTab);
+        m_ui->aboutNavigation->setCurrentRow(2);
     }
     else
     {
         const QSignalBlocker blocker(m_ui->licenseDocument);
         m_ui->licenseDocument->setCurrentIndex(m_ui->licenseDocument->findData(path));
-        m_ui->tw_tabs->setCurrentWidget(m_ui->licenseTab);
+        m_ui->aboutNavigation->setCurrentRow(1);
     }
     showDocument(target, path);
     if (resolved.hasFragment())

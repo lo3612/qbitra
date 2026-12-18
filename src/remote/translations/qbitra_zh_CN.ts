@@ -43,6 +43,50 @@ Original qBittorrent translations and attribution retained. -->
             <source>Copy build information</source>
             <translation>复制构建信息</translation>
         </message>
+        <message>
+            <source>About categories</source>
+            <translation>关于窗口分类</translation>
+        </message>
+        <message>
+            <source>Overview</source>
+            <translation>概览</translation>
+        </message>
+        <message>
+            <source>Compatibility</source>
+            <translation>兼容性</translation>
+        </message>
+        <message>
+            <source>About content</source>
+            <translation>关于窗口内容</translation>
+        </message>
+        <message>
+            <source>Qbitra application icon</source>
+            <translation>Qbitra 应用图标</translation>
+        </message>
+        <message>
+            <source>Application overview and links</source>
+            <translation>应用概览与链接</translation>
+        </message>
+        <message>
+            <source>License text and links</source>
+            <translation>许可文本与链接</translation>
+        </message>
+        <message>
+            <source>Attribution text and links</source>
+            <translation>署名文本与链接</translation>
+        </message>
+        <message>
+            <source>Complete build information</source>
+            <translation>完整构建信息</translation>
+        </message>
+        <message>
+            <source>Copy version information</source>
+            <translation>复制版本信息</translation>
+        </message>
+        <message>
+            <source>Copy all build information</source>
+            <translation>复制全部构建信息</translation>
+        </message>
     </context>
     <context>
         <name>AddNewTorrentDialog</name>
@@ -2599,6 +2643,42 @@ Use ';' to split multiple entries. Can use wildcard '*'.</source>
         <message>
             <source>WebAPI support is operation- and parameter-specific. See the WebAPI Support tab for implemented routes, version requirements and limits; accepting a connection is not full API compatibility or proof of live validation.</source>
             <translation>WebAPI 的支持情况因操作和参数而异。请在“WebAPI 支持”选项卡查看已实现的路由、版本要求和限制。能够建立连接并不代表 API 完全兼容，也不证明已在实际服务端上验证。</translation>
+        </message>
+        <message>
+            <source>Get corresponding source code</source>
+            <translation>获取对应源代码</translation>
+        </message>
+        <message>
+            <source>Release notes</source>
+            <translation>发行说明</translation>
+        </message>
+        <message>
+            <source>Compatibility</source>
+            <translation>兼容性</translation>
+        </message>
+        <message>
+            <source>WebAPI compatibility</source>
+            <translation>WebAPI 兼容性</translation>
+        </message>
+        <message>
+            <source>Release license information unavailable: %1</source>
+            <translation>发行许可信息不可用：%1</translation>
+        </message>
+        <message>
+            <source>Current distribution: GNU GPL version 3, without warranty.</source>
+            <translation>当前发行采用 GNU GPL 第 3 版，不提供担保。</translation>
+        </message>
+        <message>
+            <source>Current distribution: see the release SBOM for applicable license terms.</source>
+            <translation>当前发行的适用许可条款请参阅发行 SBOM。</translation>
+        </message>
+        <message>
+            <source>Qbitra-authored code: %1. Qt standard-control translations: %2. Other components retain their own terms.</source>
+            <translation>Qbitra 自有代码：%1。Qt 标准控件翻译：%2。其他组件保留各自条款。</translation>
+        </message>
+        <message>
+            <source>WebAPI support is operation- and parameter-specific. See Compatibility for implemented routes, version requirements and limits; accepting a connection is not full API compatibility or proof of live validation.</source>
+            <translation>WebAPI 的支持情况因操作和参数而异。请在“兼容性”页查看已实现的路由、版本要求和限制。能够建立连接并不代表 API 完全兼容，也不证明已在实际服务端上验证。</translation>
         </message>
     </context>
     <context>

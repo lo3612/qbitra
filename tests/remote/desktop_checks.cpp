@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "remote/aboutdialog.h"
 #include "remote/credentialstore.h"
 #include "remote/localization.h"
+#include "remote/mainwindow.h"
 #include "remote/optionsdialog.h"
 #include "remote/serverprofiles.h"
 #define main qbitraEntryPoint
 #include "remote/main.cpp"
 #undef main
+
+#include <cmath>
 
 #include <QAction>
 #include <QClipboard>
@@ -21,9 +25,14 @@
 #include <QMenu>
 #include <QLineEdit>
 #include <QLabel>
+#include <QListWidget>
 #include <QPushButton>
 #include <QProcess>
 #include <QScopeGuard>
+#include <QScreen>
+#include <QScrollBar>
+#include <QStackedWidget>
+#include <QSysInfo>
 #include <QTabWidget>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -67,12 +76,14 @@ class ExternalLinkRecorder final : public QObject
 public:
     ExternalLinkRecorder()
     {
+        QDesktopServices::setUrlHandler(u"http"_s, this, "open");
         QDesktopServices::setUrlHandler(u"https"_s, this, "open");
         QDesktopServices::setUrlHandler(u"mailto"_s, this, "open");
     }
 
     ~ExternalLinkRecorder() override
     {
+        QDesktopServices::unsetUrlHandler(u"http"_s);
         QDesktopServices::unsetUrlHandler(u"https"_s);
         QDesktopServices::unsetUrlHandler(u"mailto"_s);
     }
@@ -191,36 +202,122 @@ private slots:
             qApp->setFont(font);
         }
         Remote::AboutDialog about;
+        auto *navigation = about.findChild<QListWidget *>(u"aboutNavigation"_s);
+        auto *pages = about.findChild<QStackedWidget *>(u"aboutPages"_s);
+        auto *logo = about.findChild<QLabel *>(u"logo"_s);
+        auto *name = about.findChild<QLabel *>(u"labelName"_s);
         auto *overview = about.findChild<QTextBrowser *>(u"textBrowserAbout"_s);
         auto *build = about.findChild<QTextBrowser *>(u"textBrowserBuild"_s);
-        auto *copy = about.findChild<QPushButton *>(u"btnCopyToClipboard"_s);
-        auto *tabs = about.findChild<QTabWidget *>(u"tw_tabs"_s);
+        auto *copyVersion = about.findChild<QPushButton *>(u"btnCopyVersion"_s);
+        auto *copyBuild = about.findChild<QPushButton *>(u"btnCopyBuild"_s);
         auto *support = about.findChild<Remote::WebAPISupportWidget *>();
         auto *filter = about.findChild<QLineEdit *>(u"webAPISupportFilter"_s);
         auto *table = about.findChild<QTreeWidget *>(u"webAPISupportTable"_s);
         auto *details = about.findChild<QTextBrowser *>(u"webAPISupportDetails"_s);
         auto *summary = about.findChild<QLabel *>(u"webAPISupportSummary"_s);
-        QVERIFY(overview && build && copy && tabs && support && filter && table && details && summary);
+        QVERIFY(navigation && pages && logo && name && overview && build && copyVersion && copyBuild
+            && support && filter && table && details && summary);
+        const bool chinese = language == u"zh_CN";
+        const QStringList labels {
+            chinese ? u"概览"_s : u"Overview"_s,
+            chinese ? u"许可证"_s : u"Licenses"_s,
+            chinese ? u"作者与致谢"_s : u"Authors and Credits"_s,
+            chinese ? u"兼容性"_s : u"Compatibility"_s,
+            chinese ? u"构建信息"_s : u"Build Information"_s
+        };
+        const QStringList pageNames {
+            u"overviewPage"_s, u"licensesPage"_s, u"creditsPage"_s,
+            u"compatibilityPage"_s, u"buildPage"_s
+        };
+        QCOMPARE(navigation->count(), 5);
+        QCOMPARE(pages->count(), 5);
+        for (int row = 0; row < 5; ++row)
+        {
+            QCOMPARE(navigation->item(row)->text(), labels.at(row));
+            QCOMPARE(pages->widget(row)->objectName(), pageNames.at(row));
+            QVERIFY(!pages->widget(row)->accessibleName().isEmpty());
+        }
+        QCOMPARE(navigation->currentRow(), 0);
+        QCOMPARE(pages->currentIndex(), 0);
+        QVERIFY(!navigation->accessibleName().isEmpty());
+        QVERIFY(!pages->accessibleName().isEmpty());
+        QVERIFY(!logo->pixmap().isNull());
+        QVERIFY(name->text().contains(u"Qbitra "_s + Remote::AboutDialog::clientVersion()));
         const QString overviewText = overview->toPlainText();
         const QString buildText = build->toPlainText();
+        QVERIFY(!overview->accessibleName().isEmpty());
+        QVERIFY(!build->accessibleName().isEmpty());
+        QVERIFY(!copyVersion->accessibleName().isEmpty());
+        QVERIFY(!copyBuild->accessibleName().isEmpty());
+        QVERIFY(overviewText.contains(chinese ? u"独立桌面客户端"_s : u"Independent desktop client"_s));
+        QVERIFY(overviewText.contains(chinese ? u"并非 qBittorrent 官方发行版"_s : u"not an official qBittorrent release"_s));
+
+        // 概览许可摘要来自内嵌发行 SBOM，不在窗口中重复维护组件许可事实。
+        QFile sbomFile(u":/qbitra/legal/Qbitra.spdx.json"_s);
+        QVERIFY(sbomFile.open(QIODevice::ReadOnly));
+        const QJsonObject sbom = QJsonDocument::fromJson(sbomFile.readAll()).object();
+        QHash<QString, QString> concludedLicenses;
+        for (const QJsonValue &value : sbom.value(u"packages"_s).toArray())
+        {
+            const QJsonObject package = value.toObject();
+            concludedLicenses.insert(package.value(u"SPDXID"_s).toString(),
+                package.value(u"licenseConcluded"_s).toString());
+        }
+        const QString projectLicense = concludedLicenses.value(u"SPDXRef-Package-Qbitra"_s);
+        const QString translationsLicense = concludedLicenses.value(u"SPDXRef-Package-QtTranslations"_s);
+        QVERIFY(!projectLicense.isEmpty());
+        QVERIFY(!translationsLicense.isEmpty());
+        QVERIFY(overviewText.contains(projectLicense));
+        QVERIFY(overviewText.contains(translationsLicense));
+        QVERIFY(overviewText.contains(chinese ? u"GNU GPL 第 3 版"_s : u"GNU GPL version 3"_s));
+
+        QStringList overviewHrefs;
+        for (QTextBlock block = overview->document()->begin(); block.isValid(); block = block.next())
+        {
+            for (auto it = block.begin(); !it.atEnd(); ++it)
+            {
+                const QTextFragment fragment = it.fragment();
+                if (!fragment.isValid() || !fragment.charFormat().isAnchor())
+                    continue;
+                QVERIFY(!fragment.text().trimmed().isEmpty());
+                overviewHrefs.append(fragment.charFormat().anchorHref());
+            }
+        }
+        for (const QString &href : {u"https://github.com/lo3612/qbitra"_s,
+                 u"https://github.com/lo3612/qbitra/issues"_s,
+                 u"doc/distribution.md"_s, u"doc/changelog.md"_s,
+                 u"qbitra:licenses"_s, u"qbitra:authors"_s, u"qbitra:webapi"_s})
+            QVERIFY2(overviewHrefs.contains(href), qPrintable(href));
+
+        // 历史导入、适配参考与源码构建详情应留在构建信息页。
+        for (const auto &value : {QStringLiteral(QBITRA_IMPORT_VERSION), QStringLiteral(QBITRA_IMPORT_COMMIT),
+                 QStringLiteral(QBITRA_REFERENCE_VERSION), QStringLiteral(QBITRA_REFERENCE_WEBAPI),
+                 QStringLiteral(QBITRA_REFERENCE_COMMIT), QStringLiteral(QBITRA_REFERENCE_TAG),
+                 QStringLiteral(QBITRA_REFERENCE_TAG_OBJECT), QStringLiteral(QBITRA_CONFIGURED_AT)})
+        {
+            QVERIFY2(!overviewText.contains(value), qPrintable(value));
+            if (value != QStringLiteral(QBITRA_IMPORT_VERSION) && value != QStringLiteral(QBITRA_REFERENCE_VERSION)
+                && value != QStringLiteral(QBITRA_REFERENCE_WEBAPI))
+                QVERIFY2(buildText.contains(value), qPrintable(value));
+        }
         for (const auto &value : {QStringLiteral(QBITRA_IMPORT_VERSION), QStringLiteral(QBITRA_REFERENCE_VERSION),
                  QStringLiteral(QBITRA_REFERENCE_WEBAPI)})
-        {
-            QVERIFY(overviewText.contains(value));
-            QVERIFY(buildText.contains(value));
-        }
-        for (const auto &value : {QStringLiteral(QBITRA_IMPORT_COMMIT), QStringLiteral(QBITRA_REFERENCE_COMMIT),
-                 QStringLiteral(QBITRA_REFERENCE_TAG), QStringLiteral(QBITRA_REFERENCE_TAG_OBJECT),
-                 QStringLiteral(QBITRA_CONFIGURED_AT)})
             QVERIFY(buildText.contains(value));
         QVERIFY(!buildText.contains(u"4.0.0 to 5.3.0"));
         QVERIFY(!buildText.contains(u"4.0.0 至 5.3.0"));
-        QVERIFY(buildText.contains(language == u"zh_CN" ? u"历史源码导入" : u"Historical source import"));
-        QVERIFY(buildText.contains(language == u"zh_CN" ? u"稳定适配参考" : u"Stable adaptation reference"));
+        QVERIFY(buildText.contains(chinese ? u"历史源码导入"_s : u"Historical source import"_s));
+        QVERIFY(buildText.contains(chinese ? u"稳定适配参考"_s : u"Stable adaptation reference"_s));
         // Screenshot runs on Windows must leave the desktop clipboard alone.
         if (QGuiApplication::platformName() == u"offscreen")
         {
-            copy->click();
+            copyVersion->click();
+            const QString versionText = QGuiApplication::clipboard()->text();
+            QVERIFY(versionText.contains(Remote::AboutDialog::clientVersion()));
+            QVERIFY(versionText.contains(QString::fromLatin1(qVersion())));
+            QVERIFY(versionText.contains(QSysInfo::prettyProductName()));
+            QVERIFY(!versionText.contains(QStringLiteral(QBITRA_IMPORT_COMMIT)));
+            QVERIFY(!versionText.contains(QStringLiteral(QBITRA_CONFIGURED_AT)));
+            copyBuild->click();
             QCOMPARE(QGuiApplication::clipboard()->text(), buildText);
         }
         QCOMPARE(table->topLevelItemCount(), Remote::apiEndpointCatalog().size() + Remote::apiParameterCatalog().size());
@@ -234,16 +331,56 @@ private slots:
         const int total = visibleRows();
         QVERIFY(summary->text().contains(QStringLiteral(QBITRA_REFERENCE_WEBAPI)));
         QCOMPARE(table->columnCount(), 4);
-        QCOMPARE(table->headerItem()->text(0), language == u"zh_CN" ? u"功能"_s : u"Function"_s);
-        QCOMPARE(table->headerItem()->text(1), language == u"zh_CN" ? u"参考路由"_s : u"Reference route"_s);
-        QCOMPARE(table->headerItem()->text(2), language == u"zh_CN" ? u"客户端要求"_s : u"Client requirement"_s);
-        QCOMPARE(table->headerItem()->text(3), language == u"zh_CN" ? u"客户端用途"_s : u"Client use"_s);
+        QCOMPARE(table->headerItem()->text(0), chinese ? u"功能"_s : u"Function"_s);
+        QCOMPARE(table->headerItem()->text(1), chinese ? u"参考路由"_s : u"Reference route"_s);
+        QCOMPARE(table->headerItem()->text(2), chinese ? u"客户端要求"_s : u"Client requirement"_s);
+        QCOMPARE(table->headerItem()->text(3), chinese ? u"客户端用途"_s : u"Client use"_s);
         emit overview->anchorClicked(QUrl(u"qbitra:webapi"_s));
-        QCOMPARE(tabs->currentWidget()->objectName(), u"webAPITab"_s);
-        QCOMPARE(tabs->tabText(tabs->currentIndex()), language == u"zh_CN" ? u"WebAPI 支持"_s : u"WebAPI Support"_s);
+        QCOMPARE(navigation->currentRow(), 3);
+        QCOMPARE(pages->currentWidget()->objectName(), u"compatibilityPage"_s);
         about.show();
         QVERIFY(about.isVisible());
         QTest::qWait(50);
+        const QSize maximumInitial = about.screen()->availableGeometry().size() * 0.9;
+        QVERIFY(about.width() <= maximumInitial.width());
+        QVERIFY(about.height() <= maximumInitial.height());
+        const QSize initialSize = about.size();
+        about.resize(about.minimumSize());
+        QCoreApplication::processEvents();
+        QVERIFY(navigation->width() >= navigation->sizeHintForColumn(0));
+        QVERIFY(!navigation->horizontalScrollBar()->isVisible());
+        for (int row = 0; row < navigation->count(); ++row)
+        {
+            QVERIFY(navigation->fontMetrics().horizontalAdvance(navigation->item(row)->text())
+                <= navigation->viewport()->width());
+        }
+        about.resize(initialSize);
+        const auto luminance = [](const QColor &color)
+        {
+            const auto linear = [](const double value)
+            {
+                return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
+            };
+            return 0.2126 * linear(color.redF()) + 0.7152 * linear(color.greenF()) + 0.0722 * linear(color.blueF());
+        };
+        for (const QTextBrowser *browser : {overview, about.findChild<QTextBrowser *>(u"textBrowserLicense"_s),
+                 about.findChild<QTextBrowser *>(u"textBrowserThanks"_s), build})
+        {
+            QVERIFY(browser);
+            for (QTextBlock block = browser->document()->begin(); block.isValid(); block = block.next())
+            {
+                for (auto it = block.begin(); !it.atEnd(); ++it)
+                {
+                    const QTextCharFormat format = it.fragment().charFormat();
+                    if (!format.isAnchor())
+                        continue;
+                    const double foreground = luminance(format.foreground().color()) + 0.05;
+                    const double background = luminance(browser->palette().color(QPalette::Base)) + 0.05;
+                    QVERIFY(qMax(foreground, background) / qMin(foreground, background) >= 4.5);
+                    QVERIFY(format.fontUnderline());
+                }
+            }
+        }
         const QString folder = qEnvironmentVariable("QBITRA_LAYOUT_DIR");
         const auto screenshot = [&](const QString &page)
         {
@@ -265,11 +402,156 @@ private slots:
         QCOMPARE(visibleRows(), 0);
         filter->clear();
         QCOMPARE(visibleRows(), total);
-        tabs->setCurrentIndex(0);
+        navigation->setCurrentRow(0);
+        QCOMPARE(pages->currentIndex(), 0);
         QVERIFY(screenshot(u"overview"_s));
-        tabs->setCurrentWidget(build->parentWidget());
+        navigation->setCurrentRow(4);
+        QCOMPARE(pages->currentIndex(), 4);
         QVERIFY(screenshot(u"build"_s));
         about.close();
+    }
+
+    void aboutShellNavigationAndWindowBehavior()
+    {
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(u"en"_s));
+        const QFont previousFont = qApp->font();
+        const auto restore = qScopeGuard([&] { qApp->setFont(previousFont); });
+        Remote::initializeAppearance();
+        Remote::AboutDialog about;
+        auto *navigation = about.findChild<QListWidget *>(u"aboutNavigation"_s);
+        auto *pages = about.findChild<QStackedWidget *>(u"aboutPages"_s);
+        auto *overview = about.findChild<QTextBrowser *>(u"textBrowserAbout"_s);
+        auto *copyVersion = about.findChild<QPushButton *>(u"btnCopyVersion"_s);
+        auto *copyBuild = about.findChild<QPushButton *>(u"btnCopyBuild"_s);
+        auto *licenseDocument = about.findChild<QComboBox *>(u"licenseDocument"_s);
+        auto *licenseText = about.findChild<QTextBrowser *>(u"textBrowserLicense"_s);
+        auto *creditsDocument = about.findChild<QComboBox *>(u"creditsDocument"_s);
+        auto *creditsText = about.findChild<QTextBrowser *>(u"textBrowserThanks"_s);
+        auto *support = about.findChild<Remote::WebAPISupportWidget *>();
+        auto *compatibilityPage = about.findChild<QWidget *>(u"compatibilityPage"_s);
+        QVERIFY(navigation && pages && overview && copyVersion && copyBuild && licenseDocument && licenseText
+            && creditsDocument && creditsText && support && compatibilityPage);
+        QVERIFY(!support->accessibleName().isEmpty());
+        QVERIFY(!licenseDocument->accessibleName().isEmpty());
+        QVERIFY(!licenseText->accessibleName().isEmpty());
+        QVERIFY(!creditsDocument->accessibleName().isEmpty());
+        QVERIFY(!creditsText->accessibleName().isEmpty());
+
+        about.show();
+        QVERIFY(about.isVisible());
+        QTest::qWait(50);
+        const QRect available = about.screen()->availableGeometry();
+        QVERIFY2(about.width() <= qRound(available.width() * 0.9), qPrintable(QString::number(about.width())));
+        QVERIFY2(about.height() <= qRound(available.height() * 0.9), qPrintable(QString::number(about.height())));
+        QVERIFY(about.minimumWidth() > 0);
+        QVERIFY(about.minimumHeight() > 0);
+
+        const QStringList pageNames {
+            u"overviewPage"_s, u"licensesPage"_s, u"creditsPage"_s,
+            u"compatibilityPage"_s, u"buildPage"_s
+        };
+        for (int row = 0; row < pageNames.size(); ++row)
+        {
+            navigation->setCurrentRow(row);
+            QCoreApplication::processEvents();
+            QCOMPARE(pages->currentIndex(), row);
+            QCOMPARE(pages->currentWidget()->objectName(), pageNames.at(row));
+            QVERIFY(pages->currentWidget()->isVisible());
+        }
+        navigation->setCurrentRow(1);
+        QVERIFY(licenseDocument->isVisible() && licenseText->isVisible());
+        navigation->setCurrentRow(2);
+        QVERIFY(creditsDocument->isVisible() && creditsText->isVisible());
+        navigation->setCurrentRow(3);
+        QVERIFY(support->isVisible());
+
+        about.resize(about.minimumSize());
+        QCoreApplication::processEvents();
+        QVERIFY(navigation->width() >= navigation->sizeHintForColumn(0));
+        QVERIFY(!navigation->horizontalScrollBar()->isVisible());
+        QVERIFY(pages->currentWidget()->width() > 0);
+
+        const QList<QWidget *> pageEntries {overview, licenseDocument, creditsDocument,
+            compatibilityPage->findChild<QLineEdit *>(u"webAPISupportFilter"_s),
+            about.findChild<QTextBrowser *>(u"textBrowserBuild"_s)};
+        for (int row = 0; row < pageEntries.size(); ++row)
+        {
+            navigation->setCurrentRow(row);
+            navigation->setFocus();
+            QTRY_VERIFY(navigation->hasFocus());
+            QTest::keyClick(navigation, Qt::Key_Tab);
+            QTRY_COMPARE(QApplication::focusWidget(), pageEntries.at(row));
+            // 富文本的 Tab 可先遍历页内链接；不能跳入其他隐藏页面。
+            int steps = 0;
+            while ((QApplication::focusWidget() != copyVersion) && (steps++ < 32))
+            {
+                QWidget *focused = QApplication::focusWidget();
+                QVERIFY(focused);
+                QVERIFY(pages->currentWidget()->isAncestorOf(focused));
+                QTest::keyClick(focused, Qt::Key_Tab);
+            }
+            QCOMPARE(QApplication::focusWidget(), copyVersion);
+            QTest::keyClick(copyVersion, Qt::Key_Tab);
+            QTRY_COMPARE(QApplication::focusWidget(), copyBuild);
+        }
+
+        navigation->setFocus();
+        QTRY_VERIFY(navigation->hasFocus());
+        QTest::keyClick(navigation, Qt::Key_Escape);
+        QTRY_VERIFY(!about.isVisible());
+    }
+
+    void aboutSingleInstanceLifecycle()
+    {
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection);
+        window.show();
+        QTest::qWait(20);
+        auto *action = window.findChild<QAction *>(u"actionAbout"_s);
+        QVERIFY(action);
+        action->trigger();
+        auto *first = window.findChild<Remote::AboutDialog *>();
+        QVERIFY(first);
+        QVERIFY(first->isVisible());
+        QVERIFY(!first->isModal());
+        const QSize initialSize = first->size();
+        auto *firstNavigation = first->findChild<QListWidget *>(u"aboutNavigation"_s);
+        auto *firstPages = first->findChild<QStackedWidget *>(u"aboutPages"_s);
+        QVERIFY(firstNavigation && firstPages);
+        QCOMPARE(firstNavigation->currentRow(), 0);
+        firstNavigation->setCurrentRow(4);
+        QCOMPARE(firstPages->currentIndex(), 4);
+
+        action->trigger();
+        QCoreApplication::processEvents();
+        QCOMPARE(window.findChildren<Remote::AboutDialog *>().size(), 1);
+        QCOMPARE(window.findChild<Remote::AboutDialog *>(), first);
+        QVERIFY(first->isVisible());
+        QCOMPARE(firstNavigation->currentRow(), 4);
+
+        first->showMinimized();
+        QCoreApplication::processEvents();
+        action->trigger();
+        QCoreApplication::processEvents();
+        QVERIFY(!first->isMinimized());
+        QVERIFY(first->isVisible());
+
+        first->resize(first->minimumSize());
+        first->close();
+        QTRY_VERIFY(window.findChild<Remote::AboutDialog *>() == nullptr);
+        action->trigger();
+        auto *second = window.findChild<Remote::AboutDialog *>();
+        QVERIFY(second);
+        QCOMPARE(second->size(), initialSize);
+        // 已释放实例的地址可被分配器复用；重新打开的状态才是外部契约。
+        auto *secondNavigation = second->findChild<QListWidget *>(u"aboutNavigation"_s);
+        auto *secondPages = second->findChild<QStackedWidget *>(u"aboutPages"_s);
+        QVERIFY(secondNavigation && secondPages);
+        QCOMPARE(secondNavigation->currentRow(), 0);
+        QCOMPARE(secondPages->currentIndex(), 0);
+        second->close();
+        QTRY_VERIFY(window.findChild<Remote::AboutDialog *>() == nullptr);
     }
 
     void numberDateLocaleModes()
@@ -469,6 +751,12 @@ private slots:
         QFile upstream(u":/qbitra/legal/third_party/qbittorrent/COPYING"_s);
         QVERIFY(upstream.open(QIODevice::ReadOnly | QIODevice::Text));
         QCOMPARE(browser->toPlainText(), QString::fromUtf8(upstream.readAll()));
+        emit overview->anchorClicked(QUrl(u"doc/changelog.md"_s));
+        QCOMPARE(browser->document()->baseUrl(), base(u"doc/changelog.md"_s));
+        QVERIFY(browser->toPlainText().contains(Remote::AboutDialog::clientVersion()));
+        emit overview->anchorClicked(QUrl(u"doc/distribution.md"_s));
+        QCOMPARE(browser->document()->baseUrl(), base(u"doc/distribution.md"_s));
+        QVERIFY(!browser->toPlainText().isEmpty());
         emit overview->anchorClicked(QUrl(u"doc/upstream-reference.md"_s));
         QCOMPARE(browser->document()->baseUrl(), base(u"doc/upstream-reference.md"_s));
         QVERIFY(browser->toPlainText().contains(QStringLiteral(QBITRA_REFERENCE_COMMIT)));
@@ -504,11 +792,38 @@ private slots:
         QCOMPARE(browser->document()->baseUrl(), base(u"doc/distribution.md"_s));
 
         ExternalLinkRecorder external;
+        auto *navigation = about.findChild<QListWidget *>();
+        auto *pages = about.findChild<QStackedWidget *>();
+        QVERIFY(navigation && pages);
+        for (const auto &[url, expectedPage] : QList<QPair<QUrl, int>> {
+                 {QUrl(u"qbitra:licenses"_s), 1}, {QUrl(u"qbitra:authors"_s), 2},
+                 {QUrl(u"qbitra:webapi"_s), 3}})
+        {
+            emit overview->anchorClicked(url);
+            QCOMPARE(navigation->currentRow(), expectedPage);
+            QCOMPARE(pages->currentIndex(), expectedPage);
+        }
+        const QUrl overviewBase = overview->document()->baseUrl();
+        for (const QString &invalid : {u"qbitra:unknown"_s, u"javascript:alert(1)"_s,
+                 u"qrc:/qbitra/legal/../private/COPYING"_s, u"qrc:/qbitra/legal/%2e%2e/private/COPYING"_s,
+                 u"qrc://other/qbitra/legal/COPYING"_s, u"qrc:/qbitra/legal/COPYING?download=1"_s,
+                 u"file:///COPYING"_s, u"unknown/COPYING"_s})
+        {
+            const QString beforeInvalid = overview->toPlainText();
+            emit overview->anchorClicked(QUrl(invalid));
+            QCOMPARE(navigation->currentRow(), 3);
+            QCOMPARE(pages->currentIndex(), 3);
+            QCOMPARE(overview->document()->baseUrl(), overviewBase);
+            QVERIFY(overview->toPlainText() != beforeInvalid);
+        }
+        QVERIFY(external.urls.isEmpty());
         const QUrl web(u"https://www.qbittorrent.org/"_s);
+        const QUrl http(u"http://example.org/"_s);
         const QUrl email(u"mailto:example@example.org"_s);
         emit browser->anchorClicked(web);
+        emit browser->anchorClicked(http);
         emit browser->anchorClicked(email);
-        QCOMPARE(external.urls, QList<QUrl>({web, email}));
+        QCOMPARE(external.urls, QList<QUrl>({web, http, email}));
     }
 
     void sourcesAndFileOpen()

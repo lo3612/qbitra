@@ -47,6 +47,9 @@ namespace Remote
 
     private:
         QString buildInformation() const;
+        QString releaseLicenseSummary() const;
+        void configureKeyboardNavigation();
+        void updateWindowConstraints(bool initial = false);
         void copyVersionsToClipboard() const;
         void openDocumentLink(QTextBrowser *browser, const QUrl &url);
 

@@ -1089,6 +1089,10 @@ void Remote::MainWindow::bindActions()
     {
         if (m_aboutDialog)
         {
+            if (m_aboutDialog->isMinimized())
+                m_aboutDialog->showNormal();
+            m_aboutDialog->show();
+            m_aboutDialog->raise();
             m_aboutDialog->activateWindow();
             return;
         }
