@@ -393,6 +393,12 @@ SPDX-FileCopyrightText = ["2007 Free Software Foundation, Inc."]
 SPDX-License-Identifier = "LicenseRef-GNU-License-Document"
 
 [[annotations]]
+path = ["LICENSES/LicenseRef-Qt-Commercial.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["The Qt Company Ltd."]
+SPDX-License-Identifier = "LicenseRef-Qt-Commercial"
+
+[[annotations]]
 path = ["third_party/artwork/qbt-mono-original-attribution.txt"]
 precedence = "override"
 SPDX-FileCopyrightText = ["Daniel Eguren", "Nowshed H. Imran (now-im)"]

@@ -358,7 +358,7 @@ private slots:
             u"GPL-3.0-only.txt"_s, u"GPL-3.0-or-later.txt"_s, u"LGPL-3.0-only.txt"_s,
             u"LGPL-3.0-or-later.txt"_s, u"LicenseRef-Artwork-Notices.txt"_s,
             u"LicenseRef-GNU-License-Document.txt"_s, u"LicenseRef-LGPL-version-unspecified.txt"_s,
-            u"LicenseRef-Qt-Notices.txt"_s, u"MIT.txt"_s
+            u"LicenseRef-Qt-Commercial.txt"_s, u"LicenseRef-Qt-Notices.txt"_s, u"MIT.txt"_s
         };
         QStringList embeddedLicenseNames;
         const QDir resourceDirectory(u":/qbitra/legal/LICENSES"_s);
