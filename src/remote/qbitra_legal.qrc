@@ -34,6 +34,7 @@
         <file alias="LICENSES/LicenseRef-Artwork-Notices.txt">../../LICENSES/LicenseRef-Artwork-Notices.txt</file>
         <file alias="LICENSES/LicenseRef-GNU-License-Document.txt">../../LICENSES/LicenseRef-GNU-License-Document.txt</file>
         <file alias="LICENSES/LicenseRef-LGPL-version-unspecified.txt">../../LICENSES/LicenseRef-LGPL-version-unspecified.txt</file>
+        <file alias="LICENSES/LicenseRef-Qt-Commercial.txt">../../LICENSES/LicenseRef-Qt-Commercial.txt</file>
         <file alias="LICENSES/LicenseRef-Qt-Notices.txt">../../LICENSES/LicenseRef-Qt-Notices.txt</file>
         <file alias="LICENSES/MIT.txt">../../LICENSES/MIT.txt</file>
         <!-- Supporting documents are navigable offline but are not mandatory deployment inputs. -->

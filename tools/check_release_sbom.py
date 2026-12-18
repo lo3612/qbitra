@@ -9,13 +9,14 @@ expected components and license facts, verbatim LicenseRef extracted texts,
 LICENSES/ inventory, relationships, REUSE records, the artwork/Qt/translations/
 Windows manifests and the retained notices. No network access is used.
 
-LicenseRef-Qt-Commercial is the sole LicenseRef exempt from extracted text: it
-appears only as an upstream option in Qt licenseDeclared expressions, Qbitra
-does not select it, and the repository ships no authoritative commercial
-license text to embed.
+SPDX 2.3 第 10.1、10.2 节要求每个已引用的 LicenseRef 有对应原文提取记录。
+LicenseRef-Qt-Commercial 是 Qt licenseDeclared 中的上游选项，Qbitra 未选择它，
+但仍将已安装 Qt 6.12.0 SBOM 的权威原文保存在 hasExtractedLicensingInfos 和
+LICENSES/LicenseRef-Qt-Commercial.txt 中，不能以未选择为由豁免。
 """
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -36,10 +37,13 @@ STANDARD_LICENSE_IDS = (
 EXTRACTED_LICENSE_IDS = (
     "LicenseRef-Artwork-Notices",
     "LicenseRef-Qt-Notices",
+    "LicenseRef-Qt-Commercial",
     "LicenseRef-GNU-License-Document",
     "LicenseRef-LGPL-version-unspecified",
 )
 QT_COMMERCIAL_REF = "LicenseRef-Qt-Commercial"
+# 已逐字节核验已安装 qtbase/qtsvg-6.12.0.spdx.json 的同名 extractedText。
+QT_COMMERCIAL_TEXT_SHA256 = "9b1f50aae6267f9d5e0ceb6775ee86450262c25ec7c0573e151fe5d3f18a4700"
 QT_LICENSE_EXPRESSION = (
     "LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only"
 )
@@ -114,7 +118,7 @@ EXPECTED_PACKAGE_FACTS = {
         "version": "2026-11-16",
         "downloadLocation": "https://github.com/lo3612/qbitra",
         "licenseDeclared": "GPL-2.0-or-later AND GPL-3.0-or-later",
-        "licenseConcluded": "GPL-3.0-or-later",
+        "licenseConcluded": "GPL-2.0-or-later AND GPL-3.0-or-later",
         "copyright_terms": ("HVS", "Atif Afzal", "lo3612"),
         "source_terms": (),
         "license_comment_terms": ("GPL-2.0-or-later", "GPL-3.0-or-later"),
@@ -148,7 +152,7 @@ EXPECTED_PACKAGE_FACTS = {
             "https://github.com/keeferrourke/la-capitaine-icon-theme/tree/"
             "1717f4d846cff745895ccdefbd65ba3726c20064"),
         "licenseDeclared": "GPL-3.0-or-later AND MIT",
-        "licenseConcluded": "GPL-3.0-or-later",
+        "licenseConcluded": "GPL-3.0-or-later AND MIT",
         "copyright_terms": ("Keefer Rourke",),
         "source_terms": ("1717f4d846cff745895ccdefbd65ba3726c20064",),
         "license_comment_terms": ("GPL-3.0-or-later", "MIT"),
@@ -270,6 +274,11 @@ QT_MODULES = (
 )
 
 REUSE_TARGETS = {
+    "LICENSES/LicenseRef-Qt-Commercial.txt": {
+        "license": "LicenseRef-Qt-Commercial",
+        "copyright_terms": ("The Qt Company",),
+        "require_annotation": True,
+    },
     "Qbitra.spdx.json": {
         "license": "GPL-3.0-or-later",
         "copyright_terms": ("2026", "lo3612"),
@@ -520,7 +529,8 @@ def _validate_relationships(document, package_ids, problems):
     for spdx_id in EXPECTED_PACKAGE_FACTS:
         if spdx_id == "SPDXRef-Package-Qbitra":
             continue
-        expected.append(("SPDXRef-Package-Qbitra", "CONTAINS", spdx_id))
+        kind = "DEPENDS_ON" if spdx_id == "SPDXRef-Package-Windows-VCRedist" else "CONTAINS"
+        expected.append(("SPDXRef-Package-Qbitra", kind, spdx_id))
     for relationship in expected:
         if relationship not in actual:
             problems.append(
@@ -565,9 +575,6 @@ def _validate_licenses(document, package_by_id, root, problems):
                 if isinstance(value, str) and APACHE_ID in value:
                     problems.append(
                         f"Qbitra.spdx.json: extracted licensing info {license_id} {field} must not reference {APACHE_ID}")
-            if license_id == QT_COMMERCIAL_REF:
-                problems.append(
-                    f"Qbitra.spdx.json: {QT_COMMERCIAL_REF} must not provide extractedText")
 
     for required in EXTRACTED_LICENSE_IDS:
         if required not in infos:
@@ -610,15 +617,33 @@ def _validate_licenses(document, package_by_id, root, problems):
             if info.get("extractedText") != authoritative:
                 problems.append(
                     f"Qbitra.spdx.json: extractedText for {license_id} does not match LICENSES/{license_id}.txt verbatim")
+            if license_id == QT_COMMERCIAL_REF:
+                digest = hashlib.sha256(authoritative.encode("utf-8")).hexdigest()
+                if digest != QT_COMMERCIAL_TEXT_SHA256:
+                    problems.append(
+                        f"LICENSES/{license_id}.txt: SHA256 {digest} does not match authoritative Qt 6.12.0 SBOM extractedText {QT_COMMERCIAL_TEXT_SHA256}")
 
     license_references = {}
-    for spdx_id, package in package_by_id.items():
-        for field in ("licenseDeclared", "licenseConcluded"):
-            expression = package.get(field)
-            if not isinstance(expression, str):
-                continue
-            for reference in re.findall(r"LicenseRef-[A-Za-z0-9.-]+", expression):
-                license_references.setdefault(reference, []).append((spdx_id, field))
+    license_fields = {
+        "licenseDeclared", "licenseConcluded", "licenseInfoFromFiles",
+        "licenseInfoInFiles", "licenseInfoInSnippets",
+    }
+    pending = [document]
+    while pending:
+        element = pending.pop()
+        if isinstance(element, list):
+            pending.extend(element)
+        elif isinstance(element, dict):
+            spdx_id = element.get("SPDXID", "SPDXRef-DOCUMENT")
+            for field, value in element.items():
+                if field in license_fields:
+                    expressions = value if isinstance(value, list) else [value]
+                    for expression in expressions:
+                        if isinstance(expression, str):
+                            for reference in re.findall(r"LicenseRef-[A-Za-z0-9.-]+", expression):
+                                license_references.setdefault(reference, []).append((spdx_id, field))
+                elif isinstance(value, (dict, list)):
+                    pending.append(value)
     for reference, uses in license_references.items():
         if reference == QT_COMMERCIAL_REF:
             for spdx_id, field in uses:
@@ -626,7 +651,7 @@ def _validate_licenses(document, package_by_id, root, problems):
                         "SPDXRef-Package-QtBase", "SPDXRef-Package-QtSvg"):
                     problems.append(
                         f"Qbitra.spdx.json: {QT_COMMERCIAL_REF} may appear only in QtBase/QtSvg licenseDeclared, found in {spdx_id} {field}")
-        elif reference not in infos:
+        if reference not in infos:
             problems.append(
                 f"Qbitra.spdx.json: license reference {reference} has no extracted licensing info")
     if "LicenseRef-LGPL-version-unspecified" in license_references:

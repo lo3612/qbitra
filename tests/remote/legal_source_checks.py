@@ -16,6 +16,7 @@ import re
 import shutil
 import sys
 import tempfile
+import tomllib
 import unittest
 from unittest import mock
 import xml.etree.ElementTree as ET
@@ -51,6 +52,13 @@ SAMPLE_FILES = (
     "src/remote/translations/qtbase_zh_CN.ts",
 )
 SAMPLE_DIRS = ("LICENSES", "third_party")
+EXPECTED_LICENSE_FILES = (
+    "BSD-2-Clause.txt", "CC-BY-4.0.txt", "GPL-2.0-or-later.txt",
+    "GPL-3.0-only.txt", "GPL-3.0-or-later.txt", "LGPL-3.0-only.txt",
+    "LGPL-3.0-or-later.txt", "LicenseRef-Artwork-Notices.txt",
+    "LicenseRef-GNU-License-Document.txt", "LicenseRef-LGPL-version-unspecified.txt",
+    "LicenseRef-Qt-Commercial.txt", "LicenseRef-Qt-Notices.txt", "MIT.txt",
+)
 LEGACY_REPOSITORY_NAMES = ("qbitra-remote", "qbittorrent-remote")
 MUTABLE_REFERENCE = re.compile(
     r"https://github\.com/[^/\s)]+/[^/\s)]+/(?:tree|blob)/(?:main|master)(?=[/)#?\s]|$)")
@@ -287,16 +295,148 @@ class ReleaseSbomConsistencyTest(unittest.TestCase):
             self.tool.validate_release_sbom(root),
             "SPDXRef-Package-QtBase", "LGPL-3.0-only")
 
-    def test_tampered_extracted_text_fails(self):
+    def test_qt_commercial_option_has_verbatim_extracted_text(self):
+        document = self.read_document(ROOT)
+        infos = {info["licenseId"]: info for info in document["hasExtractedLicensingInfos"]}
+        self.assertEqual(
+            infos["LicenseRef-Qt-Commercial"]["extractedText"].encode("utf-8"),
+            (ROOT / "LICENSES/LicenseRef-Qt-Commercial.txt").read_bytes())
+        self.assertEqual(self.tool.validate_release_sbom(ROOT), [])
+
+    def test_deleting_any_referenced_license_info_fails(self):
+        references = (
+            "LicenseRef-Artwork-Notices", "LicenseRef-Qt-Notices",
+            "LicenseRef-Qt-Commercial", "LicenseRef-GNU-License-Document",
+            "LicenseRef-LGPL-version-unspecified",
+        )
+        for reference in references:
+            with self.subTest(reference=reference):
+                root = self.make_sample_root()
+                document = self.read_document(root)
+                document["packages"][0]["licenseDeclared"] = reference
+                document["hasExtractedLicensingInfos"] = [
+                    info for info in document["hasExtractedLicensingInfos"]
+                    if info["licenseId"] != reference
+                ]
+                write_sbom(root, document)
+                self.assert_problem(
+                    self.tool.validate_release_sbom(root),
+                    f"license reference {reference} has no extracted licensing info")
+
+    def test_unknown_license_refs_in_file_and_snippet_expressions_fail(self):
+        for collection, field in (("files", "licenseConcluded"),
+                                  ("files", "licenseInfoInFiles"),
+                                  ("snippets", "licenseInfoInSnippets")):
+            with self.subTest(collection=collection, field=field):
+                root = self.make_sample_root()
+                document = self.read_document(root)
+                reference = "LicenseRef-Unrecorded"
+                value = [reference] if field.startswith("licenseInfo") else reference
+                document[collection] = [{"SPDXID": "SPDXRef-Sample", field: value}]
+                write_sbom(root, document)
+                self.assert_problem(
+                    self.tool.validate_release_sbom(root),
+                    f"license reference {reference} has no extracted licensing info")
+
+    def test_commercial_text_changed_in_both_copies_fails(self):
         root = self.make_sample_root()
         document = self.read_document(root)
         for info in document["hasExtractedLicensingInfos"]:
-            if info.get("licenseId") == "LicenseRef-GNU-License-Document":
-                info["extractedText"] = info["extractedText"].replace("verbatim", "altered")
+            if info["licenseId"] == "LicenseRef-Qt-Commercial":
+                info["extractedText"] += "altered\n"
+                (root / "LICENSES/LicenseRef-Qt-Commercial.txt").write_bytes(
+                    info["extractedText"].encode("utf-8"))
         write_sbom(root, document)
         self.assert_problem(
             self.tool.validate_release_sbom(root),
-            "LicenseRef-GNU-License-Document", "extractedText")
+            "LicenseRef-Qt-Commercial", "authoritative Qt 6.12.0 SBOM", "SHA256")
+
+    def test_commercial_file_has_its_own_reuse_annotation(self):
+        reuse = tomllib.loads((ROOT / "REUSE.toml").read_text(encoding="utf-8"))
+        annotations = [annotation for annotation in reuse["annotations"]
+                       if "LICENSES/LicenseRef-Qt-Commercial.txt" in annotation.get("path", [])]
+        self.assertEqual(len(annotations), 1)
+        self.assertEqual(annotations[0]["SPDX-License-Identifier"], "LicenseRef-Qt-Commercial")
+        self.assertIn("The Qt Company", " ".join(annotations[0]["SPDX-FileCopyrightText"]))
+
+    def test_missing_commercial_reuse_annotation_fails(self):
+        root = self.make_sample_root()
+        reuse_path = root / "REUSE.toml"
+        text = reuse_path.read_text(encoding="utf-8").replace(
+            'path = ["LICENSES/LicenseRef-Qt-Commercial.txt"]',
+            'path = ["unused-commercial-notice.txt"]')
+        reuse_path.write_text(text, encoding="utf-8", newline="\n")
+        self.assert_problem(
+            self.tool.validate_release_sbom(root),
+            "REUSE.toml: missing SPDX annotation for LICENSES/LicenseRef-Qt-Commercial.txt")
+
+    def test_tampered_extracted_text_fails(self):
+        for reference in (
+            "LicenseRef-Artwork-Notices", "LicenseRef-Qt-Notices",
+            "LicenseRef-Qt-Commercial", "LicenseRef-GNU-License-Document",
+            "LicenseRef-LGPL-version-unspecified",
+        ):
+            with self.subTest(reference=reference):
+                root = self.make_sample_root()
+                document = self.read_document(root)
+                for info in document["hasExtractedLicensingInfos"]:
+                    if info["licenseId"] == reference:
+                        info["extractedText"] += "altered\n"
+                write_sbom(root, document)
+                self.assert_problem(
+                    self.tool.validate_release_sbom(root), reference, "extractedText")
+
+    def test_artwork_conclusions_retain_manifest_and_reuse_grants(self):
+        document = self.read_document(ROOT)
+        packages = {package["SPDXID"]: package for package in document["packages"]}
+        manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+        reuse = tomllib.loads((ROOT / "REUSE.toml").read_text(encoding="utf-8"))
+        for package_id, family, path, expression in (
+            ("SPDXRef-Package-Artwork-QbitraBranding", "qbitra-branding",
+             "src/remote/qbitra.svg", "GPL-2.0-or-later AND GPL-3.0-or-later"),
+            ("SPDXRef-Package-Artwork-LaCapitaine", "lacapitaine",
+             "src/icons/ip-blocked.svg", "GPL-3.0-or-later AND MIT"),
+        ):
+            with self.subTest(package=package_id):
+                self.assertEqual(packages[package_id]["licenseDeclared"], expression)
+                self.assertEqual(packages[package_id]["licenseConcluded"], expression)
+                annotation = next(annotation for annotation in reuse["annotations"]
+                                  if path in annotation.get("path", [])
+                                  and annotation["precedence"] == "override")
+                self.assertEqual(annotation["SPDX-License-Identifier"], expression)
+                for license_id in expression.split(" AND "):
+                    self.assertIn(license_id, manifest["families"][family]["license"])
+        for package_id in ("SPDXRef-Package-QtBase", "SPDXRef-Package-QtSvg"):
+            self.assertIn("LicenseRef-Qt-Commercial OR", packages[package_id]["licenseDeclared"])
+            self.assertEqual(packages[package_id]["licenseConcluded"], "LGPL-3.0-only")
+
+    def test_external_windows_runtime_requires_depends_on(self):
+        document = self.read_document(ROOT)
+        runtime = next(package for package in document["packages"]
+                       if package["SPDXID"] == "SPDXRef-Package-Windows-VCRedist")
+        self.assertEqual(runtime["licenseDeclared"], "NOASSERTION")
+        self.assertEqual(runtime["licenseConcluded"], "NOASSERTION")
+        relationships = [relationship for relationship in document["relationships"]
+                         if relationship["relatedSpdxElement"]
+                         == "SPDXRef-Package-Windows-VCRedist"]
+        self.assertEqual(relationships, [{
+            "spdxElementId": "SPDXRef-Package-Qbitra",
+            "relationshipType": "DEPENDS_ON",
+            "relatedSpdxElement": "SPDXRef-Package-Windows-VCRedist",
+        }])
+        self.assertEqual(self.tool.validate_release_sbom(ROOT), [])
+
+    def test_external_windows_runtime_changed_to_contains_fails(self):
+        root = self.make_sample_root()
+        document = self.read_document(root)
+        for relationship in document["relationships"]:
+            if relationship["relatedSpdxElement"] == "SPDXRef-Package-Windows-VCRedist":
+                relationship["relationshipType"] = "CONTAINS"
+        write_sbom(root, document)
+        self.assert_problem(
+            self.tool.validate_release_sbom(root),
+            "missing relationship SPDXRef-Package-Qbitra DEPENDS_ON SPDXRef-Package-Windows-VCRedist",
+            "unexpected relationship SPDXRef-Package-Qbitra CONTAINS SPDXRef-Package-Windows-VCRedist")
 
     def test_relationship_drift_or_deletion_fails(self):
         with self.subTest(mutation="deleted"):
@@ -370,6 +510,36 @@ class ReleaseSbomConsistencyTest(unittest.TestCase):
 
 class SbomDeliverySyncTest(unittest.TestCase):
     """Keep the embedded, deployed and packaged SBOM inventories in step."""
+
+    def test_qrc_embeds_all_thirteen_license_files(self):
+        document = ET.parse(ROOT / "src/remote/qbitra_legal.qrc").getroot()
+        aliases = {element.get("alias"): element.text for element in document.iter("file")
+                   if element.get("alias", "").startswith("LICENSES/")}
+        self.assertEqual(aliases, {
+            "LICENSES/" + name: "../../LICENSES/" + name
+            for name in EXPECTED_LICENSE_FILES
+        })
+        self.assertEqual(
+            sorted(path.name for path in (ROOT / "LICENSES").iterdir()),
+            list(EXPECTED_LICENSE_FILES))
+
+    def test_bundle_verifier_has_independent_thirteen_file_inventory(self):
+        source = (ROOT / "src/remote/aboutdialog.cpp").read_text(encoding="utf-8")
+        inventory = source.split("QStringList standardLicenseFiles()", 1)[1].split("}", 1)[0]
+        self.assertEqual(re.findall(r'u"([^"\n]+\.txt)"_s', inventory),
+                         list(EXPECTED_LICENSE_FILES))
+
+    def test_desktop_checks_have_independent_thirteen_file_inventory(self):
+        source = (ROOT / "tests/remote/desktop_checks.cpp").read_text(encoding="utf-8")
+        inventory = source.split("const QStringList licenseNames", 1)[1].split("};", 1)[0]
+        self.assertEqual(re.findall(r'u"([^"\n]+\.txt)"_s', inventory),
+                         list(EXPECTED_LICENSE_FILES))
+
+    def test_deploy_script_copies_all_thirteen_license_files(self):
+        deploy = (ROOT / "tools/deploy-remote.ps1").read_text(encoding="utf-8")
+        inventory = deploy.split("$standardLicenses = @(", 1)[1].split(")", 1)[0]
+        self.assertEqual(re.findall(r"'([^'\n]+\.txt)'", inventory),
+                         list(EXPECTED_LICENSE_FILES))
 
     def test_qrc_embeds_the_release_sbom_at_the_legal_root(self):
         document = ET.parse(ROOT / "src/remote/qbitra_legal.qrc").getroot()

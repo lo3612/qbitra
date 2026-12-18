@@ -92,7 +92,7 @@ $standardLicenses = @(
     'GPL-3.0-only.txt', 'GPL-3.0-or-later.txt', 'LGPL-3.0-only.txt',
     'LGPL-3.0-or-later.txt', 'LicenseRef-Artwork-Notices.txt',
     'LicenseRef-GNU-License-Document.txt', 'LicenseRef-LGPL-version-unspecified.txt',
-    'LicenseRef-Qt-Notices.txt', 'MIT.txt'
+    'LicenseRef-Qt-Commercial.txt', 'LicenseRef-Qt-Notices.txt', 'MIT.txt'
 )
 $licenseInputs = @(Get-ChildItem -LiteralPath (Join-Path $projectDirectory 'LICENSES') -File)
 if (Compare-Object -ReferenceObject $standardLicenses -DifferenceObject @($licenseInputs.Name)) {
