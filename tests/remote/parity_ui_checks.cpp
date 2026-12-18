@@ -2253,6 +2253,46 @@ private slots:
         QCOMPARE(connection.state(), Remote::Connection::State::Connected);
     }
 
+    // The panel sizes itself to its content instead of squeezing everything
+    // into a narrow fixed column: ordinary text stays on one line and a normal
+    // connected panel needs no scrollbar.
+    void connectionPanelSizesToItsContent()
+    {
+        Server server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QSettings settings(temporary.filePath(u"connections.ini"_s), QSettings::IniFormat);
+        Remote::Connection connection;
+        Remote::MainWindow window(&connection, nullptr, &settings);
+        window.show();
+        window.resize(1000, 600);
+        const QString profileName = u"Moderately long connection name for adaptive panel"_s;
+        connection.connectToServer({.baseUrl = QUrl(u"http://127.0.0.1:%1"_s.arg(server.serverPort())),
+            .profileName = profileName, .apiKey = u"fixture-token"_s, .pollIntervalMs = 60000});
+        auto *bar = window.findChild<Remote::ConnectionBar *>();
+        QVERIFY(bar);
+        QTRY_VERIFY(showsMessage(*bar, u"Connected"));
+        bar->showPanel();
+        auto *panel = window.findChild<Remote::ConnectionPanel *>();
+        QVERIFY(panel && panel->isVisible());
+        QCoreApplication::processEvents();
+        QLabel *nameLabel = nullptr;
+        for (auto *label : panel->findChildren<QLabel *>())
+            if (label->isVisible() && label->text() == profileName)
+                nameLabel = label;
+        QVERIFY(nameLabel);
+        QVERIFY2(nameLabel->width() >= nameLabel->fontMetrics().horizontalAdvance(profileName),
+            "The panel must leave room for the full connection name on one line");
+        auto *endpoint = panel->findChild<QLabel *>(u"connectionPanelEndpoint"_s);
+        QVERIFY(endpoint && endpoint->isVisible());
+        QVERIFY2(endpoint->width() >= endpoint->fontMetrics().horizontalAdvance(endpoint->text()),
+            "The panel must leave room for the full endpoint on one line");
+        auto *scroller = panel->findChild<QScrollArea *>();
+        QVERIFY(scroller);
+        QCOMPARE(scroller->verticalScrollBar()->maximum(), 0);
+    }
+
     void connectionPanelCopiesFilteredDetails()
     {
         Server server;

@@ -7,10 +7,12 @@
 
 #include <algorithm>
 
+#include <QAbstractButton>
 #include <QApplication>
 #include <QClipboard>
 #include <QEvent>
 #include <QFontMetrics>
+#include <QFontMetricsF>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHideEvent>
@@ -27,6 +29,7 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QtMath>
 
 #include "connectionbar.h"
 #include "connection.h"
@@ -54,6 +57,17 @@ namespace
         label->setTextFormat(Qt::PlainText);
         label->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
         return label;
+    }
+
+    // Widest unwrapped line of a label, used for the panel's natural width.
+    int labelNaturalWidth(const QLabel *label)
+    {
+        const QFontMetricsF metrics(label->font());
+        int width = 0;
+        const auto lines = label->text().split(u'\n');
+        for (const QString &line : lines)
+            width = (std::max)(width, qCeil(metrics.horizontalAdvance(line)));
+        return width + 2 * label->margin() + 2;
     }
 }
 
@@ -145,6 +159,7 @@ Remote::ConnectionPanel::ConnectionPanel(ConnectionBar *bar, Connection *connect
     {
         facts->addWidget(panelTitle(value->parentWidget(), title), row, 0, Qt::AlignTop);
         facts->addWidget(value, row, 1);
+        value->setProperty("panelFactTitle", title);
         ++row;
     };
     addFact(tr("Connection status:"), m_status);
@@ -212,6 +227,7 @@ Remote::ConnectionPanel::ConnectionPanel(ConnectionBar *bar, Connection *connect
     {
         detailsLayout->addWidget(panelTitle(value->parentWidget(), title), detailsRow, 0, Qt::AlignTop);
         detailsLayout->addWidget(value, detailsRow, 1);
+        value->setProperty("panelFactTitle", title);
         ++detailsRow;
     };
     addDetail(tr("Transport:"), m_transport);
@@ -428,6 +444,31 @@ QString Remote::ConnectionPanel::technicalErrorText() const
     return Remote::redactSensitiveInfo(errors.join(u'\n'));
 }
 
+int Remote::ConnectionPanel::preferredContentWidth() const
+{
+    int width = 0;
+    const QFontMetricsF panelMetrics(font());
+    for (const auto *label : findChildren<QLabel *>())
+    {
+        if (label->text().isEmpty() || !label->isVisibleTo(this))
+            continue;
+        width = (std::max)(width, labelNaturalWidth(label));
+        // A fact row is its title column plus the value column, not the value alone.
+        const QString title = label->property("panelFactTitle").toString();
+        if (!title.isEmpty())
+            width = (std::max)(width, qCeil(panelMetrics.horizontalAdvance(title)) + 10 + labelNaturalWidth(label));
+    }
+    for (const auto *button : findChildren<QAbstractButton *>())
+    {
+        if (button->isVisibleTo(this))
+            width = (std::max)(width, button->sizeHint().width());
+    }
+    if (m_unconfirmed->isVisibleTo(this) && m_dismissUnconfirmed->isVisibleTo(this))
+        width = (std::max)(width, labelNaturalWidth(m_unconfirmed) + m_unconfirmedRowSpacing
+            + m_dismissUnconfirmed->sizeHint().width());
+    return width;
+}
+
 void Remote::ConnectionPanel::showNear(const QRect &anchorGlobal, QWidget *anchorWidget)
 {
     m_anchor = anchorGlobal;
@@ -556,20 +597,42 @@ bool Remote::ConnectionPanel::reposition()
     const int minimumWidth = (std::min)(maximumWidth, (std::max)({minimumSizeHint().width(),
         actionWidth + layout()->contentsMargins().left() + layout()->contentsMargins().right()
             + 2 * m_scroller->frameWidth(), fontMetrics().averageCharWidth() * 26}));
-    const int width = std::clamp((std::max)(sizeHint().width(), fontMetrics().averageCharWidth() * 34),
-        minimumWidth, maximumWidth);
+    // Size to the widest unwrapped line so content is not forced into a narrow
+    // fixed-width column and wrapped or scrolled needlessly. Still clamp to the
+    // usable area: very long text wraps or scrolls instead of leaving the screen.
+    const int scrollerWidth = 2 * frameWidth() + layout()->contentsMargins().left()
+        + layout()->contentsMargins().right() + 2 * m_scroller->frameWidth();
+    // Keep the panel readable for ordinary content, but do not let one long
+    // URL or error sentence stretch it across the whole window; those wrap.
+    const int naturalWidth = (std::min)(preferredContentWidth(), 560) + scrollerWidth;
+    const int width = std::clamp(naturalWidth, minimumWidth, maximumWidth);
     // The scrolled content never dictates the panel height beyond the visible
     // area: wrapped text is measured at the viewport width, and the viewport
     // scrolls whatever does not fit.
-    const int contentWidth = (std::max)(1, width - layout()->contentsMargins().left()
-        - layout()->contentsMargins().right() - 2 * m_scroller->frameWidth());
-    layoutSecondary(contentWidth);
+    const int viewportWidth = (std::max)(1, width - scrollerWidth);
+    const int scrollBarExtent = m_scroller->verticalScrollBar()->sizeHint().width();
     auto *content = m_scroller->widget();
-    const int contentHeight = content->layout()->hasHeightForWidth()
-        ? content->layout()->totalHeightForWidth(contentWidth) : content->layout()->sizeHint().height();
-    const int chrome = layout()->contentsMargins().top() + layout()->contentsMargins().bottom()
-        + layout()->spacing() + 2 * m_scroller->frameWidth()
-        + m_close->sizeHint().height();
+    const auto measureContent = [&content](const int available)
+    {
+        return content->layout()->hasHeightForWidth()
+            ? content->layout()->totalHeightForWidth(available) : content->layout()->sizeHint().height();
+    };
+    const int chrome = 2 * frameWidth() + layout()->contentsMargins().top()
+        + layout()->contentsMargins().bottom() + layout()->spacing()
+        + 2 * m_scroller->frameWidth() + m_close->sizeHint().height();
+    int contentWidth = viewportWidth;
+    int contentHeight = 0;
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        layoutSecondary(contentWidth);
+        contentHeight = measureContent(contentWidth);
+        // If a scrollbar is required, reserve its width before measuring wrapped
+        // text so the last wrap pass already matches the reduced viewport.
+        const int reduced = (std::max)(1, viewportWidth - scrollBarExtent);
+        if (contentHeight + chrome <= maximumHeight || contentWidth == reduced)
+            break;
+        contentWidth = reduced;
+    }
     const int preferredHeight = std::clamp(contentHeight + chrome,
         (std::min)(chrome + fontMetrics().height() * 6, maximumHeight), maximumHeight);
     resize(width, preferredHeight);

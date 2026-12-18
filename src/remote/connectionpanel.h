@@ -52,6 +52,7 @@ namespace Remote
         void setDetailsExpanded(bool expanded);
         bool reposition();
         void layoutSecondary(int availableWidth);
+        int preferredContentWidth() const;
         void focusInitialAction();
         void copyToClipboard(const QString &payload, int attempt = 0);
         void copyAddress();
@@ -79,6 +80,7 @@ namespace Remote
         QGridLayout *m_secondary;
         QWidget *m_secondaryContainer;
         QList<QPushButton *> m_secondaryWidgets;
+        int m_unconfirmedRowSpacing = 6;
         QLabel *m_name;
         QLabel *m_endpoint;
         QLabel *m_status;
