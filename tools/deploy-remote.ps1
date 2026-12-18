@@ -75,6 +75,14 @@ if ($LASTEXITCODE) { throw 'The artwork inputs differ from their license records
 foreach ($name in @('AUTHORS', 'COPYING', 'COPYING.GPLv2', 'COPYING.GPLv3', 'THIRD_PARTY_NOTICES.md')) {
     Copy-Item -LiteralPath (Join-Path $projectDirectory $name) -Destination (Join-Path $targetDirectory $name) -Force
 }
+# The release SBOM belongs at the package root beside package-manifest.json;
+# the embedded and deployed copies are compared by --verify-license-bundle below.
+$sbomName = 'Qbitra.spdx.json'
+$sbomSource = Join-Path $projectDirectory $sbomName
+if (!(Test-Path -LiteralPath $sbomSource -PathType Leaf)) {
+    throw "Missing release SBOM: $sbomSource"
+}
+Copy-Item -LiteralPath $sbomSource -Destination (Join-Path $targetDirectory $sbomName) -Force
 $noticeDirectory = Join-Path $targetDirectory 'third_party/qt'
 $standardLicenseDirectory = Join-Path $targetDirectory 'LICENSES'
 New-Item -ItemType Directory -Path $standardLicenseDirectory -Force | Out-Null

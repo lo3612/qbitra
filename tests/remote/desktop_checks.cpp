@@ -374,7 +374,8 @@ private slots:
             u"third_party/qt-translations/QT_TRANSLATIONS_NOTICES.txt"_s,
             u"third_party/artwork/ARTWORK_NOTICES.txt"_s,
             u"third_party/windows/WINDOWS_RUNTIME_NOTICES.txt"_s, u"doc/distribution.md"_s,
-            u"third_party/qbittorrent/COPYING"_s, u"src/gui/thanks.html"_s, u"src/gui/translators.html"_s
+            u"third_party/qbittorrent/COPYING"_s, u"src/gui/thanks.html"_s, u"src/gui/translators.html"_s,
+            u"Qbitra.spdx.json"_s
         };
         for (const QString &name : licenseNames)
             paths.append(u"LICENSES/"_s + name);
@@ -487,6 +488,11 @@ private slots:
         emit browser->anchorClicked(QUrl(u"file:///COPYING"_s));
         QCOMPARE(browser->document()->baseUrl(), previous);
         QVERIFY(browser->toPlainText().contains(u"file:///COPYING"_s));
+
+        // The release SBOM is embedded at the legal root and stays reachable offline.
+        emit overview->anchorClicked(QUrl(u"Qbitra.spdx.json"_s));
+        QCOMPARE(browser->document()->baseUrl(), base(u"Qbitra.spdx.json"_s));
+        QVERIFY(browser->toPlainText().contains(u"spdxVersion"_s));
 
         emit overview->anchorClicked(QUrl(u"AUTHORS"_s));
         QCOMPARE(authors->document()->baseUrl(), base(u"AUTHORS"_s));

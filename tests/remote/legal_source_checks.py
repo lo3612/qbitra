@@ -18,6 +18,7 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
+import xml.etree.ElementTree as ET
 
 
 sys.dont_write_bytecode = True
@@ -365,6 +366,28 @@ class ReleaseSbomConsistencyTest(unittest.TestCase):
             self.assert_problem(
                 self.tool.validate_release_sbom(root),
                 "LicenseRef-Qt-Notices", "extractedText")
+
+
+class SbomDeliverySyncTest(unittest.TestCase):
+    """Keep the embedded, deployed and packaged SBOM inventories in step."""
+
+    def test_qrc_embeds_the_release_sbom_at_the_legal_root(self):
+        document = ET.parse(ROOT / "src/remote/qbitra_legal.qrc").getroot()
+        aliases = {element.get("alias"): element.text for element in document.iter("file")}
+        self.assertEqual(aliases.get("Qbitra.spdx.json"), "../../Qbitra.spdx.json")
+
+    def test_deploy_script_copies_the_sbom_before_verifying_the_bundle(self):
+        deploy = (ROOT / "tools/deploy-remote.ps1").read_text(encoding="utf-8")
+        self.assertIn("'Qbitra.spdx.json'", deploy)
+        self.assertLess(
+            deploy.index("'Qbitra.spdx.json'"),
+            deploy.index("--verify-license-bundle $targetDirectory"),
+            "the deployed SBOM must exist before the embedded/deployed comparison")
+
+    def test_package_script_ships_and_reconciles_the_sbom(self):
+        package = (ROOT / "tools/package_release.py").read_text(encoding="utf-8")
+        self.assertIn('"Qbitra.spdx.json"', package)
+        self.assertIn('arguments.runtime / "Qbitra.spdx.json"', package)
 
 
 if __name__ == "__main__":

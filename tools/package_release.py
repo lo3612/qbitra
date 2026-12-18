@@ -59,11 +59,22 @@ def main():
     manifest = json.loads((arguments.runtime / "package-manifest.json").read_text(encoding="utf-8-sig"))
     if build_info["version"] != version or manifest["version"] != version:
         parser.error("Runtime and source versions differ; deploy the matching build before packaging")
+    source_sbom = ROOT / "Qbitra.spdx.json"
+    runtime_sbom = arguments.runtime / "Qbitra.spdx.json"
+    if not source_sbom.is_file():
+        parser.error("Source tree is missing the release SBOM: Qbitra.spdx.json")
+    if not runtime_sbom.is_file():
+        parser.error("Deployed package is missing the release SBOM: Qbitra.spdx.json")
+    if runtime_sbom.read_bytes() != source_sbom.read_bytes():
+        parser.error("Deployed Qbitra.spdx.json differs from the source tree; deploy the matching build")
+    if not any(entry.get("path") == "Qbitra.spdx.json" for entry in manifest["files"]):
+        parser.error("Deployed package manifest does not cover Qbitra.spdx.json")
     for entry in manifest["files"]:
         if digest(arguments.runtime / entry["path"]) != entry["sha256"]:
             parser.error("Runtime changed after deployment: " + entry["path"])
     arguments.output.mkdir(parents=True, exist_ok=True)
     names = {"AUTHORS", "COPYING", "COPYING.GPLv2", "COPYING.GPLv3", "CMakeLists.txt",
+             "Qbitra.spdx.json",
              "README.md", "REUSE.toml", ".gitattributes", ".gitignore",
              "THIRD_PARTY_NOTICES.md"}
     for directory in ("cmake", "LICENSES", "src", "third_party", "tests"):

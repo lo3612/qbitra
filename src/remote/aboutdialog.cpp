@@ -324,7 +324,8 @@ bool Remote::AboutDialog::verifyLegalDocuments(const QString &directory)
         u"third_party/qt-translations/QT_TRANSLATIONS_NOTICES.txt"_s,
         u"third_party/artwork/ARTWORK_NOTICES.txt"_s,
         u"third_party/windows/WINDOWS_RUNTIME_NOTICES.txt"_s, u"doc/distribution.md"_s,
-        u"third_party/qbittorrent/COPYING"_s, u"src/gui/thanks.html"_s, u"src/gui/translators.html"_s
+        u"third_party/qbittorrent/COPYING"_s, u"src/gui/thanks.html"_s, u"src/gui/translators.html"_s,
+        u"Qbitra.spdx.json"_s
     };
     QStringList expected = standardLicenseFiles();
     expected.sort();
