@@ -3,6 +3,7 @@
 #include "remote/aboutdialog.h"
 #include "remote/credentialstore.h"
 #include "remote/localization.h"
+#include "remote/licensepage.h"
 #include "remote/mainwindow.h"
 #include "remote/optionsdialog.h"
 #include "remote/serverprofiles.h"
@@ -21,6 +22,7 @@
 #include <QDoubleSpinBox>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QMenu>
 #include <QLineEdit>
@@ -424,7 +426,9 @@ private slots:
         auto *overview = about.findChild<QTextBrowser *>(u"textBrowserAbout"_s);
         auto *copyVersion = about.findChild<QPushButton *>(u"btnCopyVersion"_s);
         auto *copyBuild = about.findChild<QPushButton *>(u"btnCopyBuild"_s);
-        auto *licenseDocument = about.findChild<QComboBox *>(u"licenseDocument"_s);
+        auto *licenseDocument = pages->widget(1)->findChild<QTreeWidget *>();
+        auto *licenseSummary = pages->widget(1)->findChild<QTextBrowser *>();
+        QVERIFY(licenseSummary);
         auto *licenseText = about.findChild<QTextBrowser *>(u"textBrowserLicense"_s);
         auto *creditsDocument = about.findChild<QComboBox *>(u"creditsDocument"_s);
         auto *creditsText = about.findChild<QTextBrowser *>(u"textBrowserThanks"_s);
@@ -472,7 +476,7 @@ private slots:
         QVERIFY(!navigation->horizontalScrollBar()->isVisible());
         QVERIFY(pages->currentWidget()->width() > 0);
 
-        const QList<QWidget *> pageEntries {overview, licenseDocument, creditsDocument,
+        const QList<QWidget *> pageEntries {overview, licenseSummary, creditsDocument,
             compatibilityPage->findChild<QLineEdit *>(u"webAPISupportFilter"_s),
             about.findChild<QTextBrowser *>(u"textBrowserBuild"_s)};
         for (int row = 0; row < pageEntries.size(); ++row)
@@ -500,6 +504,264 @@ private slots:
         QTRY_VERIFY(navigation->hasFocus());
         QTest::keyClick(navigation, Qt::Key_Escape);
         QTRY_VERIFY(!about.isVisible());
+    }
+
+    void releaseSbomComponentView()
+    {
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(u"en"_s));
+        Remote::AboutDialog about;
+        auto *navigation = about.findChild<QListWidget *>();
+        QVERIFY(navigation);
+        navigation->setCurrentRow(1);
+        auto *page = about.findChild<QStackedWidget *>()->currentWidget();
+        auto *tree = page->findChild<QTreeWidget *>();
+        QVERIFY2(tree, "The license page must show SBOM components, not a document combo box");
+        QCOMPARE(tree->topLevelItemCount(), 6);
+        QFile sbom(u":/qbitra/legal/Qbitra.spdx.json"_s);
+        QVERIFY(sbom.open(QIODevice::ReadOnly));
+        const auto packages = QJsonDocument::fromJson(sbom.readAll()).object().value(u"packages"_s).toArray();
+        int components = 0;
+        for (int group = 0; group < tree->topLevelItemCount(); ++group)
+        {
+            const auto *item = tree->topLevelItem(group);
+            components += item->childCount();
+            QVERIFY(!item->text(0).isEmpty());
+        }
+        QCOMPARE(components, packages.size());
+        for (const auto &value : packages)
+        {
+            const auto package = value.toObject();
+            const auto matches = tree->findItems(package.value(u"SPDXID"_s).toString(),
+                Qt::MatchExactly | Qt::MatchRecursive, 1);
+            QCOMPARE(matches.size(), 1);
+            QCOMPARE(matches.first()->text(2), package.value(u"licenseConcluded"_s).toString());
+        }
+        QVERIFY(!page->findChild<QComboBox *>());
+    }
+
+    void releaseSbomIdFilter()
+    {
+        Remote::AboutDialog about;
+        auto *navigation = about.findChild<QListWidget *>();
+        QVERIFY(navigation);
+        navigation->setCurrentRow(1);
+        auto *page = about.findChild<QStackedWidget *>()->currentWidget();
+        auto *tree = page->findChild<QTreeWidget *>();
+        auto *filter = page->findChild<QLineEdit *>();
+        QVERIFY(tree);
+        QVERIFY2(filter, "Components must be searchable by SPDX ID or license ID");
+        about.show();
+        filter->setFocus();
+        QTest::keyClicks(filter, "spdxref-package-qtbase");
+        const auto visibleIds = [tree]
+        {
+            QStringList ids;
+            for (int row = 0; row < tree->topLevelItemCount(); ++row)
+                for (int child = 0; child < tree->topLevelItem(row)->childCount(); ++child)
+                {
+                    const auto *item = tree->topLevelItem(row)->child(child);
+                    if (!item->isHidden())
+                        ids.append(item->text(1));
+                }
+            return ids;
+        };
+        QCOMPARE(visibleIds(), QStringList {u"SPDXRef-Package-QtBase"_s});
+        QCOMPARE(tree->currentItem()->text(1), u"SPDXRef-Package-QtBase"_s);
+        filter->selectAll();
+        QTest::keyClicks(filter, "LicenseRef-Qt-Commercial");
+        QCOMPARE(visibleIds(), (QStringList {u"SPDXRef-Package-QtBase"_s, u"SPDXRef-Package-QtSvg"_s}));
+        for (const auto &id : visibleIds())
+            QCOMPARE(tree->findItems(id, Qt::MatchExactly | Qt::MatchRecursive, 1).first()->text(2), u"LGPL-3.0-only"_s);
+        filter->setText(u"not-a-license"_s);
+        QVERIFY(visibleIds().isEmpty());
+        QVERIFY(!tree->currentItem());
+        filter->clear();
+        QFile sbom(u":/qbitra/legal/Qbitra.spdx.json"_s);
+        QVERIFY(sbom.open(QIODevice::ReadOnly));
+        QCOMPARE(visibleIds().size(), QJsonDocument::fromJson(sbom.readAll()).object().value(u"packages"_s).toArray().size());
+    }
+
+    void releaseSbomDetailsAndFullText()
+    {
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(u"en"_s));
+        Remote::AboutDialog about;
+        about.findChild<QListWidget *>()->setCurrentRow(1);
+        auto *page = about.findChild<QStackedWidget *>()->currentWidget();
+        const auto browser = [page](const QString &name) -> QTextBrowser *
+        {
+            for (auto *view : page->findChildren<QTextBrowser *>())
+                if (view->accessibleName() == name)
+                    return view;
+            return nullptr;
+        };
+        auto *summary = browser(u"Release license summary and source code"_s);
+        auto *details = browser(u"Component details and license links"_s);
+        auto *reader = browser(u"License full text"_s);
+        QVERIFY(summary && details && reader);
+        QVERIFY(summary->toPlainText().contains(u"GNU GPL version 3"_s));
+        QVERIFY(summary->toPlainText().contains(u"GPL-3.0-or-later"_s));
+        emit summary->anchorClicked(QUrl(u"doc/distribution.md"_s));
+        QCOMPARE(reader->document()->baseUrl(), QUrl(u"qrc:/qbitra/legal/doc/distribution.md"_s));
+        auto *tree = page->findChild<QTreeWidget *>();
+        const auto select = [tree](const QString &id)
+        {
+            tree->setCurrentItem(tree->findItems(id, Qt::MatchExactly | Qt::MatchRecursive, 1).first());
+        };
+        select(u"SPDXRef-Package-QtBase"_s);
+        const QString text = details->toPlainText();
+        QVERIFY(text.contains(u"Applicable license (licenseConcluded): LGPL-3.0-only"_s));
+        QVERIFY(text.contains(u"LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only"_s));
+        QVERIFY(text.contains(u"Informal explanation (not legal text)"_s));
+        QVERIFY(text.contains(u"Copyright (C) The Qt Company Ltd."_s));
+        QVERIFY(text.contains(u"025bdad181de241e81bf853c8a2d7bf3d19261a9"_s));
+        QFile license(u":/qbitra/legal/LICENSES/LGPL-3.0-only.txt"_s);
+        QVERIFY(license.open(QIODevice::ReadOnly | QIODevice::Text));
+        QCOMPARE(reader->toPlainText(), QString::fromUtf8(license.readAll()));
+        select(u"SPDXRef-Package-Artwork-QbitraBranding"_s);
+        QVERIFY(details->toPlainText().contains(u"GPL-2.0-or-later AND GPL-3.0-or-later"_s));
+        // 独立遍历资源目录，确认全部十三份文档都有可点击入口，且全文原样可读。
+        for (const auto &name : QDir(u":/qbitra/legal/LICENSES"_s).entryList(QDir::Files))
+        {
+            const QString path = u"LICENSES/"_s + name;
+            QVERIFY2(details->toHtml().contains(path), qPrintable(path));
+            emit details->anchorClicked(QUrl(u"qrc:/qbitra/legal/"_s + path));
+            QFile document(u":/qbitra/legal/"_s + path);
+            QVERIFY(document.open(QIODevice::ReadOnly | QIODevice::Text));
+            QCOMPARE(reader->toPlainText(), QString::fromUtf8(document.readAll()));
+            QCOMPARE(reader->document()->baseUrl(), QUrl(u"qrc:/qbitra/legal/"_s + path));
+        }
+    }
+
+    void releaseSbomFallback()
+    {
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(u"en"_s));
+        Remote::AboutDialog resources;
+        QFile input(u":/qbitra/legal/Qbitra.spdx.json"_s);
+        QVERIFY(input.open(QIODevice::ReadOnly));
+        auto document = QJsonDocument::fromJson(input.readAll()).object();
+        auto packages = document.value(u"packages"_s).toArray();
+        const QJsonObject extra {{u"SPDXID"_s, u"SPDXRef-Package-New"_s}, {u"name"_s, u"Unmapped <component>"_s},
+            {u"versionInfo"_s, u"9.7"_s}, {u"licenseConcluded"_s, u"LicenseRef-New-Offline AND MIT"_s},
+            {u"licenseDeclared"_s, u"LicenseRef-New-Offline OR MIT"_s}, {u"copyrightText"_s, u"Copyright <holder> & contributors"_s},
+            {u"downloadLocation"_s, u"https://example.org/source"_s}, {u"sourceInfo"_s, u"New source information"_s}};
+        packages.append(extra);
+        document.insert(u"packages"_s, packages);
+        auto extracted = document.value(u"hasExtractedLicensingInfos"_s).toArray();
+        const QString original = u"Original English license.\nCopyright <holder> & contributors.\n"_s;
+        extracted.append(QJsonObject {{u"licenseId"_s, u"LicenseRef-New-Offline"_s}, {u"extractedText"_s, original}});
+        document.insert(u"hasExtractedLicensingInfos"_s, extracted);
+        Remote::LicensePage page(Remote::ReleaseSbom(QJsonDocument(document).toJson()));
+        auto *tree = page.findChild<QTreeWidget *>();
+        auto *item = tree->findItems(u"SPDXRef-Package-New"_s, Qt::MatchExactly | Qt::MatchRecursive, 1).first();
+        QCOMPARE(item->text(0), u"Unmapped <component>"_s);
+        QCOMPARE(item->parent()->text(0), u"Other components"_s);
+        QCOMPARE(item->text(2), u"LicenseRef-New-Offline AND MIT"_s);
+        tree->setCurrentItem(item);
+        QCOMPARE(page.documentReader()->toPlainText(), original);
+        QString details;
+        QTextBrowser *detailView = nullptr;
+        for (auto *view : page.findChildren<QTextBrowser *>())
+            if (view->accessibleName() == u"Component details and license links")
+            {
+                details = view->toPlainText();
+                detailView = view;
+            }
+        QVERIFY(detailView);
+        for (const QString &value : {u"9.7"_s, u"Copyright <holder> & contributors"_s,
+                 u"https://example.org/source"_s, u"New source information"_s, u"LicenseRef-New-Offline OR MIT"_s})
+            QVERIFY2(details.contains(value), qPrintable(value));
+        emit detailView->anchorClicked(QUrl(u"qbitra:license/LicenseRef-New-Offline"_s));
+        QCOMPARE(page.documentReader()->toPlainText(), original);
+        // 缺少显示名时以 SPDX ID 保持可辨认，不静默产生空白组件。
+        auto unnamed = extra;
+        unnamed.insert(u"name"_s, QString());
+        document.insert(u"packages"_s, QJsonArray {unnamed});
+        Remote::LicensePage unnamedPage(Remote::ReleaseSbom(QJsonDocument(document).toJson()));
+        QCOMPARE(unnamedPage.findChild<QTreeWidget *>()->topLevelItem(0)->child(0)->text(0), u"SPDXRef-Package-New"_s);
+    }
+
+    void releaseSbomLocalizedView_data()
+    {
+        aboutIdentityAndOfflineSupport_data();
+    }
+
+    void releaseSbomLocalizedView()
+    {
+        QFETCH(QString, language);
+        QFETCH(bool, dark);
+        QFETCH(bool, largeFont);
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(language));
+        const QFont previousFont = qApp->font();
+        const auto previousStyle = Remote::styleChoice();
+        const auto previousScheme = Remote::colorScheme();
+        const auto restore = qScopeGuard([&]
+        {
+            qApp->setFont(previousFont);
+            Remote::setStyleChoice(previousStyle);
+            Remote::setColorScheme(previousScheme);
+        });
+        Remote::initializeAppearance();
+        Remote::setStyleChoice(Remote::StyleChoice::Fusion);
+        Remote::setColorScheme(dark ? Remote::ColorScheme::Dark : Remote::ColorScheme::Light);
+        if (largeFont)
+        {
+            auto font = previousFont;
+            font.setPointSizeF(qMax(9.0, font.pointSizeF()) * 1.5);
+            qApp->setFont(font);
+        }
+        const bool chinese = language == u"zh_CN";
+        Remote::AboutDialog about;
+        about.findChild<QListWidget *>()->setCurrentRow(1);
+        about.show();
+        auto *page = about.findChild<QStackedWidget *>()->currentWidget();
+        auto *tree = page->findChild<QTreeWidget *>();
+        QVERIFY(tree);
+        QCOMPARE(tree->headerItem()->text(0), chinese ? u"组件"_s : u"Component"_s);
+        auto *item = tree->findItems(u"SPDXRef-Package-QtBase"_s, Qt::MatchExactly | Qt::MatchRecursive, 1).first();
+        QCOMPARE(item->parent()->text(0), chinese ? u"Qt 模块与插件"_s : u"Qt modules and plugins"_s);
+        tree->setCurrentItem(item);
+        tree->setFocus();
+        QTRY_VERIFY(tree->hasFocus());
+        QTest::keyClick(tree, Qt::Key_Down);
+        QCOMPARE(tree->currentItem()->text(1), u"SPDXRef-Package-QtSvg"_s);
+        QTextBrowser *details = nullptr;
+        QTextBrowser *reader = nullptr;
+        for (auto *view : page->findChildren<QTextBrowser *>())
+        {
+            QVERIFY(!view->accessibleName().isEmpty());
+            QVERIFY(!view->openLinks() && !view->openExternalLinks());
+            if (view->accessibleName() == (chinese ? u"组件详情与许可证链接"_s : u"Component details and license links"_s))
+                details = view;
+            if (view->accessibleName() == (chinese ? u"许可证全文"_s : u"License full text"_s))
+                reader = view;
+        }
+        QVERIFY(details && reader);
+        QVERIFY(details->toPlainText().contains(chinese ? u"非正式说明（非法律文本）"_s : u"Informal explanation (not legal text)"_s));
+        QVERIFY(details->toPlainText().contains(chinese ? u"GNU LGPL 第 3 版"_s : u"GNU Lesser GPL version 3"_s));
+        QVERIFY(details->toPlainText().contains(u"licenseConcluded"_s));
+        QVERIFY(details->toPlainText().contains(u"LGPL-3.0-only"_s));
+        QFile license(u":/qbitra/legal/LICENSES/LGPL-3.0-only.txt"_s);
+        QVERIFY(license.open(QIODevice::ReadOnly | QIODevice::Text));
+        QCOMPARE(reader->toPlainText(), QString::fromUtf8(license.readAll()));
+        // 调色板变化后，所有法律链接仍有主题修正的颜色和下划线。
+        QCoreApplication::processEvents();
+        for (auto *view : page->findChildren<QTextBrowser *>())
+            for (QTextBlock block = view->document()->begin(); block.isValid(); block = block.next())
+                for (auto it = block.begin(); !it.atEnd(); ++it)
+                    if (it.fragment().charFormat().isAnchor())
+                    {
+                        const auto format = it.fragment().charFormat();
+                        QVERIFY(format.fontUnderline());
+                        QVERIFY(format.foreground().color().isValid());
+                    }
+        about.resize(about.minimumSize());
+        QCoreApplication::processEvents();
+        QVERIFY(tree->width() > 0 && details->width() > 0 && reader->width() > 0);
+        QVERIFY(tree->height() > 0 && details->height() > 0 && reader->height() > 0);
     }
 
     void aboutSingleInstanceLifecycle()
@@ -708,7 +970,7 @@ private slots:
     void legalDocumentNavigation()
     {
         Remote::AboutDialog about;
-        auto *licenses = about.findChild<QComboBox *>(u"licenseDocument"_s);
+        auto *licenses = about.findChild<QStackedWidget *>()->widget(1)->findChild<QTreeWidget *>();
         auto *credits = about.findChild<QComboBox *>(u"creditsDocument"_s);
         auto *browser = about.findChild<QTextBrowser *>(u"textBrowserLicense"_s);
         auto *authors = about.findChild<QTextBrowser *>(u"textBrowserThanks"_s);
@@ -725,7 +987,7 @@ private slots:
             }
             return result;
         };
-        licenses->setCurrentIndex(licenses->findData(u"doc/distribution.md"_s));
+        emit overview->anchorClicked(base(u"doc/distribution.md"_s));
         QCOMPARE(browser->document()->baseUrl(), base(u"doc/distribution.md"_s));
         QVERIFY(links(browser).contains(u"../third_party/artwork/README.md"_s));
         emit browser->anchorClicked(QUrl(u"../third_party/artwork/README.md"_s));
@@ -734,12 +996,12 @@ private slots:
         emit browser->anchorClicked(QUrl(u"ARTWORK_NOTICES.txt"_s));
         QCOMPARE(browser->document()->baseUrl(), base(u"third_party/artwork/ARTWORK_NOTICES.txt"_s));
 
-        licenses->setCurrentIndex(licenses->findData(u"third_party/qt/README.md"_s));
+        emit overview->anchorClicked(base(u"third_party/qt/README.md"_s));
         QCOMPARE(browser->document()->baseUrl(), base(u"third_party/qt/README.md"_s));
         QVERIFY(links(browser).contains(u"NOTICES.txt"_s));
         emit browser->anchorClicked(QUrl(u"NOTICES.txt"_s));
         QCOMPARE(browser->document()->baseUrl(), base(u"third_party/qt/NOTICES.txt"_s));
-        licenses->setCurrentIndex(licenses->findData(u"third_party/qt/README.md"_s));
+        emit overview->anchorClicked(base(u"third_party/qt/README.md"_s));
         QVERIFY(links(browser).contains(u"../../doc/qt-source-build.md"_s));
         emit browser->anchorClicked(QUrl(u"../../doc/qt-source-build.md"_s));
         QCOMPARE(browser->document()->baseUrl(), base(u"doc/qt-source-build.md"_s));

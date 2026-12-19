@@ -8,6 +8,7 @@
         <file alias="COPYING.GPLv3">../../COPYING.GPLv3</file>
         <file alias="THIRD_PARTY_NOTICES.md">../../THIRD_PARTY_NOTICES.md</file>
         <file alias="Qbitra.spdx.json">../../Qbitra.spdx.json</file>
+        <file alias="licensepresentation.json">licensepresentation.json</file>
         <file alias="NOTICES.txt">../../third_party/qt/NOTICES.txt</file>
         <file alias="QT_TRANSLATIONS_NOTICES.txt">../../third_party/qt-translations/QT_TRANSLATIONS_NOTICES.txt</file>
         <file alias="ARTWORK_NOTICES.txt">../../third_party/artwork/ARTWORK_NOTICES.txt</file>

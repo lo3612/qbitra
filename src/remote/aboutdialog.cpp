@@ -53,6 +53,7 @@
 #include <QUrl>
 
 #include "branding.h"
+#include "licensepage.h"
 #include "qbitra_upstream.h"
 #include "ui_aboutdialog.h"
 #include "webapisupportwidget.h"
@@ -248,50 +249,20 @@ Remote::AboutDialog::AboutDialog(QWidget *parent)
     connect(credits, &QComboBox::currentIndexChanged, this, showCredits);
     showCredits();
 
-    auto *licenses = m_ui->licenseDocument;
-    licenses->setAccessibleName(tr("License document"));
-    licenses->addItem(tr("License overview"), u"summary"_s);
-    licenses->addItem(tr("Qbitra licensing notice (COPYING)"), u"COPYING"_s);
-    licenses->addItem(tr("GNU GPL 3.0"), u"COPYING.GPLv3"_s);
-    licenses->addItem(tr("GNU GPL 2.0"), u"COPYING.GPLv2"_s);
-    licenses->addItem(tr("Third-party notices"), u"THIRD_PARTY_NOTICES.md"_s);
-    licenses->addItem(tr("Qt licenses"), u"third_party/qt/NOTICES.txt"_s);
-    licenses->addItem(tr("Qt translations"), u"third_party/qt-translations/QT_TRANSLATIONS_NOTICES.txt"_s);
-    licenses->addItem(tr("Artwork licenses"), u"third_party/artwork/ARTWORK_NOTICES.txt"_s);
-    licenses->addItem(tr("Windows runtime"), u"third_party/windows/WINDOWS_RUNTIME_NOTICES.txt"_s);
-    licenses->addItem(tr("Source code and distribution"), u"doc/distribution.md"_s);
-    licenses->addItem(tr("Upstream licensing notice"), u"third_party/qbittorrent/COPYING"_s);
-    licenses->addItem(tr("Current license index"), u"third_party/README.md"_s);
-    licenses->addItem(tr("Qt source and license records"), u"third_party/qt/README.md"_s);
-    licenses->addItem(tr("Artwork source and license records"), u"third_party/artwork/README.md"_s);
-    const auto showLicense = [this, licenses]
-    {
-        if (licenses->currentData().toString() == u"summary")
-        {
-            m_ui->textBrowserLicense->setHtml(
-                u"<p><b>%1</b><br>%2</p><p><b>%3</b><br>%4</p><p><b>%5</b><br>%6</p><p>%7</p>"_s.arg(
-                    tr("Current distribution").toHtmlEscaped(),
-                    tr("GNU GPL version 3. The included Qt standard-control translations are licensed under GPL-3.0-only.").toHtmlEscaped(),
-                    tr("Qbitra-authored code").toHtmlEscaped(),
-                    tr("GPL-3.0-or-later. This later-version permission does not change third-party license terms.").toHtmlEscaped(),
-                    tr("Upstream and third-party components").toHtmlEscaped(),
-                    tr("Retained qBittorrent source: GPL-2.0-or-later, with its copyright notices and OpenSSL linking exception preserved; the current distribution uses GPL version 3. Qt shared libraries and plugins select LGPL-3.0-only. Qt translations and artwork retain their own terms.").toHtmlEscaped(),
-                    tr("You may redistribute and modify this software under the applicable license terms. It is provided without warranty.").toHtmlEscaped())
-                + u"<p><a href=\"COPYING\">%1</a> · <a href=\"THIRD_PARTY_NOTICES.md\">%2</a> · "
-                  u"<a href=\"doc/distribution.md\">%3</a></p>"_s.arg(
-                    tr("Licensing notice").toHtmlEscaped(),
-                    tr("Third-party notices").toHtmlEscaped(), tr("Source code and distribution").toHtmlEscaped()));
-            m_ui->textBrowserLicense->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/"_s));
-            updateLinkColors(m_ui->textBrowserLicense);
-            return;
-        }
-        showDocument(m_ui->textBrowserLicense, licenses->currentData().toString());
-    };
-    connect(licenses, &QComboBox::currentIndexChanged, this, showLicense);
-    showLicense();
+    m_licensePage = new LicensePage(m_ui->licensesPage);
+    m_ui->licensesLayout->addWidget(m_licensePage);
 
-    for (QTextBrowser *browser : {about, m_ui->textBrowserThanks, m_ui->textBrowserLicense, m_ui->textBrowserBuild})
+    connect(m_licensePage, &LicensePage::documentLinkRequested, this, &AboutDialog::openDocumentLink);
+    connect(m_licensePage, &LicensePage::contentChanged, this, [this]
     {
+        for (auto *browser : m_licensePage->findChildren<QTextBrowser *>())
+            updateLinkColors(browser);
+    });
+    for (QTextBrowser *browser : findChildren<QTextBrowser *>())
+    {
+        updateLinkColors(browser);
+        if (m_licensePage->isAncestorOf(browser))
+            continue;
         browser->setOpenExternalLinks(false);
         browser->setOpenLinks(false);
         connect(browser, &QTextBrowser::anchorClicked, this,
@@ -328,36 +299,7 @@ void Remote::AboutDialog::changeEvent(QEvent *event)
 
 QString Remote::AboutDialog::releaseLicenseSummary() const
 {
-    const QString resource = u":/qbitra/legal/Qbitra.spdx.json"_s;
-    QFile file(resource);
-    if (!file.open(QIODevice::ReadOnly))
-        return tr("Release license information unavailable: %1").arg(resource).toHtmlEscaped();
-    QJsonParseError error;
-    const QJsonDocument sbom = QJsonDocument::fromJson(file.readAll(), &error);
-    if ((error.error != QJsonParseError::NoError) || !sbom.isObject())
-        return tr("Release license information unavailable: %1").arg(resource).toHtmlEscaped();
-
-    QString projectLicense;
-    QString translationsLicense;
-    for (const QJsonValue &value : sbom.object().value(u"packages"_s).toArray())
-    {
-        const QJsonObject package = value.toObject();
-        const QString id = package.value(u"SPDXID"_s).toString();
-        const QString license = package.value(u"licenseConcluded"_s).toString();
-        if (id == u"SPDXRef-Package-Qbitra")
-            projectLicense = license;
-        else if (id == u"SPDXRef-Package-QtTranslations")
-            translationsLicense = license;
-    }
-    if (projectLicense.isEmpty() || translationsLicense.isEmpty())
-        return tr("Release license information unavailable: %1").arg(resource).toHtmlEscaped();
-
-    const QString distribution = (translationsLicense == u"GPL-3.0-only")
-        ? tr("Current distribution: GNU GPL version 3, without warranty.")
-        : tr("Current distribution: see the release SBOM for applicable license terms.");
-    return distribution.toHtmlEscaped() + u"<br>"_s
-        + tr("Qbitra-authored code: %1. Qt standard-control translations: %2. Other components retain their own terms.")
-            .arg(projectLicense, translationsLicense).toHtmlEscaped();
+    return ReleaseSbom::embedded().releaseLicenseSummary();
 }
 
 void Remote::AboutDialog::configureKeyboardNavigation()
@@ -369,7 +311,7 @@ void Remote::AboutDialog::configureKeyboardNavigation()
         controls.append(m_ui->textBrowserAbout);
         break;
     case 1:
-        controls.append({m_ui->licenseDocument, m_ui->textBrowserLicense});
+        controls.append(m_licensePage->keyboardControls());
         break;
     case 2:
         controls.append({m_ui->creditsDocument, m_ui->textBrowserThanks});
@@ -538,7 +480,7 @@ void Remote::AboutDialog::openDocumentLink(QTextBrowser *browser, const QUrl &ur
     }
     if (url == QUrl(u"qbitra:licenses"_s))
     {
-        m_ui->licenseDocument->setCurrentIndex(0);
+        m_licensePage->resetSelection();
         m_ui->aboutNavigation->setCurrentRow(1);
         return;
     }
@@ -559,7 +501,7 @@ void Remote::AboutDialog::openDocumentLink(QTextBrowser *browser, const QUrl &ur
         return;
     }
 
-    QTextBrowser *target = m_ui->textBrowserLicense;
+    QTextBrowser *target = m_licensePage->documentReader();
     if (const int index = m_ui->creditsDocument->findData(path); index >= 0)
     {
         const QSignalBlocker blocker(m_ui->creditsDocument);
@@ -569,8 +511,6 @@ void Remote::AboutDialog::openDocumentLink(QTextBrowser *browser, const QUrl &ur
     }
     else
     {
-        const QSignalBlocker blocker(m_ui->licenseDocument);
-        m_ui->licenseDocument->setCurrentIndex(m_ui->licenseDocument->findData(path));
         m_ui->aboutNavigation->setCurrentRow(1);
     }
     showDocument(target, path);

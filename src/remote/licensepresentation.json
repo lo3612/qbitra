@@ -1,0 +1,33 @@
+{
+  "components": {
+    "SPDXRef-Package-Qbitra": {"name": "Qbitra", "description": "Independently maintained desktop client.", "group": "Qbitra", "order": 0, "documents": ["COPYING", "doc/distribution.md"]},
+    "SPDXRef-Package-qBittorrent-Retained": {"name": "Retained qBittorrent code and forms", "description": "Original notices and the OpenSSL linking exception are retained.", "group": "Retained qBittorrent", "order": 100, "documents": ["third_party/qbittorrent/COPYING", "AUTHORS"]},
+    "SPDXRef-Package-QtBase": {"name": "Qt Base modules and plugins", "description": "Dynamically linked modules and deployed plugins.", "group": "Qt modules and plugins", "order": 200, "documents": ["third_party/qt/NOTICES.txt", "third_party/qt/README.md"]},
+    "SPDXRef-Package-QtSvg": {"name": "Qt SVG module and plugin", "description": "Dynamically linked modules and deployed plugins.", "group": "Qt modules and plugins", "order": 201, "documents": ["third_party/qt/NOTICES.txt", "third_party/qt/README.md"]},
+    "SPDXRef-Package-QtTranslations": {"name": "Qt standard-control translations", "description": "Original Qt community translations.", "group": "Qt translations", "order": 300, "documents": ["third_party/qt-translations/QT_TRANSLATIONS_NOTICES.txt"]},
+    "SPDXRef-Package-Artwork-QbitraBranding": {"name": "Qbitra branding", "description": "Artwork provenance and per-file notices are retained.", "group": "Artwork", "order": 400, "documents": ["third_party/artwork/ARTWORK_NOTICES.txt"]},
+    "SPDXRef-Package-Artwork-QbtLogo": {"name": "qBittorrent application logo", "description": "Artwork provenance and per-file notices are retained.", "group": "Artwork", "order": 401, "documents": ["third_party/artwork/ARTWORK_NOTICES.txt"]},
+    "SPDXRef-Package-Artwork-Flags": {"name": "Country flags", "description": "Artwork provenance and per-file notices are retained.", "group": "Artwork", "order": 402, "documents": ["third_party/artwork/ARTWORK_NOTICES.txt"]},
+    "SPDXRef-Package-Artwork-LaCapitaine": {"name": "La-Capitaine artwork", "description": "Artwork provenance and per-file notices are retained.", "group": "Artwork", "order": 403, "documents": ["third_party/artwork/ARTWORK_NOTICES.txt"]},
+    "SPDXRef-Package-Artwork-Ionicons": {"name": "Ionicons-derived artwork", "description": "Artwork provenance and per-file notices are retained.", "group": "Artwork", "order": 404, "documents": ["third_party/artwork/ARTWORK_NOTICES.txt"]},
+    "SPDXRef-Package-Artwork-FontAwesome": {"name": "Font Awesome-derived artwork", "description": "Artwork provenance and per-file notices are retained.", "group": "Artwork", "order": 405, "documents": ["third_party/artwork/ARTWORK_NOTICES.txt"]},
+    "SPDXRef-Package-Artwork-FlowIcons": {"name": "flow-icon artwork", "description": "Artwork provenance and per-file notices are retained.", "group": "Artwork", "order": 406, "documents": ["third_party/artwork/ARTWORK_NOTICES.txt"]},
+    "SPDXRef-Package-Artwork-QbitraOriginal": {"name": "Qbitra original artwork", "description": "Artwork provenance and per-file notices are retained.", "group": "Artwork", "order": 407, "documents": ["third_party/artwork/ARTWORK_NOTICES.txt"]},
+    "SPDXRef-Package-Windows-VCRedist": {"name": "Windows external prerequisite", "description": "Installed separately; not bundled with Qbitra.", "group": "Windows external dependencies", "order": 500, "documents": ["third_party/windows/WINDOWS_RUNTIME_NOTICES.txt"]}
+  },
+  "licenses": {
+    "BSD-2-Clause": {"explanation": "Permissive license with attribution and disclaimer requirements.", "document": "LICENSES/BSD-2-Clause.txt"},
+    "CC-BY-4.0": {"explanation": "Creative Commons Attribution 4.0; attribution is required.", "document": "LICENSES/CC-BY-4.0.txt"},
+    "GPL-2.0-or-later": {"explanation": "GNU GPL version 2 or any later version.", "document": "LICENSES/GPL-2.0-or-later.txt"},
+    "GPL-3.0-only": {"explanation": "GNU GPL version 3 only.", "document": "LICENSES/GPL-3.0-only.txt"},
+    "GPL-3.0-or-later": {"explanation": "GNU GPL version 3 or any later version.", "document": "LICENSES/GPL-3.0-or-later.txt"},
+    "LGPL-3.0-only": {"explanation": "GNU Lesser GPL version 3 only.", "document": "LICENSES/LGPL-3.0-only.txt"},
+    "LGPL-3.0-or-later": {"explanation": "GNU Lesser GPL version 3 or any later version.", "document": "LICENSES/LGPL-3.0-or-later.txt"},
+    "LicenseRef-Artwork-Notices": {"explanation": "Custom reference to the original artwork notices.", "document": "LICENSES/LicenseRef-Artwork-Notices.txt"},
+    "LicenseRef-GNU-License-Document": {"explanation": "Terms for copying GNU license documents; not a code license.", "document": "LICENSES/LicenseRef-GNU-License-Document.txt"},
+    "LicenseRef-LGPL-version-unspecified": {"explanation": "Upstream LGPL notice without a specified version; see the original text.", "document": "LICENSES/LicenseRef-LGPL-version-unspecified.txt"},
+    "LicenseRef-Qt-Commercial": {"explanation": "Upstream commercial option, not selected for the Qt components in this release.", "document": "LICENSES/LicenseRef-Qt-Commercial.txt"},
+    "LicenseRef-Qt-Notices": {"explanation": "Custom reference to the original Qt third-party notices.", "document": "LICENSES/LicenseRef-Qt-Notices.txt"},
+    "MIT": {"explanation": "Permissive license requiring the copyright and permission notice.", "document": "LICENSES/MIT.txt"}
+  }
+}

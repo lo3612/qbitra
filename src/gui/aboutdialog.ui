@@ -40,10 +40,7 @@
        </widget>
        <widget class="QWidget" name="licensesPage">
         <property name="accessibleName"><string>Licenses</string></property>
-        <layout class="QVBoxLayout" name="licensesLayout">
-         <item><widget class="QComboBox" name="licenseDocument"/></item>
-         <item><widget class="QTextBrowser" name="textBrowserLicense"><property name="accessibleName"><string>License text and links</string></property></widget></item>
-        </layout>
+        <layout class="QVBoxLayout" name="licensesLayout"/>
        </widget>
        <widget class="QWidget" name="creditsPage">
         <property name="accessibleName"><string>Authors and Credits</string></property>
@@ -80,8 +77,6 @@
  <tabstops>
   <tabstop>aboutNavigation</tabstop>
   <tabstop>textBrowserAbout</tabstop>
-  <tabstop>licenseDocument</tabstop>
-  <tabstop>textBrowserLicense</tabstop>
   <tabstop>creditsDocument</tabstop>
   <tabstop>textBrowserThanks</tabstop>
   <tabstop>textBrowserBuild</tabstop>

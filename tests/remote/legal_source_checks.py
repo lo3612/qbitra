@@ -39,6 +39,12 @@ ACTIVE_TEXTS = (
     "THIRD_PARTY_NOTICES.md",
     "Qbitra.spdx.json",
     "src/remote/aboutdialog.cpp",
+    # 展示映射和新源码也遵守用户可见链接的来源约定。
+    "src/remote/licensepresentation.json",
+    "src/remote/licensepage.cpp",
+    "src/remote/licensepage.h",
+    "src/remote/releasesbom.cpp",
+    "src/remote/releasesbom.h",
 )
 SAMPLE_FILES = (
     "Qbitra.spdx.json",
@@ -49,6 +55,13 @@ SAMPLE_FILES = (
     "REUSE.toml",
     "src/remote/aboutdialog.cpp",
     "src/remote/aboutdialog.h",
+    # 样本根目录携带同一份展示资源，避免校验器读取主树中的副本。
+    "src/remote/licensepresentation.json",
+    "src/remote/qbitra_legal.qrc",
+    "src/remote/licensepage.cpp",
+    "src/remote/licensepage.h",
+    "src/remote/releasesbom.cpp",
+    "src/remote/releasesbom.h",
     "src/remote/translations/qtbase_zh_CN.ts",
 )
 SAMPLE_DIRS = ("LICENSES", "third_party")
@@ -558,6 +571,132 @@ class SbomDeliverySyncTest(unittest.TestCase):
         package = (ROOT / "tools/package_release.py").read_text(encoding="utf-8")
         self.assertIn('"Qbitra.spdx.json"', package)
         self.assertIn('arguments.runtime / "Qbitra.spdx.json"', package)
+
+
+class LicensePresentationConsistencyTest(unittest.TestCase):
+    """展示映射只补充文案与入口，组件和许可事实仍由发行 SBOM 提供。"""
+
+    def read_presentation(self):
+        path = ROOT / "src/remote/licensepresentation.json"
+        self.assertTrue(path.is_file(), "missing src/remote/licensepresentation.json")
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def read_sbom(self):
+        return json.loads(SBOM.read_text(encoding="utf-8"))
+
+    def legal_resources(self):
+        path = ROOT / "src/remote/qbitra_legal.qrc"
+        document = ET.parse(path).getroot()
+        resources = {}
+        for group in document.findall("qresource"):
+            if group.get("prefix") != "/qbitra/legal":
+                continue
+            for element in group.findall("file"):
+                alias = element.get("alias")
+                self.assertNotIn(alias, resources, f"duplicate legal resource alias: {alias}")
+                resources[alias] = (path.parent / element.text).resolve()
+        return resources
+
+    def assert_translation_key(self, value):
+        # 自有文案采用可翻译的英文源字符串，不把本地化结果写入映射。
+        self.assertIsInstance(value, str)
+        self.assertTrue(value)
+        self.assertEqual(value, value.strip())
+        self.assertRegex(value, r"^[\x20-\x7e]+$")
+        self.assertRegex(value, r"[A-Za-z]")
+
+    def assert_legal_document(self, relative, resources):
+        # 只接受规范的源码相对离线路径；拒绝 URL、转义、遍历和旧短别名。
+        self.assertIsInstance(relative, str)
+        self.assertTrue(relative)
+        self.assertNotRegex(relative, r"[\\:%?#\x00-\x20\x7f]")
+        self.assertTrue(all(part not in ("", ".", "..") for part in relative.split("/")),
+                        f"non-canonical legal document: {relative}")
+        target = (ROOT / relative).resolve()
+        self.assertTrue(target.is_relative_to(ROOT.resolve()), relative)
+        self.assertTrue(target.is_file(), f"missing legal document: {relative}")
+        self.assertIn(relative, resources, f"legal document has no QRC alias: {relative}")
+        self.assertEqual(resources[relative], target,
+                         f"QRC alias does not embed the canonical file: {relative}")
+
+    def test_qrc_embeds_the_presentation_at_the_legal_root(self):
+        resources = self.legal_resources()
+        self.assertTrue("licensepresentation.json" in resources,
+                        "missing legal QRC alias: licensepresentation.json")
+        self.assertEqual(resources["licensepresentation.json"],
+                         (ROOT / "src/remote/licensepresentation.json").resolve())
+        self.assertTrue(resources["licensepresentation.json"].is_file())
+
+    def test_presentation_has_only_component_and_license_maps(self):
+        document = self.read_presentation()
+        self.assertIsInstance(document, dict)
+        self.assertEqual(set(document), {"components", "licenses"})
+        for collection in ("components", "licenses"):
+            self.assertIsInstance(document[collection], dict)
+            self.assertTrue(document[collection])
+
+    def test_component_map_references_sbom_packages_without_a_second_inventory(self):
+        # 映射允许缺项，新增包由窗口回退展示；仅拒绝不存在于 SBOM 的陈旧映射。
+        package_ids = {package["SPDXID"] for package in self.read_sbom()["packages"]}
+        self.assertTrue(set(self.read_presentation()["components"]).issubset(package_ids))
+
+    def test_components_contain_only_display_properties_not_sbom_facts(self):
+        forbidden = {"version", "versionInfo", "licenseConcluded", "licenseDeclared",
+                     "copyright", "copyrightText", "sourceInfo", "downloadLocation"}
+        for package_id, component in self.read_presentation()["components"].items():
+            with self.subTest(package=package_id):
+                self.assertIsInstance(component, dict)
+                self.assertEqual(set(component) & forbidden, set(),
+                                 "SBOM facts must not be copied into the display map")
+                self.assertEqual(set(component),
+                                 {"name", "description", "group", "order", "documents"})
+                for field in ("name", "description", "group"):
+                    self.assert_translation_key(component[field])
+                self.assertIs(type(component["order"]), int)
+
+    def test_license_map_covers_every_license_file_and_extracted_reference(self):
+        licenses = self.read_presentation()["licenses"]
+        # 从真实 LICENSES 清单取预期集合，保留旧十三文件独立清单的覆盖。
+        license_ids = {path.stem for path in (ROOT / "LICENSES").glob("*.txt")}
+        self.assertEqual(set(licenses), license_ids)
+        extracted_ids = {info["licenseId"]
+                         for info in self.read_sbom()["hasExtractedLicensingInfos"]}
+        self.assertEqual({license_id for license_id in licenses
+                          if license_id.startswith("LicenseRef-")}, extracted_ids)
+
+    def test_licenses_contain_only_explanation_and_canonical_embedded_document(self):
+        resources = self.legal_resources()
+        for license_id, license_info in self.read_presentation()["licenses"].items():
+            with self.subTest(license=license_id):
+                self.assertIsInstance(license_info, dict)
+                self.assertEqual(set(license_info), {"explanation", "document"})
+                self.assert_translation_key(license_info["explanation"])
+                self.assertEqual(license_info["document"], f"LICENSES/{license_id}.txt")
+                self.assert_legal_document(license_info["document"], resources)
+
+    def test_component_documents_are_canonical_offline_files_embedded_by_qrc(self):
+        resources = self.legal_resources()
+        for package_id, component in self.read_presentation()["components"].items():
+            with self.subTest(package=package_id):
+                documents = component["documents"]
+                self.assertIsInstance(documents, list)
+                for relative in documents:
+                    self.assert_legal_document(relative, resources)
+                self.assertEqual(len(documents), len(set(documents)),
+                                 "duplicate component document entry")
+
+    def test_new_sources_do_not_hardcode_the_complete_sbom_package_inventory(self):
+        package_ids = {package["SPDXID"] for package in self.read_sbom()["packages"]}
+        hardcoded_ids = set()
+        for relative in ("src/remote/licensepage.cpp", "src/remote/licensepage.h",
+                         "src/remote/releasesbom.cpp", "src/remote/releasesbom.h"):
+            path = ROOT / relative
+            self.assertTrue(path.is_file(), f"missing {relative}")
+            source = path.read_text(encoding="utf-8")
+            hardcoded_ids.update(re.findall(r"SPDXRef-Package-[A-Za-z0-9.-]+", source))
+        # 可识别少量特殊组件，但不能在源码里重新枚举整个发行版组件集合。
+        self.assertLess(len(package_ids & hardcoded_ids), len(package_ids),
+                        "the release SBOM, not a C++ package table, is the fact source")
 
 
 if __name__ == "__main__":

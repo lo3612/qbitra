@@ -86,6 +86,8 @@ if (REMOTE_CONNECTION_UI)
         "${CMAKE_CURRENT_SOURCE_DIR}/../gui/properties/propertieswidget.ui")
     add_library(qbt_remote_widgets STATIC
         aboutdialog.cpp aboutdialog.h
+        licensepage.cpp licensepage.h
+        releasesbom.cpp releasesbom.h
         apicompatibilitycatalog.cpp apicompatibilitycatalog.h
         webapisupportwidget.cpp webapisupportwidget.h
         addtorrentdialog.cpp addtorrentdialog.h

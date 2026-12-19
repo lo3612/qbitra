@@ -26,6 +26,7 @@ namespace Ui
 
 namespace Remote
 {
+    class LicensePage;
     // Provides client information and retained offline attribution and licenses.
     class AboutDialog final : public QDialog
     {
@@ -54,5 +55,6 @@ namespace Remote
         void openDocumentLink(QTextBrowser *browser, const QUrl &url);
 
         std::unique_ptr<Ui::AboutDialog> m_ui;
+        LicensePage *m_licensePage = nullptr;
     };
 }

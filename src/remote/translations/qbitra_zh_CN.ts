@@ -12645,4 +12645,275 @@ The request may have changed server settings. Your input is preserved. Reload be
             <translation>更改搜索条件，或取消勾选“仅显示已选”。</translation>
         </message>
     </context>
+    <context>
+        <name>Remote::LicensePage</name>
+        <message>
+            <source>Qbitra</source>
+            <translation>Qbitra</translation>
+        </message>
+        <message>
+            <source>Independently maintained desktop client.</source>
+            <translation>独立维护的桌面客户端。</translation>
+        </message>
+        <message>
+            <source>Retained qBittorrent code and forms</source>
+            <translation>保留的 qBittorrent 代码与界面表单</translation>
+        </message>
+        <message>
+            <source>Original notices and the OpenSSL linking exception are retained.</source>
+            <translation>保留原始声明与 OpenSSL 链接例外。</translation>
+        </message>
+        <message>
+            <source>Retained qBittorrent</source>
+            <translation>保留的 qBittorrent</translation>
+        </message>
+        <message>
+            <source>Qt Base modules and plugins</source>
+            <translation>Qt Base 模块与插件</translation>
+        </message>
+        <message>
+            <source>Dynamically linked modules and deployed plugins.</source>
+            <translation>动态链接的模块与已部署的插件。</translation>
+        </message>
+        <message>
+            <source>Qt modules and plugins</source>
+            <translation>Qt 模块与插件</translation>
+        </message>
+        <message>
+            <source>Qt SVG module and plugin</source>
+            <translation>Qt SVG 模块与插件</translation>
+        </message>
+        <message>
+            <source>Qt standard-control translations</source>
+            <translation>Qt 标准控件翻译</translation>
+        </message>
+        <message>
+            <source>Original Qt community translations.</source>
+            <translation>原始 Qt 社区翻译。</translation>
+        </message>
+        <message>
+            <source>Qt translations</source>
+            <translation>Qt 翻译</translation>
+        </message>
+        <message>
+            <source>Qbitra branding</source>
+            <translation>Qbitra 品牌标识</translation>
+        </message>
+        <message>
+            <source>Artwork provenance and per-file notices are retained.</source>
+            <translation>保留图像素材来源与各文件的声明。</translation>
+        </message>
+        <message>
+            <source>Artwork</source>
+            <translation>图像素材</translation>
+        </message>
+        <message>
+            <source>qBittorrent application logo</source>
+            <translation>qBittorrent 应用标志</translation>
+        </message>
+        <message>
+            <source>Country flags</source>
+            <translation>国旗</translation>
+        </message>
+        <message>
+            <source>La-Capitaine artwork</source>
+            <translation>La-Capitaine 图像素材</translation>
+        </message>
+        <message>
+            <source>Ionicons-derived artwork</source>
+            <translation>基于 Ionicons 的衍生图像素材</translation>
+        </message>
+        <message>
+            <source>Font Awesome-derived artwork</source>
+            <translation>基于 Font Awesome 的衍生图像素材</translation>
+        </message>
+        <message>
+            <source>flow-icon artwork</source>
+            <translation>flow-icon 图像素材</translation>
+        </message>
+        <message>
+            <source>Qbitra original artwork</source>
+            <translation>Qbitra 原创图像素材</translation>
+        </message>
+        <message>
+            <source>Windows external prerequisite</source>
+            <translation>Windows 外部必备组件</translation>
+        </message>
+        <message>
+            <source>Installed separately; not bundled with Qbitra.</source>
+            <translation>单独安装；不随 Qbitra 捆绑分发。</translation>
+        </message>
+        <message>
+            <source>Windows external dependencies</source>
+            <translation>Windows 外部依赖项</translation>
+        </message>
+        <message>
+            <source>Permissive license with attribution and disclaimer requirements.</source>
+            <translation>宽松许可证，要求署名并保留免责声明。</translation>
+        </message>
+        <message>
+            <source>Creative Commons Attribution 4.0; attribution is required.</source>
+            <translation>知识共享署名 4.0；要求署名。</translation>
+        </message>
+        <message>
+            <source>GNU GPL version 2 or any later version.</source>
+            <translation>GNU GPL 第 2 版或任何后续版本。</translation>
+        </message>
+        <message>
+            <source>GNU GPL version 3 only.</source>
+            <translation>仅限 GNU GPL 第 3 版。</translation>
+        </message>
+        <message>
+            <source>GNU GPL version 3 or any later version.</source>
+            <translation>GNU GPL 第 3 版或任何后续版本。</translation>
+        </message>
+        <message>
+            <source>GNU Lesser GPL version 3 only.</source>
+            <translation>仅限 GNU LGPL 第 3 版。</translation>
+        </message>
+        <message>
+            <source>GNU Lesser GPL version 3 or any later version.</source>
+            <translation>GNU LGPL 第 3 版或任何后续版本。</translation>
+        </message>
+        <message>
+            <source>Custom reference to the original artwork notices.</source>
+            <translation>对原始图像素材声明的自定义引用。</translation>
+        </message>
+        <message>
+            <source>Terms for copying GNU license documents; not a code license.</source>
+            <translation>GNU 许可证文档的复制条款；不是代码许可证。</translation>
+        </message>
+        <message>
+            <source>Upstream LGPL notice without a specified version; see the original text.</source>
+            <translation>未指定版本的上游 LGPL 声明；请参阅原文。</translation>
+        </message>
+        <message>
+            <source>Upstream commercial option, not selected for the Qt components in this release.</source>
+            <translation>上游提供的商业许可选项；本发行版中的 Qt 组件未选用此选项。</translation>
+        </message>
+        <message>
+            <source>Custom reference to the original Qt third-party notices.</source>
+            <translation>对原始 Qt 第三方声明的自定义引用。</translation>
+        </message>
+        <message>
+            <source>Permissive license requiring the copyright and permission notice.</source>
+            <translation>宽松许可证，要求保留版权声明与许可声明。</translation>
+        </message>
+        <message>
+            <source>Release components</source>
+            <translation>发行版组件</translation>
+        </message>
+        <message>
+            <source>Component</source>
+            <translation>组件</translation>
+        </message>
+        <message>
+            <source>SPDX ID</source>
+            <translation>SPDX 标识符</translation>
+        </message>
+        <message>
+            <source>Applicable license</source>
+            <translation>适用许可证</translation>
+        </message>
+        <message>
+            <source>License full text</source>
+            <translation>许可证全文</translation>
+        </message>
+        <message>
+            <source>Other components</source>
+            <translation>其他组件</translation>
+        </message>
+        <message>
+            <source>Filter components by SPDX ID or license ID</source>
+            <translation>按 SPDX 标识符或许可证标识符筛选组件</translation>
+        </message>
+        <message>
+            <source>Filter by SPDX ID or license ID</source>
+            <translation>按 SPDX 标识符或许可证标识符筛选</translation>
+        </message>
+        <message>
+            <source>Release license summary and source code</source>
+            <translation>发行版许可摘要与源代码</translation>
+        </message>
+        <message>
+            <source>Component details and license links</source>
+            <translation>组件详情与许可证链接</translation>
+        </message>
+        <message>
+            <source>Get corresponding source code</source>
+            <translation>获取对应源代码</translation>
+        </message>
+        <message>
+            <source>No matching components.</source>
+            <translation>没有匹配的组件。</translation>
+        </message>
+        <message>
+            <source>Select a component to read its license.</source>
+            <translation>请选择一个组件以阅读其许可证。</translation>
+        </message>
+        <message>
+            <source>Informal explanation (not legal text)</source>
+            <translation>非正式说明（非法律文本）</translation>
+        </message>
+        <message>
+            <source>AND requires all listed terms; OR offers alternatives. The original expression and English texts take precedence.</source>
+            <translation>AND 要求满足所有列出的条款；OR 提供可选条款。以原始表达式和英文文本为准。</translation>
+        </message>
+        <message>
+            <source>Applicable license (licenseConcluded)</source>
+            <translation>适用许可证（licenseConcluded）</translation>
+        </message>
+        <message>
+            <source>Upstream declaration (licenseDeclared)</source>
+            <translation>上游声明（licenseDeclared）</translation>
+        </message>
+        <message>
+            <source>Version</source>
+            <translation>版本</translation>
+        </message>
+        <message>
+            <source>Copyright</source>
+            <translation>版权</translation>
+        </message>
+        <message>
+            <source>Source</source>
+            <translation>来源</translation>
+        </message>
+        <message>
+            <source>Source information</source>
+            <translation>来源信息</translation>
+        </message>
+        <message>
+            <source>Full text: %1</source>
+            <translation>全文：%1</translation>
+        </message>
+        <message>
+            <source>Document unavailable: %1</source>
+            <translation>文档不可用：%1</translation>
+        </message>
+        <message>
+            <source>No license assertion is made; consult the source information.</source>
+            <translation>未作出任何许可断言；请参阅来源信息。</translation>
+        </message>
+        <message>
+            <source>License explanation unavailable: %1</source>
+            <translation>许可证说明不可用：%1</translation>
+        </message>
+        <message>
+            <source>No component information available: %1</source>
+            <translation>没有可用的组件信息：%1</translation>
+        </message>
+        <message>
+            <source>Source and attribution notices</source>
+            <translation>来源与署名声明</translation>
+        </message>
+        <message>
+            <source>All license documents</source>
+            <translation>全部许可证文档</translation>
+        </message>
+        <message>
+            <source>Informal summary only; the original English legal text takes precedence.</source>
+            <translation>仅为非正式摘要；以原始英文法律文本为准。</translation>
+        </message>
+    </context>
 </TS>
