@@ -87,6 +87,7 @@ if (REMOTE_CONNECTION_UI)
     add_library(qbt_remote_widgets STATIC
         aboutdialog.cpp aboutdialog.h
         licensepage.cpp licensepage.h
+        legalcontent.cpp legalcontent.h
         releasesbom.cpp releasesbom.h
         apicompatibilitycatalog.cpp apicompatibilitycatalog.h
         webapisupportwidget.cpp webapisupportwidget.h

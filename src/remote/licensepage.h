@@ -6,7 +6,10 @@
 #include <QWidget>
 
 #include "releasesbom.h"
+#include "legalcontent.h"
 
+class QLabel;
+class QPushButton;
 class QTextBrowser;
 class QTreeWidget;
 class QTreeWidgetItem;
@@ -21,6 +24,9 @@ namespace Remote
     public:
         explicit LicensePage(QWidget *parent = nullptr);
         explicit LicensePage(const ReleaseSbom &sbom, QWidget *parent = nullptr);
+        LicensePage(const ReleaseSbom &sbom, DocumentReader reader, QWidget *parent = nullptr);
+        void showDocument(const QUrl &url);
+        bool openLicense(const QUrl &url);
         QTextBrowser *documentReader() const;
         void resetSelection();
         QList<QWidget *> keyboardControls() const;
@@ -32,6 +38,7 @@ namespace Remote
     private:
         void showComponent(QTreeWidgetItem *item);
         void showLicense(const QString &id);
+        void showUnavailable(const QString &path, const QString &reason);
         QString licenseLink(const QString &id) const;
         ReleaseSbom m_sbom;
         QJsonObject m_presentation;
@@ -39,5 +46,9 @@ namespace Remote
         QTextBrowser *m_details;
         QTreeWidget *m_components;
         QTextBrowser *m_reader;
+        DocumentReader m_documentReader;
+        QLabel *m_documentFeedback;
+        QPushButton *m_copyPath;
+        QString m_resourcePath;
     };
 }

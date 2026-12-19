@@ -2,10 +2,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "licensepage.h"
+#include "legalcontent.h"
 
 #include <algorithm>
 
 #include <QCoreApplication>
+#include <QClipboard>
+#include <QGuiApplication>
+#include <QLabel>
+#include <QPushButton>
 #include <QFile>
 #include <QHeaderView>
 #include <QJsonDocument>
@@ -53,13 +58,23 @@ Remote::LicensePage::LicensePage(QWidget *parent)
 }
 
 Remote::LicensePage::LicensePage(const ReleaseSbom &sbom, QWidget *parent)
+    : LicensePage(sbom, {}, parent)
+{
+}
+
+Remote::LicensePage::LicensePage(const ReleaseSbom &sbom, DocumentReader reader, QWidget *parent)
     : QWidget(parent)
     , m_sbom {sbom}
     , m_summary {new QTextBrowser(this)}
     , m_details {new QTextBrowser(this)}
     , m_components {new QTreeWidget(this)}
     , m_reader {new QTextBrowser(this)}
+    , m_documentReader {reader ? std::move(reader) : readLegalDocument}
+    , m_documentFeedback {new QLabel(this)}
+    , m_copyPath {new QPushButton(tr("Copy resource path"), this)}
 {
+    for (auto *browser : {m_summary, m_details, m_reader})
+        browser->setDocument(new LegalDocument(browser));
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     m_components->setAccessibleName(tr("Release components"));
@@ -90,6 +105,19 @@ Remote::LicensePage::LicensePage(const ReleaseSbom &sbom, QWidget *parent)
     splitter->setStretchFactor(0, 1);
     splitter->setStretchFactor(1, 2);
     layout->addWidget(splitter, 1);
+    m_documentFeedback->setTextFormat(Qt::PlainText);
+    m_documentFeedback->setWordWrap(true);
+    m_documentFeedback->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+    m_documentFeedback->setAccessibleName(tr("Document availability"));
+    m_copyPath->setAccessibleName(tr("Copy resource path"));
+    layout->addWidget(m_documentFeedback);
+    layout->addWidget(m_copyPath);
+    m_documentFeedback->hide();
+    m_copyPath->hide();
+    connect(m_copyPath, &QPushButton::clicked, this, [this]
+    {
+        QGuiApplication::clipboard()->setText(m_resourcePath);
+    });
     connect(filter, &QLineEdit::textChanged, this, [this](const QString &query)
     {
         QTreeWidgetItem *first = nullptr;
@@ -124,16 +152,8 @@ Remote::LicensePage::LicensePage(const ReleaseSbom &sbom, QWidget *parent)
         browser->setOpenExternalLinks(false);
         connect(browser, &QTextBrowser::anchorClicked, this, [this, browser](const QUrl &url)
         {
-            if ((url.scheme() == u"qbitra") && url.path().startsWith(u"license/") && !url.hasQuery() && !url.hasFragment())
-            {
-                const QString id = url.path().sliced(8);
-                for (const auto &value : m_sbom.document().value(u"hasExtractedLicensingInfos"_s).toArray())
-                    if (value.toObject().value(u"licenseId"_s).toString() == id)
-                    {
-                        showLicense(id);
-                        return;
-                    }
-            }
+            if (openLicense(url))
+                return;
             emit documentLinkRequested(browser, url);
         });
     }
@@ -173,7 +193,10 @@ Remote::LicensePage::LicensePage(const ReleaseSbom &sbom, QWidget *parent)
 
 QList<QWidget *> Remote::LicensePage::keyboardControls() const
 {
-    return {m_summary, findChild<QLineEdit *>(), m_components, m_details, m_reader};
+    QList<QWidget *> controls {m_summary, findChild<QLineEdit *>(), m_components, m_details, m_reader};
+    if (!m_copyPath->isHidden())
+        controls.append(m_copyPath);
+    return controls;
 }
 
 QTextBrowser *Remote::LicensePage::documentReader() const
@@ -206,10 +229,27 @@ QString Remote::LicensePage::licenseLink(const QString &id) const
     return documentLink(u"LICENSES/"_s + id + u".txt"_s, label);
 }
 
+bool Remote::LicensePage::openLicense(const QUrl &url)
+{
+    if (!url.isValid() || (url.scheme() != u"qbitra") || !url.authority().isEmpty()
+        || !url.path().startsWith(u"license/") || url.hasQuery() || url.hasFragment())
+        return false;
+    const QString id = url.path().sliced(8);
+    bool known = m_presentation.value(u"licenses"_s).toObject().contains(id);
+    for (const auto &value : m_sbom.document().value(u"hasExtractedLicensingInfos"_s).toArray())
+        known |= value.toObject().value(u"licenseId"_s).toString() == id;
+    if (!known)
+        return false;
+    showLicense(id);
+    return true;
+}
+
 void Remote::LicensePage::showLicense(const QString &id)
 {
     if ((id == u"NOASSERTION") || (id == u"NONE"))
     {
+        m_documentFeedback->hide();
+        m_copyPath->hide();
         m_reader->setPlainText(tr("No license assertion is made; consult the source information."));
         m_reader->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/"_s));
         emit contentChanged();
@@ -217,31 +257,74 @@ void Remote::LicensePage::showLicense(const QString &id)
     }
     const auto entry = m_presentation.value(u"licenses"_s).toObject().value(id).toObject();
     const QString path = entry.value(u"document"_s).toString(u"LICENSES/"_s + id + u".txt"_s);
-    QFile file(u":/qbitra/legal/"_s + path);
-    if (file.open(QIODevice::ReadOnly | QIODevice::Text))
+    if (entry.isEmpty())
     {
-        m_reader->setPlainText(QString::fromUtf8(file.readAll()));
-        m_reader->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/"_s + path));
-    }
-    else if (entry.isEmpty())
-    {
-        QString text;
         for (const auto &value : m_sbom.document().value(u"hasExtractedLicensingInfos"_s).toArray())
             if (value.toObject().value(u"licenseId"_s).toString() == id)
-                text = value.toObject().value(u"extractedText"_s).toString();
-        m_reader->setPlainText(text.isEmpty() ? tr("Document unavailable: %1").arg(file.fileName()) : text);
-        m_reader->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/Qbitra.spdx.json"_s));
+            {
+                m_reader->setPlainText(value.toObject().value(u"extractedText"_s).toString());
+                m_reader->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/Qbitra.spdx.json"_s));
+                m_documentFeedback->hide();
+                m_copyPath->hide();
+                emit contentChanged();
+                return;
+            }
     }
+    if (entry.isEmpty())
+    {
+        const QString resource = u":/qbitra/legal/LICENSES/"_s + id + u".txt"_s;
+        showUnavailable(resource, tr("No mapped document or extracted license text is available."));
+        m_reader->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/Qbitra.spdx.json"_s));
+        emit contentChanged();
+        return;
+    }
+    showDocument(QUrl(u"qrc:/qbitra/legal/"_s + path));
+}
+
+void Remote::LicensePage::showUnavailable(const QString &path, const QString &reason)
+{
+    m_resourcePath = path;
+    const QString message = tr("Document unavailable: %1\nReason: %2").arg(path, reason);
+    m_reader->setPlainText(message);
+    m_documentFeedback->setText(message);
+    m_documentFeedback->show();
+    m_copyPath->show();
+}
+
+void Remote::LicensePage::showDocument(const QUrl &url)
+{
+    const QString path = legalDocumentPath(m_reader->document()->baseUrl(), url);
+    if (path.isEmpty())
+    {
+        emit documentLinkRequested(m_reader, url);
+        return;
+    }
+    m_resourcePath = u":/qbitra/legal/"_s + path;
+    const auto result = m_documentReader(m_resourcePath);
+    m_reader->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/"_s + path));
+    if (!result.error.isEmpty())
+        showUnavailable(m_resourcePath, result.error);
     else
     {
-        m_reader->setPlainText(tr("Document unavailable: %1").arg(file.fileName()));
-        m_reader->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/"_s + path));
+        if (path.endsWith(u".html"))
+            m_reader->setHtml(result.text);
+        else if (path.endsWith(u".md"))
+            m_reader->setMarkdown(result.text);
+        else
+            m_reader->setPlainText(result.text);
+        m_documentFeedback->hide();
+        m_copyPath->hide();
     }
+    m_reader->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/"_s + path));
+    if (url.hasFragment())
+        m_reader->scrollToAnchor(url.fragment());
     emit contentChanged();
 }
 
 void Remote::LicensePage::showComponent(QTreeWidgetItem *item)
 {
+    m_documentFeedback->hide();
+    m_copyPath->hide();
     if (!item || !item->parent())
     {
         m_details->setPlainText(m_sbom.packages().isEmpty()
@@ -276,6 +359,16 @@ void Remote::LicensePage::showComponent(QTreeWidgetItem *item)
         + row(tr("Copyright"), package.value(u"copyrightText"_s).toString())
         + row(tr("Source"), package.value(u"downloadLocation"_s).toString())
         + row(tr("Source information"), package.value(u"sourceInfo"_s).toString());
+    // 原始上游选项不冒充发行选择；有展示映射的未选项仍可阅读原文。
+    const QStringList declared = licenseIds(package.value(u"licenseDeclared"_s).toString());
+    const auto licenseMapping = m_presentation.value(u"licenses"_s).toObject();
+    for (const auto &license : declared)
+        if (!applicable.contains(license) && licenseMapping.contains(license))
+        {
+            const QString explanation = licenseMapping.value(license).toObject().value(u"explanation"_s).toString();
+            const QString note = license + u": "_s + displayText(explanation);
+            html += u"<p>%1<br>%2</p>"_s.arg(note.toHtmlEscaped(), licenseLink(license));
+        }
     for (const auto &license : applicable)
         if ((license != u"NOASSERTION") && (license != u"NONE"))
             html += u"<p>"_s + licenseLink(license) + u"</p>"_s;

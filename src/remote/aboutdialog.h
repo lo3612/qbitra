@@ -16,6 +16,10 @@
 
 #include <QDialog>
 
+#include "legalcontent.h"
+
+class QLabel;
+class QPushButton;
 class QTextBrowser;
 class QUrl;
 
@@ -35,6 +39,7 @@ namespace Remote
 
     public:
         explicit AboutDialog(QWidget *parent = nullptr);
+        explicit AboutDialog(const LegalContentAccess &access, QWidget *parent = nullptr);
         ~AboutDialog() override;
 
         // Qbitra's own version, independent of the upstream baseline it is derived from.
@@ -53,8 +58,14 @@ namespace Remote
         void updateWindowConstraints(bool initial = false);
         void copyVersionsToClipboard() const;
         void openDocumentLink(QTextBrowser *browser, const QUrl &url);
+        void reportLinkError(const QUrl &url);
+        void showAttributionDocument(QTextBrowser *browser, const QString &path);
 
         std::unique_ptr<Ui::AboutDialog> m_ui;
         LicensePage *m_licensePage = nullptr;
+        QLabel *m_linkFeedback = nullptr;
+        QPushButton *m_copyLink = nullptr;
+        QString m_failedLink;
+        LegalContentAccess m_contentAccess;
     };
 }

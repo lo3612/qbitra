@@ -9,6 +9,7 @@ user-facing documents must not regress to superseded repository URLs or
 mutable branch links. No network access is used.
 """
 
+from collections import Counter
 import importlib.util
 import json
 from pathlib import Path
@@ -127,6 +128,97 @@ def stale_url_problems(relative, text):
         problems.append(f"{relative}: non-canonical project link {match.group(0)}")
     for match in PLAINTEXT_LINK.finditer(text):
         problems.append(f"{relative}: plaintext link {match.group(0)}")
+    return problems
+
+
+def presentation_translation_problems(presentation, translations):
+    context_name = "Remote::LicensePage"
+    contexts = [context for context in translations.findall("context")
+                if context.findtext("name") == context_name]
+    if len(contexts) != 1:
+        return [f"{context_name}: expected one context, found {len(contexts)}"]
+    keys = {component[field] for component in presentation["components"].values()
+            for field in ("name", "description", "group")}
+    keys.update(info["explanation"] for info in presentation["licenses"].values())
+    messages = {}
+    for message in contexts[0].findall("message"):
+        messages.setdefault(message.findtext("source"), []).append(message)
+    problems = []
+    placeholder = re.compile(r"%(?:L?[1-9][0-9]?|L?n)")
+    for key in sorted(keys):
+        label = f"{context_name}: {key!r}"
+        matches = messages.get(key, [])
+        if len(matches) != 1:
+            problems.append(f"{label}: expected one message, found {len(matches)}")
+            continue
+        message = matches[0]
+        translation = message.find("translation")
+        if translation is None:
+            problems.append(f"{label}: missing translation")
+            continue
+        inactive = {"unfinished", "obsolete", "vanished"}
+        if message.get("type") in inactive or translation.get("type") in inactive:
+            problems.append(f"{label}: translation not finished")
+        # 每个复数/长度变体都须完整；占位符可换序，但编号、类型和次数须相同。
+        forms = translation.findall("numerusform") or [translation]
+        for form in forms:
+            for variant in form.findall("lengthvariant") or [form]:
+                text = "".join(variant.itertext())
+                if not text.strip():
+                    problems.append(f"{label}: empty translation")
+                if Counter(placeholder.findall(text)) != Counter(placeholder.findall(key)):
+                    problems.append(f"{label}: placeholder mismatch")
+    return problems
+
+
+def legal_document_sync_problems(source, resources, root):
+    inventories = re.findall(
+        r"\bstatic\s+const\s+QStringList\s+documents\s*\{([^{}]*)\}\s*;", source, re.S)
+    if len(inventories) != 1:
+        return [f"expected one static const QStringList documents, found {len(inventories)}"]
+    inventory = re.sub(r"//[^\n]*|/\*.*?\*/", "", inventories[0], flags=re.S)
+    literal = re.compile(r'u"([^"\n]*)"_s')
+    documents = literal.findall(inventory)
+    problems = []
+    if literal.sub("", inventory).strip(" \t\r\n,"):
+        problems.append("non-literal legal whitelist entry")
+    for relative, count in sorted(Counter(documents).items()):
+        if count > 1:
+            problems.append(f"duplicate legal whitelist entry: {relative}")
+    root = root.resolve()
+    qrc_directory = root / "src/remote"
+    sources = set()
+    aliases = {}
+    for group in resources.findall("qresource"):
+        if group.get("prefix") != "/qbitra/legal":
+            continue
+        for element in group.findall("file"):
+            # 以 QRC 所在目录解析源路径，再转为源码根目录相对路径。
+            # 旧短 alias 与规范 alias 可嵌入同一文件，源路径去重后再比较。
+            try:
+                relative = (qrc_directory / (element.text or "").strip()).resolve().relative_to(
+                    root).as_posix()
+            except ValueError:
+                problems.append(f"QRC source outside root: {element.text}")
+                continue
+            if relative == "src/remote/licensepresentation.json":
+                continue
+            sources.add(relative)
+            alias = element.get("alias", "")
+            aliases.setdefault(alias, set()).add(relative)
+            if "/" in alias and alias != relative:
+                problems.append(f"canonical QRC alias {alias} embeds {relative}")
+    # 旧 alias 不能替代生产读取所需的同名规范 alias，包括根目录文档。
+    for relative in sorted(set(documents)):
+        targets = aliases.get(relative)
+        if targets is None:
+            problems.append(f"missing canonical QRC alias: {relative}")
+        elif targets != {relative}:
+            problems.append(f"canonical QRC alias {relative} has mismatched sources: {sorted(targets)}")
+    for relative in sorted(sources - set(documents)):
+        problems.append(f"missing legal whitelist entry: {relative}")
+    for relative in sorted(set(documents) - sources):
+        problems.append(f"whitelist document has no QRC source: {relative}")
     return problems
 
 
@@ -536,6 +628,94 @@ class SbomDeliverySyncTest(unittest.TestCase):
             sorted(path.name for path in (ROOT / "LICENSES").iterdir()),
             list(EXPECTED_LICENSE_FILES))
 
+    def test_allowed_legal_documents_match_qrc_canonical_sources(self):
+        source = (ROOT / "src/remote/legalcontent.cpp").read_text(encoding="utf-8")
+        resources = ET.parse(ROOT / "src/remote/qbitra_legal.qrc").getroot()
+        self.assertEqual(legal_document_sync_problems(source, resources, ROOT), [])
+
+        # 预期来自独立小样本，不把 QRC alias 当作法律文档清单。
+        sample_source = """static const QStringList documents {
+            u"third_party/qt/NOTICES.txt"_s, u"doc/distribution.md"_s,
+            u"src/gui/thanks.html"_s
+        };"""
+        fixture = ET.fromstring("""<RCC><qresource prefix="/qbitra/legal">
+            <file alias="NOTICES.txt">../../third_party/qt/NOTICES.txt</file>
+            <file alias="third_party/qt/NOTICES.txt">../../third_party/qt/NOTICES.txt</file>
+            <file alias="distribution.md">../../doc/distribution.md</file>
+            <file alias="doc/distribution.md">../../doc/../doc/distribution.md</file>
+            <file alias="thanks.html">../gui/thanks.html</file>
+            <file alias="src/gui/thanks.html">../gui/thanks.html</file>
+            <file alias="licensepresentation.json">licensepresentation.json</file>
+            </qresource><qresource prefix="/unrelated">
+            <file alias="other.txt">other.txt</file></qresource></RCC>""")
+        self.assertEqual(legal_document_sync_problems(sample_source, fixture, ROOT), [])
+
+        def clone():
+            document = ET.fromstring(ET.tostring(fixture))
+            return document, document.find("qresource")
+
+        def rejects(mutated_source, document, *fragments):
+            problems = legal_document_sync_problems(mutated_source, document, ROOT)
+            self.assertTrue(problems, "legal inventory mutation must be detected")
+            for fragment in fragments:
+                self.assertIn(fragment, "\n".join(problems), problems)
+
+        with self.subTest(mutation="missing-whitelist-entry"):
+            rejects(sample_source.replace('u"doc/distribution.md"_s,', ""), fixture,
+                    "missing legal whitelist entry", "doc/distribution.md")
+        with self.subTest(mutation="extra-whitelist-entry"):
+            rejects(sample_source.replace("};", ', u"LICENSES/MIT.txt"_s };'), fixture,
+                    "whitelist document has no QRC source", "LICENSES/MIT.txt")
+        with self.subTest(mutation="presentation-in-whitelist"):
+            rejects(sample_source.replace(
+                "};", ', u"src/remote/licensepresentation.json"_s };'), fixture,
+                "whitelist document has no QRC source", "src/remote/licensepresentation.json")
+        with self.subTest(mutation="duplicate-whitelist-entry"):
+            rejects(sample_source.replace("};", ', u"doc/distribution.md"_s };'), fixture,
+                    "duplicate legal whitelist entry", "doc/distribution.md")
+        for declaration in ("static const QStringList otherDocuments", "QStringList documents"):
+            with self.subTest(mutation="missing-explicit-whitelist", declaration=declaration):
+                rejects(sample_source.replace("static const QStringList documents", declaration),
+                        fixture, "expected one static const QStringList documents")
+        with self.subTest(mutation="empty-whitelist"):
+            rejects("static const QStringList documents {};", fixture,
+                    "missing legal whitelist entry", "third_party/qt/NOTICES.txt")
+        with self.subTest(mutation="non-literal-whitelist-entry"):
+            rejects(sample_source.replace("};", ", extraDocuments };"), fixture,
+                    "non-literal legal whitelist entry")
+        with self.subTest(mutation="missing-qrc-source"):
+            document, group = clone()
+            for element in list(group):
+                if element.get("alias") in ("distribution.md", "doc/distribution.md"):
+                    group.remove(element)
+            rejects(sample_source, document,
+                    "whitelist document has no QRC source", "doc/distribution.md")
+        with self.subTest(mutation="extra-qrc-source"):
+            document, group = clone()
+            ET.SubElement(group, "file", alias="AUTHORS").text = "../../AUTHORS"
+            rejects(sample_source, document, "missing legal whitelist entry", "AUTHORS")
+        for relative, legacy in (
+            ("third_party/qt/NOTICES.txt", "NOTICES.txt"),
+            ("doc/distribution.md", "distribution.md"),
+            ("src/gui/thanks.html", "thanks.html"),
+        ):
+            with self.subTest(mutation="missing-canonical-alias", document=relative):
+                document, group = clone()
+                group.remove(next(element for element in group
+                                  if element.get("alias") == relative))
+                self.assertTrue(any(element.get("alias") == legacy for element in group),
+                                "the legacy alias must remain in the mutation")
+                rejects(sample_source, document, "missing canonical QRC alias", relative)
+        with self.subTest(mutation="canonical-alias-drift"):
+            document, group = clone()
+            next(element for element in group
+                 if element.get("alias") == "doc/distribution.md").text = "../../AUTHORS"
+            rejects(sample_source, document, "canonical QRC alias", "doc/distribution.md")
+        with self.subTest(mutation="qrc-source-outside-root"):
+            document, group = clone()
+            ET.SubElement(group, "file", alias="outside.txt").text = "../../../outside.txt"
+            rejects(sample_source, document, "QRC source outside root", "outside.txt")
+
     def test_bundle_verifier_has_independent_thirteen_file_inventory(self):
         source = (ROOT / "src/remote/aboutdialog.cpp").read_text(encoding="utf-8")
         inventory = source.split("QStringList standardLicenseFiles()", 1)[1].split("}", 1)[0]
@@ -684,6 +864,88 @@ class LicensePresentationConsistencyTest(unittest.TestCase):
                     self.assert_legal_document(relative, resources)
                 self.assertEqual(len(documents), len(set(documents)),
                                  "duplicate component document entry")
+
+    def test_presentation_keys_have_unique_finished_chinese_translations(self):
+        translations = ET.parse(
+            ROOT / "src/remote/translations/qbitra_zh_CN.ts").getroot()
+        self.assertEqual(presentation_translation_problems(
+            self.read_presentation(), translations), [])
+
+        # 独立小样本不要求全包映射；共享文案不应被误判为重复 TS key。
+        presentation = {
+            "components": {
+                "sample": {"name": "Example %1 %1 %L2 %n %Ln",
+                           "description": "Example description.", "group": "Example group"},
+                "another": {"name": "Example %1 %1 %L2 %n %Ln",
+                            "description": "Example description.", "group": "Example group"},
+            },
+            "licenses": {"MIT": {"explanation": "Example explanation."}},
+        }
+        fixture = ET.fromstring("""<TS><context><name>Remote::LicensePage</name>
+            <message><source>Example %1 %1 %L2 %n %Ln</source>
+                <translation>示例 %Ln %n %L2 %1 %1</translation></message>
+            <message><source>Example description.</source><translation>描述。</translation></message>
+            <message><source>Example group</source><translation>分组</translation></message>
+            <message><source>Example explanation.</source><translation>说明。</translation></message>
+            </context></TS>""")
+        self.assertEqual(presentation_translation_problems(presentation, fixture), [])
+
+        def clone():
+            document = ET.fromstring(ET.tostring(fixture))
+            return document, document.find("context")
+
+        def rejects(document, *fragments):
+            problems = presentation_translation_problems(presentation, document)
+            self.assertTrue(problems, "translation mutation must be detected")
+            for fragment in fragments:
+                self.assertIn(fragment, "\n".join(problems), problems)
+
+        for index, field in enumerate(("name", "description", "group", "explanation")):
+            with self.subTest(mutation="missing-key", field=field):
+                document, context = clone()
+                message = context.findall("message")[index]
+                key = message.findtext("source")
+                context.remove(message)
+                rejects(document, key, "expected one message")
+
+        with self.subTest(mutation="wrong-context"):
+            document, context = clone()
+            context.find("name").text = "Remote::AboutDialog"
+            rejects(document, "Remote::LicensePage")
+        with self.subTest(mutation="duplicate-context"):
+            document, context = clone()
+            document.append(ET.fromstring(ET.tostring(context)))
+            rejects(document, "Remote::LicensePage", "expected one context")
+        with self.subTest(mutation="duplicate-key"):
+            document, context = clone()
+            context.append(ET.fromstring(ET.tostring(context.find("message"))))
+            rejects(document, "Example %1", "expected one message")
+        with self.subTest(mutation="missing-translation"):
+            document, context = clone()
+            message = context.find("message")
+            message.remove(message.find("translation"))
+            rejects(document, "Example %1", "missing translation")
+        for value in ("", " \n\t "):
+            with self.subTest(mutation="empty-translation", value=value):
+                document, context = clone()
+                context.find("message/translation").text = value
+                rejects(document, "Example %1", "empty translation")
+        for status in ("unfinished", "obsolete", "vanished"):
+            with self.subTest(mutation="inactive-translation", status=status):
+                document, context = clone()
+                context.find("message/translation").set("type", status)
+                rejects(document, "Example %1", "not finished")
+        for value in (
+            "示例 %Ln %n %L2 %1",       # 重复占位符丢失一次。
+            "示例 %Ln %n %L2 %1 %2",    # 参数编号改变。
+            "示例 %Ln %n %2 %1 %1",     # 本地化占位符变成普通占位符。
+            "示例 %Ln %n %L2 %1 %1 %3", # 多出参数。
+            "示例 %L2 %1 %1",          # 计数占位符丢失。
+        ):
+            with self.subTest(mutation="placeholder-drift", value=value):
+                document, context = clone()
+                context.find("message/translation").text = value
+                rejects(document, "Example %1", "placeholder mismatch")
 
     def test_new_sources_do_not_hardcode_the_complete_sbom_package_inventory(self):
         package_ids = {package["SPDXID"] for package in self.read_sbom()["packages"]}

@@ -31,6 +31,7 @@
 #include <QPushButton>
 #include <QProcess>
 #include <QScopeGuard>
+#include <QSignalSpy>
 #include <QScreen>
 #include <QScrollBar>
 #include <QStackedWidget>
@@ -1033,11 +1034,19 @@ private slots:
         const QString before = browser->toPlainText();
         emit browser->anchorClicked(QUrl(u"../unknown/COPYING"_s));
         QCOMPARE(browser->document()->baseUrl(), previous);
-        QVERIFY(browser->toPlainText() != before);
-        QVERIFY(browser->toPlainText().contains(u"../unknown/COPYING"_s));
+        QCOMPARE(browser->toPlainText(), before);
+        const auto feedbackContains = [&about](const QString &text)
+        {
+            for (const auto *label : about.findChildren<QLabel *>())
+                if (label->text().contains(text))
+                    return true;
+            return false;
+        };
+        QVERIFY(feedbackContains(u"../unknown/COPYING"_s));
         emit browser->anchorClicked(QUrl(u"file:///COPYING"_s));
         QCOMPARE(browser->document()->baseUrl(), previous);
-        QVERIFY(browser->toPlainText().contains(u"file:///COPYING"_s));
+        QCOMPARE(browser->toPlainText(), before);
+        QVERIFY(feedbackContains(u"file:///COPYING"_s));
 
         // The release SBOM is embedded at the legal root and stays reachable offline.
         emit overview->anchorClicked(QUrl(u"Qbitra.spdx.json"_s));
@@ -1076,7 +1085,8 @@ private slots:
             QCOMPARE(navigation->currentRow(), 3);
             QCOMPARE(pages->currentIndex(), 3);
             QCOMPARE(overview->document()->baseUrl(), overviewBase);
-            QVERIFY(overview->toPlainText() != beforeInvalid);
+            QCOMPARE(overview->toPlainText(), beforeInvalid);
+            QVERIFY(feedbackContains(QUrl(invalid).toDisplayString()));
         }
         QVERIFY(external.urls.isEmpty());
         const QUrl web(u"https://www.qbittorrent.org/"_s);
@@ -1086,6 +1096,350 @@ private slots:
         emit browser->anchorClicked(http);
         emit browser->anchorClicked(email);
         QCOMPARE(external.urls, QList<QUrl>({web, http, email}));
+    }
+
+    void aboutLinkWhitelist_data()
+    {
+        QTest::addColumn<QString>("link");
+        const QStringList rejected {u"file:///C:/Windows/win.ini"_s, u"unknownscheme:legal"_s,
+            u"qbitra://host/licenses"_s, u"qbitra:licenses?x=1"_s, u"qbitra:licenses#extra"_s,
+            u"qbitra:license/LicenseRef-Qt-Commercial?x=1"_s,
+            u"qrc://host/qbitra/legal/COPYING"_s, u"qrc:/qbitra/legal/COPYING?x=1"_s,
+            u"qrc:/qbitra/legal/licensepresentation.json"_s, u"qrc:/qbitra/legal/unknown/COPYING"_s,
+            u"qrc:/qbitra/legal/../legal/COPYING"_s, u"qrc:/qbitra/legal/%2e%2e/legal/COPYING"_s,
+            u"qrc:/qbitra/legal/%252e%252e/legal/COPYING"_s,
+            u"qrc:/qbitra/legal/doc/%2e%2e/%2e%2e/legal/COPYING"_s, u"qrc:/qbitra/legal/doc%2f../COPYING"_s,
+            u"qrc:/qbitra/legal/doc/%255c../COPYING"_s, u"qrc:/qbitra/legal/doc/../../../qbitra/legal/COPYING"_s};
+        for (int row = 0; row < rejected.size(); ++row)
+            QTest::newRow(qPrintable(QString::number(row))) << rejected.at(row);
+    }
+
+    void aboutLinkWhitelist()
+    {
+        QFETCH(QString, link);
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(u"en"_s));
+        Remote::AboutDialog inventory;
+        const int browsers = inventory.findChildren<QTextBrowser *>().size();
+        ExternalLinkRecorder external;
+        for (int index = 0; index < browsers; ++index)
+        {
+            Remote::AboutDialog about;
+            about.show();
+            auto *navigation = about.findChild<QListWidget *>();
+            auto *pages = about.findChild<QStackedWidget *>();
+            auto *browser = about.findChildren<QTextBrowser *>().at(index);
+            const QUrl base(u"qrc:/qbitra/legal/doc/distribution.md"_s);
+            browser->setHtml(u"<p>Original document</p><a href=\"%1\">Test link</a>"_s.arg(link.toHtmlEscaped()));
+            browser->document()->setBaseUrl(base);
+            QWidget *page = browser;
+            while (page && (pages->indexOf(page) < 0))
+                page = page->parentWidget();
+            QVERIFY(page);
+            navigation->setCurrentRow(pages->indexOf(page));
+            const int row = navigation->currentRow();
+            const QString body = browser->toPlainText();
+            QTextCursor cursor = browser->document()->find(u"Test link"_s);
+            QVERIFY(!cursor.isNull());
+            cursor.setPosition(cursor.selectionStart() + 2);
+            QCoreApplication::processEvents();
+            browser->setTextCursor(cursor);
+            browser->ensureCursorVisible();
+            QSignalSpy clicked(browser, &QTextBrowser::anchorClicked);
+            QTest::mouseClick(browser->viewport(), Qt::LeftButton, Qt::NoModifier, browser->cursorRect(cursor).center());
+            QVERIFY2(clicked.size() == 1, qPrintable(browser->accessibleName()));
+            QCOMPARE(clicked.first().first().toUrl(), QUrl(link));
+            QCOMPARE(navigation->currentRow(), row);
+            QCOMPARE(pages->currentWidget(), page);
+            QCOMPARE(browser->document()->baseUrl(), base);
+            QCOMPARE(browser->toPlainText(), body);
+            bool reported = false;
+            for (const auto *label : about.findChildren<QLabel *>())
+                reported |= label->text().contains(u"Unable to open link:"_s);
+            QVERIFY(reported);
+            QPushButton *copy = nullptr;
+            for (auto *button : about.findChildren<QPushButton *>())
+                if (button->text() == u"Copy link")
+                    copy = button;
+            QVERIFY(copy && copy->isVisible());
+            QTest::mouseClick(copy, Qt::LeftButton);
+            QCOMPARE(QGuiApplication::clipboard()->text(), QUrl(link).toString(QUrl::FullyEncoded));
+        }
+        QVERIFY(external.urls.isEmpty());
+    }
+
+    void aboutDocumentsDoNotLoadOutsideResources()
+    {
+        Remote::AboutDialog about;
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString file = directory.filePath(u"private.txt"_s);
+        QVERIFY(save(file, "private resource"));
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        const QUrl remote(u"http://127.0.0.1:%1/image.png"_s.arg(server.serverPort()));
+        for (auto *browser : about.findChildren<QTextBrowser *>())
+        {
+            auto *document = browser->document();
+            QVERIFY(!document->resource(QTextDocument::UserResource, QUrl::fromLocalFile(file)).isValid());
+            QVERIFY(!document->resource(QTextDocument::ImageResource, remote).isValid());
+            QVERIFY(!document->resource(QTextDocument::UserResource, QUrl(u"qrc://host/qbitra/legal/COPYING"_s)).isValid());
+            QVERIFY(!document->resource(QTextDocument::UserResource, QUrl(u"qrc:/qbitra/legal/../private/COPYING"_s)).isValid());
+            browser->setHtml(u"<img src=\"%1\"><p>Offline document remains readable</p>"_s.arg(remote.toString()));
+            QVERIFY(browser->toPlainText().contains(u"Offline document remains readable"_s));
+            const QVariant legal = document->resource(QTextDocument::UserResource, QUrl(u"qrc:/qbitra/legal/COPYING"_s));
+            QVERIFY(legal.isValid());
+            QVERIFY(legal.toByteArray().contains("GNU"));
+        }
+        QTest::qWait(100);
+        QVERIFY(!server.hasPendingConnections());
+    }
+
+    void aboutExternalLinkFailure()
+    {
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(u"en"_s));
+        QList<QUrl> attempted;
+        Remote::LegalContentAccess access;
+        access.linkOpener = [&attempted](const QUrl &url) { attempted.append(url); return false; };
+        Remote::AboutDialog about(access);
+        about.show();
+        ExternalLinkRecorder systemHandler;
+        auto *overview = about.findChild<QTextBrowser *>(u"textBrowserAbout"_s);
+        auto *navigation = about.findChild<QListWidget *>();
+        const QString original = overview->toPlainText();
+        const QUrl url(u"https://example.org/source?q=1#license"_s);
+        emit overview->anchorClicked(url);
+        QCOMPARE(attempted, QList<QUrl> {url});
+        QVERIFY(systemHandler.urls.isEmpty());
+        QCOMPARE(overview->toPlainText(), original);
+        QCOMPARE(navigation->currentRow(), 0);
+        QPushButton *copy = nullptr;
+        for (auto *button : about.findChildren<QPushButton *>())
+            if (button->text() == u"Copy link")
+                copy = button;
+        QVERIFY(copy && copy->isVisible());
+        QTest::mouseClick(copy, Qt::LeftButton);
+        QCOMPARE(QGuiApplication::clipboard()->text(), url.toString(QUrl::FullyEncoded));
+        navigation->setFocus();
+        QTest::keyClick(navigation, Qt::Key_Down);
+        QCOMPARE(navigation->currentRow(), 1);
+        QVERIFY(about.isVisible());
+    }
+
+    void aboutDocumentFailure()
+    {
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(u"en"_s));
+        const QString failed = u":/qbitra/legal/LICENSES/LGPL-3.0-only.txt"_s;
+        Remote::LegalContentAccess access;
+        access.documentReader = [failed](const QString &path) -> Remote::DocumentReadResult
+        {
+            if (path == failed)
+                return {{}, u"Permission denied (simulated QFile failure)"_s};
+            QFile file(path);
+            if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+                return {{}, file.errorString()};
+            return {QString::fromUtf8(file.readAll()), {}};
+        };
+        Remote::AboutDialog about(access);
+        about.show();
+        auto *navigation = about.findChild<QListWidget *>();
+        navigation->setCurrentRow(1);
+        auto *page = about.findChild<Remote::LicensePage *>();
+        auto *tree = page->findChild<QTreeWidget *>();
+        auto *item = tree->findItems(u"SPDXRef-Package-QtBase"_s, Qt::MatchExactly | Qt::MatchRecursive, 1).first();
+        tree->setCurrentItem(item);
+        auto *reader = page->documentReader();
+        QVERIFY(reader->toPlainText().contains(u"Document unavailable"_s));
+        QVERIFY(reader->toPlainText().contains(u"Permission denied"_s));
+        QVERIFY(reader->toPlainText().contains(failed));
+        QCOMPARE(reader->document()->baseUrl(), QUrl(u"qrc:/qbitra/legal/LICENSES/LGPL-3.0-only.txt"_s));
+        QCOMPARE(item->text(2), u"LGPL-3.0-only"_s);
+        QVERIFY(!item->isHidden());
+        QPushButton *copy = nullptr;
+        for (auto *button : page->findChildren<QPushButton *>())
+            if (button->text() == u"Copy resource path")
+                copy = button;
+        QVERIFY(copy && copy->isVisible());
+        copy->setFocus();
+        QTest::keyClick(copy, Qt::Key_Space);
+        QCOMPARE(QGuiApplication::clipboard()->text(), failed);
+        auto *overview = about.findChild<QTextBrowser *>(u"textBrowserAbout"_s);
+        emit overview->anchorClicked(QUrl(u"LICENSES/LGPL-3.0-only.txt"_s));
+        QVERIFY(reader->toPlainText().contains(u"Permission denied"_s));
+        tree->setCurrentItem(tree->findItems(u"SPDXRef-Package-Qbitra"_s, Qt::MatchExactly | Qt::MatchRecursive, 1).first());
+        QFile working(u":/qbitra/legal/LICENSES/GPL-3.0-or-later.txt"_s);
+        QVERIFY(working.open(QIODevice::ReadOnly | QIODevice::Text));
+        QCOMPARE(reader->toPlainText(), QString::fromUtf8(working.readAll()));
+        QVERIFY(!copy->isVisible());
+        navigation->setFocus();
+        QTest::keyClick(navigation, Qt::Key_Down);
+        QCOMPARE(navigation->currentRow(), 2);
+        QVERIFY(about.isVisible());
+        navigation->setCurrentRow(1);
+        tree->setCurrentItem(item);
+        QVERIFY(copy->isVisible());
+        auto *filter = page->findChild<QLineEdit *>();
+        filter->setFocus();
+        QTest::keyClicks(filter, "No matching SPDX component");
+        QVERIFY(reader->toPlainText().contains(u"Select a component"_s));
+        QVERIFY(!copy->isVisible());
+    }
+
+    void aboutAttributionDocumentFailure()
+    {
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(u"en"_s));
+        const QString failed = u":/qbitra/legal/src/gui/thanks.html"_s;
+        Remote::LegalContentAccess access;
+        access.documentReader = [failed](const QString &path) -> Remote::DocumentReadResult
+        {
+            if (path == failed)
+                return {{}, u"Read error (simulated)"_s};
+            return Remote::readLegalDocument(path);
+        };
+        Remote::AboutDialog about(access);
+        about.show();
+        auto *navigation = about.findChild<QListWidget *>();
+        navigation->setCurrentRow(2);
+        auto *credits = about.findChild<QComboBox *>();
+        credits->setCurrentIndex(credits->findData(u"src/gui/thanks.html"_s));
+        auto *reader = about.findChild<QTextBrowser *>(u"textBrowserThanks"_s);
+        QVERIFY(reader->toPlainText().contains(u"Document unavailable"_s));
+        QVERIFY(reader->toPlainText().contains(u"Read error (simulated)"_s));
+        QPushButton *copy = nullptr;
+        for (auto *button : about.findChildren<QPushButton *>())
+            if (button->text() == u"Copy resource path")
+                copy = button;
+        QVERIFY(copy && copy->isVisible());
+        QTest::mouseClick(copy, Qt::LeftButton);
+        QCOMPARE(QGuiApplication::clipboard()->text(), failed);
+        credits->setCurrentIndex(credits->findData(u"summary"_s));
+        QVERIFY(reader->toPlainText().contains(u"Qbitra: initiated by lo3612"_s));
+        QVERIFY(!copy->isVisible());
+        credits->setCurrentIndex(credits->findData(u"src/gui/thanks.html"_s));
+        QVERIFY(copy->isVisible());
+        credits->setCurrentIndex(credits->findData(u"AUTHORS"_s));
+        QVERIFY(reader->toPlainText().contains(u"Christophe Dumez"_s));
+        QCOMPARE(navigation->currentRow(), 2);
+    }
+
+    void releaseSbomLicenseChoicesAndReferences()
+    {
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(u"en"_s));
+        Remote::AboutDialog about;
+        about.findChild<QListWidget *>()->setCurrentRow(1);
+        auto *page = about.findChild<Remote::LicensePage *>();
+        auto *tree = page->findChild<QTreeWidget *>();
+        tree->setCurrentItem(tree->findItems(u"SPDXRef-Package-QtBase"_s, Qt::MatchExactly | Qt::MatchRecursive, 1).first());
+        QTextBrowser *details = nullptr;
+        for (auto *browser : page->findChildren<QTextBrowser *>())
+            if (browser->accessibleName() == u"Component details and license links")
+                details = browser;
+        QVERIFY(details);
+        QVERIFY(details->toPlainText().contains(u"Applicable license (licenseConcluded): LGPL-3.0-only"_s));
+        QVERIFY(details->toPlainText().contains(u"Upstream declaration (licenseDeclared): LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only"_s));
+        QVERIFY(details->toPlainText().contains(u"Upstream commercial option, not selected for the Qt components in this release."_s));
+        const auto extracted = Remote::ReleaseSbom::embedded().document().value(u"hasExtractedLicensingInfos"_s).toArray();
+        QCOMPARE(extracted.size(), 5);
+        for (const auto &value : extracted)
+        {
+            const auto info = value.toObject();
+            const QString id = info.value(u"licenseId"_s).toString();
+            emit details->anchorClicked(QUrl(u"qrc:/qbitra/legal/LICENSES/"_s + id + u".txt"_s));
+            QCOMPARE(page->documentReader()->toPlainText(), info.value(u"extractedText"_s).toString());
+        }
+        QVERIFY(localization.installSavedLanguage(u"zh_CN"_s));
+        Remote::AboutDialog chinese;
+        chinese.findChild<QListWidget *>()->setCurrentRow(1);
+        auto *chinesePage = chinese.findChild<Remote::LicensePage *>();
+        auto *chineseTree = chinesePage->findChild<QTreeWidget *>();
+        chineseTree->setCurrentItem(chineseTree->findItems(u"SPDXRef-Package-Artwork-QbitraBranding"_s, Qt::MatchExactly | Qt::MatchRecursive, 1).first());
+        QTextBrowser *chineseDetails = nullptr;
+        for (auto *browser : chinesePage->findChildren<QTextBrowser *>())
+            if (browser->accessibleName() == u"组件详情与许可证链接")
+                chineseDetails = browser;
+        QVERIFY(chineseDetails);
+        const QString text = chineseDetails->toPlainText();
+        QVERIFY(text.contains(u"GPL-2.0-or-later AND GPL-3.0-or-later"_s));
+        QVERIFY(text.contains(u"licenseDeclared"_s) && text.contains(u"licenseConcluded"_s));
+        QVERIFY(text.contains(u"非正式说明（非法律文本）"_s));
+        QVERIFY(text.contains(u"AND 要求遵守全部列出的条款；OR 表示可选方案"_s));
+    }
+
+    void releaseSbomUnmappedMissingText()
+    {
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(u"en"_s));
+        auto document = Remote::ReleaseSbom::embedded().document();
+        const QJsonObject package {{u"SPDXID"_s, u"SPDXRef-Package-New"_s}, {u"name"_s, u"New upstream component"_s},
+            {u"versionInfo"_s, u"9.7"_s}, {u"licenseConcluded"_s, u"LicenseRef-New-Missing"_s},
+            {u"licenseDeclared"_s, u"LicenseRef-New-Missing OR MIT"_s}};
+        document.insert(u"packages"_s, QJsonArray {package});
+        Remote::LicensePage page(Remote::ReleaseSbom(QJsonDocument(document).toJson()));
+        page.show();
+        const auto *item = page.findChild<QTreeWidget *>()->topLevelItem(0)->child(0);
+        QCOMPARE(item->text(0), u"New upstream component"_s);
+        QCOMPARE(item->text(2), u"LicenseRef-New-Missing"_s);
+        QCOMPARE(item->parent()->text(0), u"Other components"_s);
+        QVERIFY(page.documentReader()->toPlainText().contains(u"Document unavailable"_s));
+        const QString path = u":/qbitra/legal/LICENSES/LicenseRef-New-Missing.txt"_s;
+        QVERIFY(page.documentReader()->toPlainText().contains(path));
+        bool canCopy = false;
+        for (auto *button : page.findChildren<QPushButton *>())
+            if (button->text() == u"Copy resource path")
+            {
+                QVERIFY(button->isVisible());
+                QTest::mouseClick(button, Qt::LeftButton);
+                QCOMPARE(QGuiApplication::clipboard()->text(), path);
+                canCopy = true;
+            }
+        QVERIFY(canCopy);
+    }
+
+    void aboutCommonLicenseTargets()
+    {
+        Remote::AboutDialog about;
+        about.show();
+        auto *navigation = about.findChild<QListWidget *>();
+        auto *pages = about.findChild<QStackedWidget *>();
+        auto *reader = about.findChild<Remote::LicensePage *>()->documentReader();
+        QFile text(u":/qbitra/legal/LICENSES/LicenseRef-Qt-Commercial.txt"_s);
+        QVERIFY(text.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString original = QString::fromUtf8(text.readAll());
+        for (auto *browser : about.findChildren<QTextBrowser *>())
+        {
+            QWidget *page = browser;
+            while (page && (pages->indexOf(page) < 0))
+                page = page->parentWidget();
+            QVERIFY(page);
+            navigation->setCurrentRow(pages->indexOf(page));
+            emit browser->anchorClicked(QUrl(u"qbitra:license/LicenseRef-Qt-Commercial"_s));
+            QCOMPARE(navigation->currentRow(), 1);
+            QCOMPARE(reader->toPlainText(), original);
+        }
+    }
+
+    void aboutLegalDocumentFragments()
+    {
+        const QUrl base(u"qrc:/qbitra/legal/doc/distribution.md"_s);
+        const QUrl anchor(u"#corresponding-source"_s);
+        QCOMPARE(Remote::legalDocumentPath(base, anchor), u"doc/distribution.md"_s);
+        Remote::AboutDialog about;
+        auto *page = about.findChild<Remote::LicensePage *>();
+        page->showDocument(base);
+        const QString text = page->documentReader()->toPlainText();
+        page->showDocument(anchor);
+        QCOMPARE(page->documentReader()->document()->baseUrl(), base);
+        QCOMPARE(page->documentReader()->toPlainText(), text);
+        emit page->documentReader()->anchorClicked(anchor);
+        QCOMPARE(page->documentReader()->document()->baseUrl(), base);
+        QCOMPARE(page->documentReader()->toPlainText(), text);
+        for (const auto *label : about.findChildren<QLabel *>())
+            QVERIFY(!label->text().contains(u"Unable to open link:"_s));
+        QVERIFY(Remote::legalDocumentPath(QUrl(u"file:///private.txt"_s), anchor).isEmpty());
     }
 
     void sourcesAndFileOpen()

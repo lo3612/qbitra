@@ -54,6 +54,7 @@
 
 #include "branding.h"
 #include "licensepage.h"
+#include "legalcontent.h"
 #include "qbitra_upstream.h"
 #include "ui_aboutdialog.h"
 #include "webapisupportwidget.h"
@@ -109,47 +110,6 @@ namespace
             cursor.mergeCharFormat(format);
     }
 
-    QString resourceText(const QString &path)
-    {
-        QFile file(path);
-        if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
-            return QCoreApplication::translate("Remote::AboutDialog", "Document unavailable: %1").arg(path);
-        return QString::fromUtf8(file.readAll());
-    }
-
-    QString canonicalDocumentPath(const QString &path)
-    {
-        // Preserve the original flat resource aliases without conflating equal basenames.
-        if (path == u"NOTICES.txt")
-            return u"third_party/qt/NOTICES.txt"_s;
-        if (path == u"QT_TRANSLATIONS_NOTICES.txt")
-            return u"third_party/qt-translations/QT_TRANSLATIONS_NOTICES.txt"_s;
-        if (path == u"ARTWORK_NOTICES.txt")
-            return u"third_party/artwork/ARTWORK_NOTICES.txt"_s;
-        if (path == u"WINDOWS_RUNTIME_NOTICES.txt")
-            return u"third_party/windows/WINDOWS_RUNTIME_NOTICES.txt"_s;
-        if (path == u"distribution.md")
-            return u"doc/distribution.md"_s;
-        if ((path == u"thanks.html") || (path == u"translators.html"))
-            return u"src/gui/"_s + path;
-        return path;
-    }
-
-    void showDocument(QTextBrowser *browser, const QString &file)
-    {
-        const QUrl baseUrl(u"qrc:/qbitra/legal/"_s + file);
-        const QString text = resourceText(u":/qbitra/legal/"_s + file);
-        browser->document()->setBaseUrl(baseUrl);
-        if (file.endsWith(u".html"))
-            browser->setHtml(text);
-        else if (file.endsWith(u".md"))
-            browser->setMarkdown(text);
-        else
-            browser->setPlainText(text);
-        browser->document()->setBaseUrl(baseUrl);
-        updateLinkColors(browser);
-    }
-
     QStringList standardLicenseFiles()
     {
         // An explicit inventory fails closed if a QRC entry or the entire directory disappears.
@@ -175,11 +135,37 @@ namespace
 }
 
 Remote::AboutDialog::AboutDialog(QWidget *parent)
+    : AboutDialog({}, parent)
+{
+}
+
+Remote::AboutDialog::AboutDialog(const LegalContentAccess &access, QWidget *parent)
     : QDialog(parent)
     , m_ui {std::make_unique<Ui::AboutDialog>()}
+    , m_contentAccess {access}
 {
     initializeLegalResources();
     m_ui->setupUi(this);
+    for (auto *browser : findChildren<QTextBrowser *>())
+        browser->setDocument(new LegalDocument(browser));
+    auto *feedback = new QWidget(this);
+    auto *feedbackLayout = new QHBoxLayout(feedback);
+    feedbackLayout->setContentsMargins(0, 0, 0, 0);
+    m_linkFeedback = new QLabel(feedback);
+    m_linkFeedback->setTextFormat(Qt::PlainText);
+    m_linkFeedback->setWordWrap(true);
+    m_linkFeedback->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+    m_linkFeedback->setAccessibleName(tr("Link feedback"));
+    m_copyLink = new QPushButton(tr("Copy link"), feedback);
+    m_copyLink->setAccessibleName(tr("Copy link"));
+    feedbackLayout->addWidget(m_linkFeedback, 1);
+    feedbackLayout->addWidget(m_copyLink);
+    m_ui->aboutDlgLayout->insertWidget(1, feedback);
+    feedback->hide();
+    connect(m_copyLink, &QPushButton::clicked, this, [this]
+    {
+        QGuiApplication::clipboard()->setText(m_failedLink);
+    });
     setWindowTitle(tr("About Qbitra"));
 
     m_ui->labelName->setText(u"Qbitra %1"_s.arg(clientVersion()));
@@ -211,6 +197,12 @@ Remote::AboutDialog::AboutDialog(QWidget *parent)
     about->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/"_s));
     updateLinkColors(about);
     auto *support = new WebAPISupportWidget(m_ui->compatibilityPage);
+    for (auto *browser : support->findChildren<QTextBrowser *>())
+    {
+        const QString html = browser->toHtml();
+        browser->setDocument(new LegalDocument(browser));
+        browser->setHtml(html);
+    }
     support->setAccessibleName(tr("WebAPI compatibility"));
     m_ui->compatibilityLayout->addWidget(support);
     connect(m_ui->aboutNavigation, &QListWidget::currentRowChanged, this, [this](const int row)
@@ -241,15 +233,20 @@ Remote::AboutDialog::AboutDialog(QWidget *parent)
                 tr("Qbitra: initiated by lo3612. Community contributions welcome.").toHtmlEscaped(),
                 tr("qBittorrent: Christophe Dumez and contributors.").toHtmlEscaped()));
             m_ui->textBrowserThanks->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/"_s));
+            if (m_failedLink.startsWith(u":/qbitra/legal/"))
+            {
+                m_linkFeedback->parentWidget()->hide();
+                configureKeyboardNavigation();
+            }
             updateLinkColors(m_ui->textBrowserThanks);
             return;
         }
-        showDocument(m_ui->textBrowserThanks, credits->currentData().toString());
+        showAttributionDocument(m_ui->textBrowserThanks, credits->currentData().toString());
     };
     connect(credits, &QComboBox::currentIndexChanged, this, showCredits);
     showCredits();
 
-    m_licensePage = new LicensePage(m_ui->licensesPage);
+    m_licensePage = new LicensePage(ReleaseSbom::embedded(), m_contentAccess.documentReader, m_ui->licensesPage);
     m_ui->licensesLayout->addWidget(m_licensePage);
 
     connect(m_licensePage, &LicensePage::documentLinkRequested, this, &AboutDialog::openDocumentLink);
@@ -257,6 +254,7 @@ Remote::AboutDialog::AboutDialog(QWidget *parent)
     {
         for (auto *browser : m_licensePage->findChildren<QTextBrowser *>())
             updateLinkColors(browser);
+        configureKeyboardNavigation();
     });
     for (QTextBrowser *browser : findChildren<QTextBrowser *>())
     {
@@ -265,6 +263,8 @@ Remote::AboutDialog::AboutDialog(QWidget *parent)
             continue;
         browser->setOpenExternalLinks(false);
         browser->setOpenLinks(false);
+        browser->setTextInteractionFlags(browser->textInteractionFlags()
+            | Qt::LinksAccessibleByMouse | Qt::LinksAccessibleByKeyboard);
         connect(browser, &QTextBrowser::anchorClicked, this,
             [this, browser](const QUrl &url) { openDocumentLink(browser, url); });
     }
@@ -327,6 +327,8 @@ void Remote::AboutDialog::configureKeyboardNavigation()
     default:
         break;
     }
+    if (!m_copyLink->parentWidget()->isHidden())
+        controls.append(m_copyLink);
     controls.append({m_ui->btnCopyVersion, m_ui->btnCopyBuild, m_ui->buttonBox->button(QDialogButtonBox::Close)});
     for (int index = 1; index < controls.size(); ++index)
         setTabOrder(controls.at(index - 1), controls.at(index));
@@ -455,15 +457,53 @@ void Remote::AboutDialog::copyVersionsToClipboard() const
         tr("Operating system"), QSysInfo::prettyProductName()));
 }
 
+void Remote::AboutDialog::showAttributionDocument(QTextBrowser *browser, const QString &path)
+{
+    const QString resource = u":/qbitra/legal/"_s + path;
+    const auto result = m_contentAccess.documentReader ? m_contentAccess.documentReader(resource) : readLegalDocument(resource);
+    browser->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/"_s + path));
+    if (!result.error.isEmpty())
+    {
+        const QString message = tr("Document unavailable: %1\nReason: %2").arg(resource, result.error);
+        browser->setPlainText(message);
+        m_failedLink = resource;
+        m_linkFeedback->setText(message);
+        m_copyLink->setText(tr("Copy resource path"));
+        m_copyLink->setAccessibleName(tr("Copy resource path"));
+        m_linkFeedback->parentWidget()->show();
+        configureKeyboardNavigation();
+    }
+    else
+    {
+        if (path.endsWith(u".html"))
+            browser->setHtml(result.text);
+        else if (path.endsWith(u".md"))
+            browser->setMarkdown(result.text);
+        else
+            browser->setPlainText(result.text);
+        if (m_failedLink.startsWith(u":/qbitra/legal/"))
+            m_linkFeedback->parentWidget()->hide();
+    }
+    browser->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/"_s + path));
+    updateLinkColors(browser);
+}
+
+void Remote::AboutDialog::reportLinkError(const QUrl &url)
+{
+    m_copyLink->setText(tr("Copy link"));
+    m_copyLink->setAccessibleName(tr("Copy link"));
+    m_failedLink = url.toString(QUrl::FullyEncoded);
+    m_linkFeedback->setText(tr("Unable to open link: %1").arg(url.toDisplayString()));
+    m_linkFeedback->parentWidget()->show();
+    configureKeyboardNavigation();
+}
+
 void Remote::AboutDialog::openDocumentLink(QTextBrowser *browser, const QUrl &url)
 {
-    const auto reportUnavailable = [this, browser, &url]
-    {
-        browser->append(tr("Unable to open link: %1").arg(url.toDisplayString()).toHtmlEscaped());
-    };
+    const auto reportUnavailable = [this, &url] { reportLinkError(url); };
     if (url.isValid() && ((url.scheme() == u"http") || (url.scheme() == u"https") || (url.scheme() == u"mailto")))
     {
-        if (!QDesktopServices::openUrl(url))
+        if (!(m_contentAccess.linkOpener ? m_contentAccess.linkOpener(url) : QDesktopServices::openUrl(url)))
             reportUnavailable();
         return;
     }
@@ -485,17 +525,13 @@ void Remote::AboutDialog::openDocumentLink(QTextBrowser *browser, const QUrl &ur
         return;
     }
 
-    const QUrl resolved = browser->document()->baseUrl().resolved(url).adjusted(QUrl::NormalizePathSegments);
-    const QString prefix = u"/qbitra/legal/"_s;
-    if ((resolved.scheme() != u"qrc") || !resolved.host().isEmpty() || resolved.hasQuery()
-        || !resolved.path().startsWith(prefix))
+    if (m_licensePage->openLicense(url))
     {
-        reportUnavailable();
+        m_ui->aboutNavigation->setCurrentRow(1);
         return;
     }
-    const QString path = canonicalDocumentPath(resolved.path().sliced(prefix.size()));
-    const QFileInfo resource(u":/qbitra/legal/"_s + path);
-    if (!resource.isFile())
+    const QString path = legalDocumentPath(browser->document()->baseUrl(), url);
+    if (path.isEmpty())
     {
         reportUnavailable();
         return;
@@ -513,7 +549,10 @@ void Remote::AboutDialog::openDocumentLink(QTextBrowser *browser, const QUrl &ur
     {
         m_ui->aboutNavigation->setCurrentRow(1);
     }
-    showDocument(target, path);
-    if (resolved.hasFragment())
-        target->scrollToAnchor(resolved.fragment());
+    if (target == m_licensePage->documentReader())
+        m_licensePage->showDocument(QUrl(u"qrc:/qbitra/legal/"_s + path));
+    else
+        showAttributionDocument(target, path);
+    if (url.hasFragment())
+        target->scrollToAnchor(url.fragment());
 }

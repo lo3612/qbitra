@@ -2373,6 +2373,24 @@ Use ';' to split multiple entries. Can use wildcard '*'.</source>
     <context>
         <name>Remote::AboutDialog</name>
         <message>
+            <source>Link feedback</source>
+            <translation>链接反馈</translation>
+        </message>
+        <message>
+            <source>Copy link</source>
+            <translation>复制链接</translation>
+        </message>
+        <message>
+            <source>Copy resource path</source>
+            <translation>复制资源路径</translation>
+        </message>
+        <message>
+            <source>Document unavailable: %1
+Reason: %2</source>
+            <translation>文档不可用：%1
+原因：%2</translation>
+        </message>
+        <message>
             <source>Document unavailable: %1</source>
             <translation>文档不可用：%1</translation>
         </message>
@@ -12648,6 +12666,24 @@ The request may have changed server settings. Your input is preserved. Reload be
     <context>
         <name>Remote::LicensePage</name>
         <message>
+            <source>No mapped document or extracted license text is available.</source>
+            <translation>没有可用的映射文档或提取的许可文本。</translation>
+        </message>
+        <message>
+            <source>Copy resource path</source>
+            <translation>复制资源路径</translation>
+        </message>
+        <message>
+            <source>Document availability</source>
+            <translation>文档可用性</translation>
+        </message>
+        <message>
+            <source>Document unavailable: %1
+Reason: %2</source>
+            <translation>文档不可用：%1
+原因：%2</translation>
+        </message>
+        <message>
             <source>Qbitra</source>
             <translation>Qbitra</translation>
         </message>
@@ -12857,15 +12893,15 @@ The request may have changed server settings. Your input is preserved. Reload be
         </message>
         <message>
             <source>AND requires all listed terms; OR offers alternatives. The original expression and English texts take precedence.</source>
-            <translation>AND 要求满足所有列出的条款；OR 提供可选条款。以原始表达式和英文文本为准。</translation>
+            <translation>AND 要求遵守全部列出的条款；OR 表示可选方案。以原始表达式和英文法律文本为准。</translation>
         </message>
         <message>
             <source>Applicable license (licenseConcluded)</source>
-            <translation>适用许可证（licenseConcluded）</translation>
+            <translation>实际适用许可证（licenseConcluded）</translation>
         </message>
         <message>
             <source>Upstream declaration (licenseDeclared)</source>
-            <translation>上游声明（licenseDeclared）</translation>
+            <translation>上游原始声明（licenseDeclared）</translation>
         </message>
         <message>
             <source>Version</source>
