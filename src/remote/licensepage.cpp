@@ -19,6 +19,7 @@
 #include <QSplitter>
 #include <QTextDocument>
 #include <QUrl>
+#include <QUrlQuery>
 #include <QTextBrowser>
 #include <QTreeWidget>
 #include <QVBoxLayout>
@@ -84,8 +85,12 @@ Remote::LicensePage::LicensePage(const ReleaseSbom &sbom, DocumentReader reader,
     m_reader->setAccessibleName(tr("License full text"));
     m_reader->setObjectName(u"textBrowserLicense"_s);
     m_summary->setAccessibleName(tr("Release license summary and source code"));
-    m_summary->setHtml(m_sbom.releaseLicenseSummary() + u"<p><a href=\"doc/distribution.md\">%1</a></p>"_s
-        .arg(tr("Get corresponding source code").toHtmlEscaped()));
+    m_summary->setHtml(m_sbom.releaseLicenseSummary()
+        + u"<p><a href=\"doc/distribution.md\">%1</a><br>"
+          u"<a href=\"qbitra:credits/summary\">%2</a> · "
+          u"<a href=\"qbitra:credits/third-party\">%3</a></p>"_s.arg(
+            tr("Get corresponding source code").toHtmlEscaped(), tr("Authors and Credits").toHtmlEscaped(),
+            tr("Third-party artwork and components").toHtmlEscaped()));
     m_summary->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/"_s));
     m_summary->setMaximumHeight(fontMetrics().lineSpacing() * 6);
     m_details->setAccessibleName(tr("Component details and license links"));
@@ -227,6 +232,35 @@ QString Remote::LicensePage::licenseLink(const QString &id) const
         if (value.toObject().value(u"licenseId"_s).toString() == id)
             return u"<a href=\"qbitra:license/%1\">%2</a>"_s.arg(id.toHtmlEscaped(), label.toHtmlEscaped());
     return documentLink(u"LICENSES/"_s + id + u".txt"_s, label);
+}
+
+bool Remote::LicensePage::openComponent(const QUrl &url)
+{
+    if (!url.isValid() || (url.scheme() != u"qbitra") || !url.authority().isEmpty()
+        || (url.path(QUrl::FullyEncoded) != u"component") || url.hasFragment())
+        return false;
+    const auto query = QUrlQuery(url).queryItems(QUrl::FullyDecoded);
+    if ((query.size() != 1) || (query.first().first != u"spdx"))
+        return false;
+    const QString id = query.first().second;
+    static const QRegularExpression spdxId(u"\\ASPDXRef-[A-Za-z0-9.-]+\\z"_s);
+    if (!spdxId.match(id).hasMatch())
+        return false;
+    bool known = false;
+    for (const auto &value : m_sbom.packages())
+        known |= value.toObject().value(u"SPDXID"_s).toString() == id;
+    if (!known)
+        return false;
+    const auto matches = m_components->findItems(id, Qt::MatchExactly | Qt::MatchRecursive, 1);
+    if (matches.isEmpty() || !matches.first()->parent())
+        return false;
+    findChild<QLineEdit *>()->clear();
+    auto *item = matches.first();
+    item->parent()->setExpanded(true);
+    m_components->setCurrentItem(item);
+    m_components->scrollToItem(item);
+    showComponent(item);
+    return true;
 }
 
 bool Remote::LicensePage::openLicense(const QUrl &url)
@@ -375,6 +409,10 @@ void Remote::LicensePage::showComponent(QTreeWidgetItem *item)
     html += u"<p><b>%1</b></p>"_s.arg(tr("Source and attribution notices").toHtmlEscaped());
     for (const auto &path : presentation.value(u"documents"_s).toArray())
         html += u"<p>"_s + documentLink(path.toString(), path.toString()) + u"</p>"_s;
+    if (id == u"SPDXRef-Package-qBittorrent-Retained")
+        html += u"<p><a href=\"qbitra:credits/acknowledgments\">%1</a><br>"
+            u"<a href=\"qbitra:credits/translators\">%2</a></p>"_s.arg(
+                tr("qBittorrent acknowledgments").toHtmlEscaped(), tr("qBittorrent translators").toHtmlEscaped());
     html += u"<p><b>%1</b></p>"_s.arg(tr("All license documents").toHtmlEscaped());
     const auto licenses = m_presentation.value(u"licenses"_s).toObject();
     for (auto it = licenses.begin(); it != licenses.end(); ++it)

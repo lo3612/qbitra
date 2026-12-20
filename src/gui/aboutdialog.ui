@@ -46,7 +46,7 @@
         <property name="accessibleName"><string>Authors and Credits</string></property>
         <layout class="QVBoxLayout" name="creditsLayout">
          <item><widget class="QLabel" name="labelCreditsScope"><property name="text"><string>Includes historical qBittorrent credits. For current artwork, see the artwork notices and per-file manifest.</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
-         <item><widget class="QComboBox" name="creditsDocument"/></item>
+         <item><widget class="QListWidget" name="creditsCategories"><property name="accessibleName"><string>Attribution categories</string></property><property name="editTriggers"><set>QAbstractItemView::NoEditTriggers</set></property><property name="horizontalScrollBarPolicy"><enum>Qt::ScrollBarAlwaysOff</enum></property></widget></item>
          <item><widget class="QTextBrowser" name="textBrowserThanks"><property name="accessibleName"><string>Attribution text and links</string></property></widget></item>
         </layout>
        </widget>
@@ -77,7 +77,7 @@
  <tabstops>
   <tabstop>aboutNavigation</tabstop>
   <tabstop>textBrowserAbout</tabstop>
-  <tabstop>creditsDocument</tabstop>
+  <tabstop>creditsCategories</tabstop>
   <tabstop>textBrowserThanks</tabstop>
   <tabstop>textBrowserBuild</tabstop>
   <tabstop>btnCopyVersion</tabstop>

@@ -27,6 +27,7 @@ namespace Remote
         LicensePage(const ReleaseSbom &sbom, DocumentReader reader, QWidget *parent = nullptr);
         void showDocument(const QUrl &url);
         bool openLicense(const QUrl &url);
+        bool openComponent(const QUrl &url);
         QTextBrowser *documentReader() const;
         void resetSelection();
         QList<QWidget *> keyboardControls() const;

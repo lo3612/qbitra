@@ -8,6 +8,10 @@ Original qBittorrent translations and attribution retained. -->
     <context>
         <name>AboutDialog</name>
         <message>
+            <source>Attribution categories</source>
+            <translation>署名与致谢分类</translation>
+        </message>
+        <message>
             <source>About Qbitra</source>
             <translation>关于 Qbitra</translation>
         </message>
@@ -2372,6 +2376,30 @@ Use ';' to split multiple entries. Can use wildcard '*'.</source>
     </context>
     <context>
         <name>Remote::AboutDialog</name>
+        <message>
+            <source>Attribution categories</source>
+            <translation>署名与致谢分类</translation>
+        </message>
+        <message>
+            <source>Third-party artwork and components</source>
+            <translation>第三方美术资源与组件</translation>
+        </message>
+        <message>
+            <source>Contributors retain copyright in their contributions; see AUTHORS for the original records.</source>
+            <translation>贡献者保留各自贡献的版权；原始记录请参见 AUTHORS。</translation>
+        </message>
+        <message>
+            <source>Read original AUTHORS</source>
+            <translation>阅读原始 AUTHORS</translation>
+        </message>
+        <message>
+            <source>Component names and license expressions below come from the release SBOM. Follow a component link for its license and attribution notices.</source>
+            <translation>以下组件名称与许可表达式来自发行 SBOM。点击组件链接可查看其许可及署名声明。</translation>
+        </message>
+        <message>
+            <source>Release component information unavailable: %1</source>
+            <translation>发行组件信息不可用：%1</translation>
+        </message>
         <message>
             <source>Link feedback</source>
             <translation>链接反馈</translation>
@@ -12665,6 +12693,22 @@ The request may have changed server settings. Your input is preserved. Reload be
     </context>
     <context>
         <name>Remote::LicensePage</name>
+        <message>
+            <source>Authors and Credits</source>
+            <translation>作者与致谢</translation>
+        </message>
+        <message>
+            <source>qBittorrent acknowledgments</source>
+            <translation>qBittorrent 致谢</translation>
+        </message>
+        <message>
+            <source>qBittorrent translators</source>
+            <translation>qBittorrent 翻译者</translation>
+        </message>
+        <message>
+            <source>Third-party artwork and components</source>
+            <translation>第三方美术资源与组件</translation>
+        </message>
         <message>
             <source>No mapped document or extracted license text is available.</source>
             <translation>没有可用的映射文档或提取的许可文本。</translation>

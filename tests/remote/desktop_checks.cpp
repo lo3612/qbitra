@@ -431,7 +431,7 @@ private slots:
         auto *licenseSummary = pages->widget(1)->findChild<QTextBrowser *>();
         QVERIFY(licenseSummary);
         auto *licenseText = about.findChild<QTextBrowser *>(u"textBrowserLicense"_s);
-        auto *creditsDocument = about.findChild<QComboBox *>(u"creditsDocument"_s);
+        auto *creditsDocument = about.findChild<QStackedWidget *>()->widget(2)->findChild<QListWidget *>();
         auto *creditsText = about.findChild<QTextBrowser *>(u"textBrowserThanks"_s);
         auto *support = about.findChild<Remote::WebAPISupportWidget *>();
         auto *compatibilityPage = about.findChild<QWidget *>(u"compatibilityPage"_s);
@@ -968,11 +968,359 @@ private slots:
         QVERIFY(!Remote::AboutDialog::verifyLegalDocuments(dir.path()));
     }
 
+    void aboutCreditsCategoriesOriginalText()
+    {
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(u"en"_s));
+        Remote::AboutDialog about;
+        auto *pages = about.findChild<QStackedWidget *>();
+        about.findChild<QListWidget *>(u"aboutNavigation"_s)->setCurrentRow(2);
+        auto *categories = pages->currentWidget()->findChild<QListWidget *>();
+        QVERIFY2(categories, "Credits must offer a category list, not a document combo box");
+        QCOMPARE(categories->count(), 5);
+        auto *reader = pages->currentWidget()->findChild<QTextBrowser *>();
+        QVERIFY(reader && reader->isReadOnly());
+        QCOMPARE(categories->currentItem()->text(), u"Project authors"_s);
+        QVERIFY(reader->toPlainText().contains(u"lo3612"_s));
+        const QStringList paths {u"AUTHORS"_s, u"src/gui/thanks.html"_s, u"src/gui/translators.html"_s};
+        for (int index = 0; index < paths.size(); ++index)
+        {
+            categories->setCurrentRow(index + 1);
+            QFile original(u":/qbitra/legal/"_s + paths.at(index));
+            QVERIFY(original.open(QIODevice::ReadOnly | QIODevice::Text));
+            const QString text = QString::fromUtf8(original.readAll());
+            QTextDocument expected;
+            if (paths.at(index).endsWith(u".html"))
+                expected.setHtml(text);
+            else
+                expected.setPlainText(text);
+            QCOMPARE(reader->toPlainText(), expected.toPlainText());
+            QCOMPARE(reader->document()->baseUrl(), QUrl(u"qrc:/qbitra/legal/"_s + paths.at(index)));
+        }
+    }
+
+    void aboutCreditsThirdPartyNavigation()
+    {
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(u"en"_s));
+        Remote::AboutDialog about;
+        about.show();
+        auto *navigation = about.findChild<QListWidget *>(u"aboutNavigation"_s);
+        auto *pages = about.findChild<QStackedWidget *>();
+        auto *categories = pages->widget(2)->findChild<QListWidget *>();
+        auto *credits = pages->widget(2)->findChild<QTextBrowser *>();
+        auto *license = about.findChild<Remote::LicensePage *>();
+        auto *tree = license->findChild<QTreeWidget *>();
+        auto *filter = license->findChild<QLineEdit *>();
+        QVERIFY(categories && credits);
+        navigation->setCurrentRow(2);
+        categories->setCurrentRow(4);
+        const QString index = credits->toPlainText();
+        QFile file(u":/qbitra/legal/Qbitra.spdx.json"_s);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto packages = QJsonDocument::fromJson(file.readAll()).object().value(u"packages"_s).toArray();
+        for (const auto &value : packages)
+        {
+            const auto package = value.toObject();
+            const QString id = package.value(u"SPDXID"_s).toString();
+            if (id == u"SPDXRef-Package-Qbitra")
+                continue;
+            QVERIFY(index.contains(package.value(u"name"_s).toString()));
+            QVERIFY(index.contains(package.value(u"licenseConcluded"_s).toString()));
+            filter->setText(u"No matching SPDX component"_s);
+            navigation->setCurrentRow(2);
+            QTextCursor cursor;
+            for (QTextBlock block = credits->document()->begin(); block.isValid(); block = block.next())
+                for (auto it = block.begin(); !it.atEnd(); ++it)
+                    if (it.fragment().charFormat().anchorHref() == u"qbitra:component?spdx="_s + id)
+                    {
+                        cursor = QTextCursor(credits->document());
+                        cursor.setPosition(it.fragment().position() + 1);
+                    }
+            QVERIFY2(!cursor.isNull(), qPrintable(id));
+            credits->setTextCursor(cursor);
+            credits->ensureCursorVisible();
+            QCoreApplication::processEvents();
+            QSignalSpy clicked(credits, &QTextBrowser::anchorClicked);
+            QTest::mouseClick(credits->viewport(), Qt::LeftButton, Qt::NoModifier, credits->cursorRect(cursor).center());
+            QCOMPARE(clicked.size(), 1);
+            QCOMPARE(pages->currentIndex(), 1);
+            QVERIFY(filter->text().isEmpty());
+            QVERIFY(tree->currentItem() && tree->currentItem()->parent());
+            QCOMPARE(tree->currentItem()->text(1), id);
+            QVERIFY(!tree->currentItem()->isHidden() && !tree->currentItem()->parent()->isHidden());
+            QTextBrowser *details = nullptr;
+            for (auto *browser : license->findChildren<QTextBrowser *>())
+                if (browser->accessibleName() == u"Component details and license links")
+                    details = browser;
+            QVERIFY(details && details->toPlainText().contains(id));
+            QVERIFY(!license->documentReader()->toPlainText().isEmpty());
+        }
+    }
+
+    void aboutCreditsCategoryLinksAndAliases()
+    {
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(u"en"_s));
+        Remote::AboutDialog about;
+        auto *navigation = about.findChild<QListWidget *>(u"aboutNavigation"_s);
+        auto *pages = about.findChild<QStackedWidget *>();
+        auto *categories = pages->widget(2)->findChild<QListWidget *>();
+        auto *reader = pages->widget(2)->findChild<QTextBrowser *>();
+        QVERIFY(categories && reader);
+        const QStringList ids {u"summary"_s, u"authors"_s, u"acknowledgments"_s, u"translators"_s, u"third-party"_s};
+        for (auto *browser : about.findChildren<QTextBrowser *>())
+            for (int row = 0; row < ids.size(); ++row)
+            {
+                navigation->setCurrentRow(0);
+                emit browser->anchorClicked(QUrl(u"qbitra:credits/"_s + ids.at(row)));
+                QCOMPARE(pages->currentIndex(), 2);
+                QCOMPARE(categories->currentRow(), row);
+                QVERIFY(!reader->toPlainText().isEmpty());
+            }
+        auto *overview = about.findChild<QTextBrowser *>(u"textBrowserAbout"_s);
+        for (const auto &[path, row] : QList<QPair<QString, int>> {
+                 {u"qbitra:authors"_s, 0}, {u"AUTHORS"_s, 1}, {u"thanks.html"_s, 2},
+                 {u"translators.html"_s, 3}, {u"src/gui/thanks.html"_s, 2},
+                 {u"src/gui/translators.html"_s, 3}})
+        {
+            emit overview->anchorClicked(QUrl(path));
+            QCOMPARE(pages->currentIndex(), 2);
+            QCOMPARE(categories->currentRow(), row);
+        }
+        const auto hrefs = [](const QTextBrowser *browser)
+        {
+            QStringList result;
+            for (QTextBlock block = browser->document()->begin(); block.isValid(); block = block.next())
+                for (auto it = block.begin(); !it.atEnd(); ++it)
+                    result.append(it.fragment().charFormat().anchorHref());
+            return result;
+        };
+        QVERIFY(hrefs(overview).contains(u"qbitra:authors"_s));
+        QVERIFY(hrefs(overview).contains(u"qbitra:credits/third-party"_s));
+        auto *license = about.findChild<Remote::LicensePage *>();
+        QTextBrowser *summary = nullptr;
+        for (auto *browser : license->findChildren<QTextBrowser *>())
+            if (browser->accessibleName() == u"Release license summary and source code")
+                summary = browser;
+        QVERIFY(summary);
+        for (const QString &link : {u"qbitra:credits/summary"_s, u"qbitra:credits/third-party"_s})
+        {
+            QVERIFY(hrefs(summary).contains(link));
+            emit summary->anchorClicked(QUrl(link));
+            QCOMPARE(categories->currentRow(), link.endsWith(u"summary") ? 0 : 4);
+        }
+        auto *tree = license->findChild<QTreeWidget *>();
+        tree->setCurrentItem(tree->findItems(u"SPDXRef-Package-qBittorrent-Retained"_s,
+            Qt::MatchExactly | Qt::MatchRecursive, 1).first());
+        QTextBrowser *details = nullptr;
+        for (auto *browser : license->findChildren<QTextBrowser *>())
+            if (browser->accessibleName() == u"Component details and license links")
+                details = browser;
+        QVERIFY(details);
+        for (const QString &id : {u"acknowledgments"_s, u"translators"_s})
+        {
+            const QString link = u"qbitra:credits/"_s + id;
+            QVERIFY(hrefs(details).contains(link));
+            emit details->anchorClicked(QUrl(link));
+            QCOMPARE(categories->currentRow(), ids.indexOf(id));
+        }
+    }
+
+    void aboutCreditsAppearanceAndKeyboard_data()
+    {
+        aboutIdentityAndOfflineSupport_data();
+    }
+
+    void aboutCreditsAppearanceAndKeyboard()
+    {
+        QFETCH(QString, language);
+        QFETCH(bool, dark);
+        QFETCH(bool, largeFont);
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(language));
+        const QFont previousFont = qApp->font();
+        const auto previousStyle = Remote::styleChoice();
+        const auto previousScheme = Remote::colorScheme();
+        const auto restore = qScopeGuard([&]
+        {
+            qApp->setFont(previousFont);
+            Remote::setStyleChoice(previousStyle);
+            Remote::setColorScheme(previousScheme);
+        });
+        Remote::initializeAppearance();
+        Remote::setStyleChoice(Remote::StyleChoice::Fusion);
+        Remote::setColorScheme(dark ? Remote::ColorScheme::Dark : Remote::ColorScheme::Light);
+        if (largeFont)
+        {
+            QFont font = previousFont;
+            font.setPointSizeF(qMax(9.0, font.pointSizeF()) * 1.5);
+            qApp->setFont(font);
+        }
+        const bool chinese = language == u"zh_CN";
+        Remote::AboutDialog about;
+        about.show();
+        auto *navigation = about.findChild<QListWidget *>(u"aboutNavigation"_s);
+        auto *pages = about.findChild<QStackedWidget *>();
+        auto *categories = pages->widget(2)->findChild<QListWidget *>();
+        auto *reader = pages->widget(2)->findChild<QTextBrowser *>();
+        QVERIFY(categories && reader);
+        QCOMPARE(categories->accessibleName(), chinese ? u"署名与致谢分类"_s : u"Attribution categories"_s);
+        const QStringList labels {chinese ? u"项目作者"_s : u"Project authors"_s,
+            chinese ? u"全部作者"_s : u"All authors"_s,
+            chinese ? u"qBittorrent 致谢"_s : u"qBittorrent acknowledgments"_s,
+            chinese ? u"qBittorrent 翻译者"_s : u"qBittorrent translators"_s,
+            chinese ? u"第三方美术资源与组件"_s : u"Third-party artwork and components"_s};
+        navigation->setCurrentRow(2);
+        about.resize(about.minimumSize());
+        QCoreApplication::processEvents();
+        navigation->setFocus();
+        QTest::keyClick(navigation, Qt::Key_Tab);
+        QTRY_COMPARE(QApplication::focusWidget(), categories);
+        for (int row = 0; row < labels.size(); ++row)
+        {
+            QCOMPARE(categories->currentRow(), row);
+            QCOMPARE(categories->currentItem()->text(), labels.at(row));
+            QCOMPARE(categories->currentItem()->data(Qt::AccessibleTextRole).toString(), labels.at(row));
+            QVERIFY2(categories->fontMetrics().horizontalAdvance(labels.at(row)) < categories->viewport()->width(),
+                qPrintable(u"%1: text=%2 viewport=%3 window=%4 minimum=%5"_s.arg(labels.at(row))
+                    .arg(categories->fontMetrics().horizontalAdvance(labels.at(row))).arg(categories->viewport()->width())
+                    .arg(about.width()).arg(about.minimumWidth())));
+            QVERIFY(!reader->toPlainText().isEmpty());
+            QVERIFY(reader->isReadOnly() && !reader->accessibleName().isEmpty());
+            QVERIFY(reader->width() > 0 && reader->height() >= reader->fontMetrics().lineSpacing() * 3);
+            if (row + 1 < labels.size())
+                QTest::keyClick(categories, Qt::Key_Down);
+        }
+        QTest::keyClick(categories, Qt::Key_Tab);
+        QTRY_COMPARE(QApplication::focusWidget(), reader);
+        const auto luminance = [](const QColor &color)
+        {
+            const auto linear = [](double value) { return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4); };
+            return 0.2126 * linear(color.redF()) + 0.7152 * linear(color.greenF()) + 0.0722 * linear(color.blueF());
+        };
+        for (const bool changedTheme : {false, true})
+        {
+            if (changedTheme)
+            {
+                Remote::setColorScheme(dark ? Remote::ColorScheme::Light : Remote::ColorScheme::Dark);
+                QCoreApplication::processEvents();
+            }
+            for (const int row : {0, 2, 3, 4})
+            {
+                categories->setCurrentRow(row);
+                for (QTextBlock block = reader->document()->begin(); block.isValid(); block = block.next())
+                    for (auto it = block.begin(); !it.atEnd(); ++it)
+                    {
+                        const auto format = it.fragment().charFormat();
+                        if (!format.isAnchor())
+                            continue;
+                        const double fg = luminance(format.foreground().color()) + 0.05;
+                        const double bg = luminance(reader->palette().color(QPalette::Base)) + 0.05;
+                        QVERIFY(qMax(fg, bg) / qMin(fg, bg) >= 4.5);
+                        QVERIFY(format.fontUnderline());
+                    }
+            }
+        }
+    }
+
+    void aboutComponentTargetsAllBrowsers()
+    {
+        Remote::AboutDialog about;
+        auto *navigation = about.findChild<QListWidget *>(u"aboutNavigation"_s);
+        auto *pages = about.findChild<QStackedWidget *>();
+        auto *license = about.findChild<Remote::LicensePage *>();
+        auto *tree = license->findChild<QTreeWidget *>();
+        auto *filter = license->findChild<QLineEdit *>();
+        const QString id = u"SPDXRef-Package-Artwork-Ionicons"_s;
+        for (auto *browser : about.findChildren<QTextBrowser *>())
+        {
+            filter->setText(u"No matching component"_s);
+            navigation->setCurrentRow(0);
+            emit browser->anchorClicked(QUrl(u"qbitra:component?spdx="_s + id));
+            QCOMPARE(pages->currentIndex(), 1);
+            QVERIFY(filter->text().isEmpty());
+            QVERIFY(tree->currentItem() && tree->currentItem()->parent());
+            QCOMPARE(tree->currentItem()->text(1), id);
+            QCOMPARE(tree->currentItem()->parent()->text(0), u"Artwork"_s);
+            QVERIFY(!license->documentReader()->toPlainText().isEmpty());
+        }
+    }
+
+    void aboutCreditsReaderRecovery_data()
+    {
+        QTest::addColumn<QString>("path");
+        QTest::addColumn<QString>("category");
+        QTest::addColumn<int>("row");
+        QTest::newRow("authors") << u"AUTHORS"_s << u"authors"_s << 1;
+        QTest::newRow("acknowledgments") << u"src/gui/thanks.html"_s << u"acknowledgments"_s << 2;
+        QTest::newRow("translators") << u"src/gui/translators.html"_s << u"translators"_s << 3;
+    }
+
+    void aboutCreditsReaderRecovery()
+    {
+        QFETCH(QString, path);
+        QFETCH(QString, category);
+        QFETCH(int, row);
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(u"en"_s));
+        const QString resource = u":/qbitra/legal/"_s + path;
+        bool fail = true;
+        Remote::LegalContentAccess access;
+        access.documentReader = [&](const QString &requested) -> Remote::DocumentReadResult
+        {
+            if (fail && requested == resource)
+                return {{}, u"Read error (simulated)"_s};
+            return Remote::readLegalDocument(requested);
+        };
+        Remote::AboutDialog about(access);
+        about.show();
+        auto *navigation = about.findChild<QListWidget *>(u"aboutNavigation"_s);
+        auto *pages = about.findChild<QStackedWidget *>();
+        auto *categories = pages->widget(2)->findChild<QListWidget *>();
+        auto *reader = pages->widget(2)->findChild<QTextBrowser *>();
+        auto *overview = pages->widget(0)->findChild<QTextBrowser *>();
+        emit overview->anchorClicked(QUrl(u"qbitra:credits/"_s + category));
+        QCOMPARE(categories->currentRow(), row);
+        QVERIFY(reader->toPlainText().contains(resource));
+        QVERIFY(reader->toPlainText().contains(u"Read error (simulated)"_s));
+        QPushButton *copy = nullptr;
+        for (auto *button : about.findChildren<QPushButton *>())
+            if (button->text() == u"Copy resource path" && button->isVisible())
+                copy = button;
+        QVERIFY(copy);
+        copy->setFocus();
+        QTest::keyClick(copy, Qt::Key_Space);
+        QCOMPARE(QGuiApplication::clipboard()->text(), resource);
+        emit reader->anchorClicked(QUrl(u"qbitra:credits/third-party"_s));
+        QCOMPARE(categories->currentRow(), 4);
+        QVERIFY(!copy->isVisible());
+        emit reader->anchorClicked(QUrl(u"qbitra:component?spdx=SPDXRef-Package-QtBase"_s));
+        QCOMPARE(pages->currentIndex(), 1);
+        fail = false;
+        emit overview->anchorClicked(QUrl(u"qbitra:credits/"_s + category));
+        QVERIFY(!reader->toPlainText().contains(u"Document unavailable"_s));
+        QVERIFY(!copy->isVisible());
+        const QString recovered = reader->toPlainText();
+        fail = true;
+        emit overview->anchorClicked(QUrl(u"qbitra:credits/"_s + category));
+        QVERIFY(reader->toPlainText().contains(u"Read error (simulated)"_s));
+        fail = false;
+        emit overview->anchorClicked(QUrl(u"qbitra:credits/"_s + category));
+        QCOMPARE(reader->toPlainText(), recovered);
+        navigation->setFocus();
+        QTest::keyClick(navigation, Qt::Key_Tab);
+        QTRY_COMPARE(QApplication::focusWidget(), categories);
+        QTest::keyClick(categories, Qt::Key_Tab);
+        QTRY_COMPARE(QApplication::focusWidget(), reader);
+        QVERIFY(about.isVisible());
+    }
+
     void legalDocumentNavigation()
     {
         Remote::AboutDialog about;
         auto *licenses = about.findChild<QStackedWidget *>()->widget(1)->findChild<QTreeWidget *>();
-        auto *credits = about.findChild<QComboBox *>(u"creditsDocument"_s);
+        auto *credits = about.findChild<QStackedWidget *>()->widget(2)->findChild<QListWidget *>();
         auto *browser = about.findChild<QTextBrowser *>(u"textBrowserLicense"_s);
         auto *authors = about.findChild<QTextBrowser *>(u"textBrowserThanks"_s);
         auto *overview = about.findChild<QTextBrowser *>(u"textBrowserAbout"_s);
@@ -1055,7 +1403,7 @@ private slots:
 
         emit overview->anchorClicked(QUrl(u"AUTHORS"_s));
         QCOMPARE(authors->document()->baseUrl(), base(u"AUTHORS"_s));
-        credits->setCurrentIndex(credits->findData(u"src/gui/thanks.html"_s));
+        credits->setCurrentRow(2);
         QCOMPARE(authors->document()->baseUrl(), base(u"src/gui/thanks.html"_s));
         emit overview->anchorClicked(QUrl(u"translators.html"_s));
         QCOMPARE(authors->document()->baseUrl(), base(u"src/gui/translators.html"_s));
@@ -1109,7 +1457,18 @@ private slots:
             u"qrc:/qbitra/legal/../legal/COPYING"_s, u"qrc:/qbitra/legal/%2e%2e/legal/COPYING"_s,
             u"qrc:/qbitra/legal/%252e%252e/legal/COPYING"_s,
             u"qrc:/qbitra/legal/doc/%2e%2e/%2e%2e/legal/COPYING"_s, u"qrc:/qbitra/legal/doc%2f../COPYING"_s,
-            u"qrc:/qbitra/legal/doc/%255c../COPYING"_s, u"qrc:/qbitra/legal/doc/../../../qbitra/legal/COPYING"_s};
+            u"qrc:/qbitra/legal/doc/%255c../COPYING"_s, u"qrc:/qbitra/legal/doc/../../../qbitra/legal/COPYING"_s,
+            u"qbitra:credits/unknown"_s, u"qbitra:credits/summary?x=1"_s,
+            u"qbitra:credits/authors#extra"_s, u"qbitra://host/credits/summary"_s,
+            u"qbitra:credits/%2e%2e/authors"_s, u"qbitra:credits/../authors"_s,
+            u"qbitra:component"_s, u"qbitra:component?spdx=SPDXRef-Package-Unknown"_s,
+            u"qbitra:component?spdx=SPDXRef-Package-QtBase&x=1"_s,
+            u"qbitra:component?spdx=SPDXRef-Package-QtBase&spdx=SPDXRef-Package-QtSvg"_s,
+            u"qbitra:component?spdx=SPDXRef-Package-QtBase#extra"_s,
+            u"qbitra://host/component?spdx=SPDXRef-Package-QtBase"_s,
+            u"qbitra:component?spdx=../SPDXRef-Package-QtBase"_s,
+            u"qbitra:component?spdx=%252e%252e%252fSPDXRef-Package-QtBase"_s,
+            u"qbitra:component%2f?spdx=SPDXRef-Package-QtBase"_s};
         for (int row = 0; row < rejected.size(); ++row)
             QTest::newRow(qPrintable(QString::number(row))) << rejected.at(row);
     }
@@ -1303,8 +1662,8 @@ private slots:
         about.show();
         auto *navigation = about.findChild<QListWidget *>();
         navigation->setCurrentRow(2);
-        auto *credits = about.findChild<QComboBox *>();
-        credits->setCurrentIndex(credits->findData(u"src/gui/thanks.html"_s));
+        auto *credits = about.findChild<QStackedWidget *>()->widget(2)->findChild<QListWidget *>();
+        credits->setCurrentRow(2);
         auto *reader = about.findChild<QTextBrowser *>(u"textBrowserThanks"_s);
         QVERIFY(reader->toPlainText().contains(u"Document unavailable"_s));
         QVERIFY(reader->toPlainText().contains(u"Read error (simulated)"_s));
@@ -1315,12 +1674,12 @@ private slots:
         QVERIFY(copy && copy->isVisible());
         QTest::mouseClick(copy, Qt::LeftButton);
         QCOMPARE(QGuiApplication::clipboard()->text(), failed);
-        credits->setCurrentIndex(credits->findData(u"summary"_s));
+        credits->setCurrentRow(0);
         QVERIFY(reader->toPlainText().contains(u"Qbitra: initiated by lo3612"_s));
         QVERIFY(!copy->isVisible());
-        credits->setCurrentIndex(credits->findData(u"src/gui/thanks.html"_s));
+        credits->setCurrentRow(2);
         QVERIFY(copy->isVisible());
-        credits->setCurrentIndex(credits->findData(u"AUTHORS"_s));
+        credits->setCurrentRow(1);
         QVERIFY(reader->toPlainText().contains(u"Christophe Dumez"_s));
         QCOMPARE(navigation->currentRow(), 2);
     }

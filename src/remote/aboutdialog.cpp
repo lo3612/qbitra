@@ -13,7 +13,6 @@
 #include <QAbstractButton>
 #include <QClipboard>
 #include <QColor>
-#include <QComboBox>
 #include <QCoreApplication>
 #include <QDebug>
 #include <QDirIterator>
@@ -189,11 +188,11 @@ Remote::AboutDialog::AboutDialog(const LegalContentAccess &access, QWidget *pare
           u"<a href=\"https://github.com/lo3612/qbitra/issues\">%2</a><br>"
           u"<a href=\"doc/distribution.md\">%3</a> · <a href=\"doc/changelog.md\">%4</a><br>"
           u"<a href=\"qbitra:licenses\">%5</a> · <a href=\"qbitra:authors\">%6</a> · "
-          u"<a href=\"qbitra:webapi\">%7</a></p>"_s.arg(
+          u"<a href=\"qbitra:webapi\">%7</a><br><a href=\"qbitra:credits/third-party\">%8</a></p>"_s.arg(
             tr("Project source").toHtmlEscaped(), tr("Report an issue").toHtmlEscaped(),
             tr("Get corresponding source code").toHtmlEscaped(), tr("Release notes").toHtmlEscaped(),
             tr("Licenses").toHtmlEscaped(), tr("Authors and Credits").toHtmlEscaped(),
-            tr("Compatibility").toHtmlEscaped()));
+            tr("Compatibility").toHtmlEscaped(), tr("Third-party artwork and components").toHtmlEscaped()));
     about->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/"_s));
     updateLinkColors(about);
     auto *support = new WebAPISupportWidget(m_ui->compatibilityPage);
@@ -219,32 +218,20 @@ Remote::AboutDialog::AboutDialog(const LegalContentAccess &access, QWidget *pare
     }
     m_ui->aboutNavigation->setCurrentRow(0);
 
-    auto *credits = m_ui->creditsDocument;
-    credits->setAccessibleName(tr("Attribution document"));
-    credits->addItem(tr("Project authors"), u"summary"_s);
-    credits->addItem(tr("All authors"), u"AUTHORS"_s);
-    credits->addItem(tr("qBittorrent acknowledgments"), u"src/gui/thanks.html"_s);
-    credits->addItem(tr("qBittorrent translators"), u"src/gui/translators.html"_s);
-    const auto showCredits = [this, credits]
+    auto *credits = m_ui->creditsCategories;
+    const QStringList categories {tr("Project authors"), tr("All authors"),
+        tr("qBittorrent acknowledgments"), tr("qBittorrent translators"), tr("Third-party artwork and components")};
+    const QStringList documents {u"summary"_s, u"AUTHORS"_s,
+        u"src/gui/thanks.html"_s, u"src/gui/translators.html"_s, u"third-party"_s};
+    for (int row = 0; row < categories.size(); ++row)
     {
-        if (credits->currentData().toString() == u"summary")
-        {
-            m_ui->textBrowserThanks->setHtml(u"<p>%1</p><p>%2</p>"_s.arg(
-                tr("Qbitra: initiated by lo3612. Community contributions welcome.").toHtmlEscaped(),
-                tr("qBittorrent: Christophe Dumez and contributors.").toHtmlEscaped()));
-            m_ui->textBrowserThanks->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/"_s));
-            if (m_failedLink.startsWith(u":/qbitra/legal/"))
-            {
-                m_linkFeedback->parentWidget()->hide();
-                configureKeyboardNavigation();
-            }
-            updateLinkColors(m_ui->textBrowserThanks);
-            return;
-        }
-        showAttributionDocument(m_ui->textBrowserThanks, credits->currentData().toString());
-    };
-    connect(credits, &QComboBox::currentIndexChanged, this, showCredits);
-    showCredits();
+        auto *item = new QListWidgetItem(categories.at(row), credits);
+        item->setData(Qt::UserRole, documents.at(row));
+        item->setData(Qt::AccessibleTextRole, item->text());
+    }
+    credits->setMaximumHeight(credits->fontMetrics().lineSpacing() * 7);
+    connect(credits, &QListWidget::currentRowChanged, this, [this] { showCreditsCategory(); });
+    credits->setCurrentRow(0);
 
     m_licensePage = new LicensePage(ReleaseSbom::embedded(), m_contentAccess.documentReader, m_ui->licensesPage);
     m_ui->licensesLayout->addWidget(m_licensePage);
@@ -314,7 +301,7 @@ void Remote::AboutDialog::configureKeyboardNavigation()
         controls.append(m_licensePage->keyboardControls());
         break;
     case 2:
-        controls.append({m_ui->creditsDocument, m_ui->textBrowserThanks});
+        controls.append({m_ui->creditsCategories, m_ui->textBrowserThanks});
         break;
     case 3:
         controls.append(m_ui->compatibilityPage->findChild<QLineEdit *>(u"webAPISupportFilter"_s));
@@ -353,8 +340,18 @@ void Remote::AboutDialog::updateWindowConstraints(const bool initial)
     navigation->setFixedWidth(navigationWidth);
     const auto *display = screen();
     const QSize limit = display ? display->availableGeometry().size() * 0.9 : QSize(1280, 900);
-    const QSize minimum(navigationWidth + metrics.averageCharWidth() * 45 + padding * 4,
-        metrics.lineSpacing() * 20);
+    const auto *credits = m_ui->creditsCategories;
+    const QFontMetrics creditsMetrics(credits->font());
+    int creditsTextWidth = 0;
+    for (int row = 0; row < credits->count(); ++row)
+        creditsTextWidth = qMax(creditsTextWidth, creditsMetrics.horizontalAdvance(credits->item(row)->text()));
+    const int contentWidth = qMax(metrics.averageCharWidth() * 45, creditsTextWidth + padding * 2
+        + credits->frameWidth() * 2 + credits->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, credits));
+    const auto outerMargins = m_ui->aboutDlgLayout->contentsMargins();
+    const auto pageMargins = m_ui->creditsLayout->contentsMargins();
+    const int layoutWidth = outerMargins.left() + outerMargins.right() + pageMargins.left()
+        + pageMargins.right() + m_ui->contentLayout->spacing();
+    const QSize minimum(navigationWidth + contentWidth + layoutWidth + padding * 2, metrics.lineSpacing() * 20);
     setMinimumSize(minimum.boundedTo(limit));
     if (initial)
     {
@@ -457,6 +454,53 @@ void Remote::AboutDialog::copyVersionsToClipboard() const
         tr("Operating system"), QSysInfo::prettyProductName()));
 }
 
+void Remote::AboutDialog::showCreditsCategory()
+{
+    const auto *item = m_ui->creditsCategories->currentItem();
+    if (!item)
+        return;
+    const QString path = item->data(Qt::UserRole).toString();
+    auto *reader = m_ui->textBrowserThanks;
+    if ((path != u"summary") && (path != u"third-party"))
+    {
+        showAttributionDocument(reader, path);
+        configureKeyboardNavigation();
+        return;
+    }
+    QString html;
+    if (path == u"summary")
+        html = u"<p>%1</p><p>%2</p><p>%3</p><p><a href=\"AUTHORS\">%4</a></p>"_s.arg(
+            tr("Qbitra: initiated by lo3612. Community contributions welcome.").toHtmlEscaped(),
+            tr("Contributors retain copyright in their contributions; see AUTHORS for the original records.").toHtmlEscaped(),
+            tr("qBittorrent: Christophe Dumez and contributors.").toHtmlEscaped(),
+            tr("Read original AUTHORS").toHtmlEscaped());
+    else
+    {
+        const auto packages = ReleaseSbom::embedded().packages();
+        html = u"<p>%1</p>"_s.arg(tr("Component names and license expressions below come from the release SBOM. Follow a component link for its license and attribution notices.").toHtmlEscaped());
+        for (const auto &value : packages)
+        {
+            const auto package = value.toObject();
+            const QString id = package.value(u"SPDXID"_s).toString();
+            if (id == u"SPDXRef-Package-Qbitra")
+                continue;
+            const QString name = package.value(u"name"_s).toString(id);
+            const QString expression = package.value(u"licenseConcluded"_s).toString();
+            html += u"<p><a href=\"qbitra:component?spdx=%1\">%2</a><br>%3</p>"_s.arg(
+                QString::fromLatin1(QUrl::toPercentEncoding(id)).toHtmlEscaped(), name.toHtmlEscaped(), expression.toHtmlEscaped());
+        }
+        if (packages.isEmpty())
+            html += u"<p>%1</p>"_s.arg(tr("Release component information unavailable: %1")
+                .arg(u":/qbitra/legal/Qbitra.spdx.json"_s).toHtmlEscaped());
+    }
+    reader->setHtml(html);
+    reader->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/"_s));
+    if (m_failedLink.startsWith(u":/qbitra/legal/"))
+        m_linkFeedback->parentWidget()->hide();
+    updateLinkColors(reader);
+    configureKeyboardNavigation();
+}
+
 void Remote::AboutDialog::showAttributionDocument(QTextBrowser *browser, const QString &path)
 {
     const QString resource = u":/qbitra/legal/"_s + path;
@@ -507,11 +551,21 @@ void Remote::AboutDialog::openDocumentLink(QTextBrowser *browser, const QUrl &ur
             reportUnavailable();
         return;
     }
-    if (url == QUrl(u"qbitra:authors"_s))
+    if (url.isValid() && (url.scheme() == u"qbitra") && url.authority().isEmpty()
+        && !url.hasQuery() && !url.hasFragment())
     {
-        m_ui->creditsDocument->setCurrentIndex(0);
-        m_ui->aboutNavigation->setCurrentRow(2);
-        return;
+        const QStringList targets {u"credits/summary"_s, u"credits/authors"_s,
+            u"credits/acknowledgments"_s, u"credits/translators"_s, u"credits/third-party"_s};
+        const QString target = url.path(QUrl::FullyEncoded);
+        const int row = (target == u"authors") ? 0 : targets.indexOf(target);
+        if (row >= 0)
+        {
+            const QSignalBlocker blocker(m_ui->creditsCategories);
+            m_ui->creditsCategories->setCurrentRow(row);
+            showCreditsCategory();
+            m_ui->aboutNavigation->setCurrentRow(2);
+            return;
+        }
     }
     if (url == QUrl(u"qbitra:webapi"_s))
     {
@@ -525,7 +579,7 @@ void Remote::AboutDialog::openDocumentLink(QTextBrowser *browser, const QUrl &ur
         return;
     }
 
-    if (m_licensePage->openLicense(url))
+    if (m_licensePage->openComponent(url) || m_licensePage->openLicense(url))
     {
         m_ui->aboutNavigation->setCurrentRow(1);
         return;
@@ -538,10 +592,14 @@ void Remote::AboutDialog::openDocumentLink(QTextBrowser *browser, const QUrl &ur
     }
 
     QTextBrowser *target = m_licensePage->documentReader();
-    if (const int index = m_ui->creditsDocument->findData(path); index >= 0)
+    int category = -1;
+    for (int row = 0; row < m_ui->creditsCategories->count(); ++row)
+        if (m_ui->creditsCategories->item(row)->data(Qt::UserRole).toString() == path)
+            category = row;
+    if (category >= 0)
     {
-        const QSignalBlocker blocker(m_ui->creditsDocument);
-        m_ui->creditsDocument->setCurrentIndex(index);
+        const QSignalBlocker blocker(m_ui->creditsCategories);
+        m_ui->creditsCategories->setCurrentRow(category);
         target = m_ui->textBrowserThanks;
         m_ui->aboutNavigation->setCurrentRow(2);
     }

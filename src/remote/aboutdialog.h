@@ -59,6 +59,7 @@ namespace Remote
         void copyVersionsToClipboard() const;
         void openDocumentLink(QTextBrowser *browser, const QUrl &url);
         void reportLinkError(const QUrl &url);
+        void showCreditsCategory();
         void showAttributionDocument(QTextBrowser *browser, const QString &path);
 
         std::unique_ptr<Ui::AboutDialog> m_ui;
