@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.1.3 — Unreleased
+
+This is the current source target, not a published release or an accepted
+candidate. Release packaging, corresponding-source delivery and end-to-end
+acceptance must be recorded separately before publication.
+
+### About window and release SBOM
+
+- Replace the old About presentation with native Qt category navigation and
+  Overview, Licenses, Authors and Credits, Compatibility and Build Information
+  pages. Keep the window non-modal and single-instance, starting on Overview
+  each time, with version and complete-build-information copy actions.
+- Use the version-controlled, component-level SPDX 2.3 `Qbitra.spdx.json` as the
+  source for component and license facts. Distinguish actual selected licenses
+  from upstream alternatives, retain SPDX expressions and LicenseRef text, and
+  provide offline full texts and component/license-ID filtering.
+- Embed the release SBOM and require identical copies in the source archive and
+  Windows portable-package root. Extend the existing consistency and legal-bundle
+  integrity checks to reject missing or changed required material.
+- Group project authors, original AUTHORS, qBittorrent acknowledgments and
+  translators, and third-party component links without changing original legal
+  or attribution documents. Keep the existing WebAPI support component on the
+  Compatibility page and detailed provenance on Build Information.
+- Keep document failures visible locally and restrict internal document links
+  to allowed targets; external link failures offer a copyable URL.
+- Update Qbitra-authored documentation and Simplified Chinese UI text for 0.1.3.
+  Localized legal explanations remain informal; English originals take
+  precedence. Historical changelog entries and screenshots are retained.
+
+### Validation boundary
+
+The intended artifact names are `Qbitra-0.1.3-windows-x64.zip` and
+`Qbitra-0.1.3-source.zip`; their availability is not claimed here. Local automated
+checks do not substitute for real Windows visual, screen-reader or live-server
+acceptance. Existing server-compatibility limits remain in effect; no runtime
+dependency update or broader WebAPI support is implied by the About/SBOM work.
+
 ## 0.1.2 — 2026-12-05
 
 ### Fixes and maintenance

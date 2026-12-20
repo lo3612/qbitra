@@ -7,7 +7,7 @@
 <p align="center">A native Qt desktop client for remote qBittorrent servers</p>
 
 <p align="center">
-  <a href="CMakeLists.txt"><img src="https://img.shields.io/badge/version-0.1.2-blue" alt="Release version 0.1.2"></a>
+  <a href="CMakeLists.txt"><img src="https://img.shields.io/badge/source%20version-0.1.3-blue" alt="Source version 0.1.3 (unreleased)"></a>
   <a href="COPYING"><img src="https://img.shields.io/badge/Qbitra%20code-GPL--3.0--or--later-blue" alt="Qbitra code: GPL-3.0-or-later"></a>
 </p>
 
@@ -26,9 +26,9 @@ not run a local torrent engine.
 
 ![Qbitra 0.1.2 dark interface with torrent list and details for the selected transfer](doc/images/gui.png)
 
-*Qbitra 0.1.2 interface on Windows with synthetic demo transfers from a local
-demo server and the Linux desktop image selected. No real download history or
-credentials are shown.*
+*Qbitra 0.1.2 historical screenshot on Windows with synthetic demo transfers
+from a local demo server and the Linux desktop image selected. No real download
+history or credentials are shown. This is not a screenshot of 0.1.3.*
 
 ## Contents
 
@@ -56,19 +56,26 @@ credentials are shown.*
 - Use HTTP or HTTPS connections, including reverse proxies with a path prefix.
 - Choose English or Simplified Chinese, configure the interface, and use the
   default Fusion style with a dark color scheme.
-- Read bundled licenses and third-party notices offline in **Help → About**.
+- Open **Help → About** for Overview, Licenses, Authors and Credits,
+  Compatibility and Build Information pages in a non-modal, single-instance
+  window. Read bundled legal documents offline and copy version or complete
+  build information; component licensing is driven by the release SBOM.
 
 ## Install
 
-Download `Qbitra-0.1.2-windows-x64.zip` from the
-[Releases page](https://github.com/lo3612/qbitra/releases).
+This source tree targets **Qbitra 0.1.3 (unreleased)**. Its intended Windows
+archive name is `Qbitra-0.1.3-windows-x64.zip`; this does not mean a candidate has
+passed release validation or that the archive is available. Check the
+[Releases page](https://github.com/lo3612/qbitra/releases) for published versions.
+
+When a matching archive is published:
 
 1. Install Microsoft's [x64 Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe).
-2. Extract `Qbitra-0.1.2-windows-x64.zip` into a folder.
-3. Open `Qbitra.exe`. Keep its DLLs, plugins and resources beside it.
+2. Extract `Qbitra-0.1.3-windows-x64.zip` into a folder.
+3. Open `Qbitra.exe`. Keep its DLLs, plugins, resources and `Qbitra.spdx.json` beside it.
 
-The Windows package is portable and unsigned; no installer is provided. Release
-downloads include a `SHA256SUMS` checksum file.
+The Windows package is portable and unsigned; no installer is provided. A release
+must include a `SHA256SUMS` checksum file covering its downloadable artifacts.
 
 Qbitra targets Windows 10 and 11 on x64. Linux and macOS have CMake build entry
 points, but no packages are provided and runtime validation has been Windows-only.
@@ -77,7 +84,7 @@ To verify a download, compare its SHA-256 hash with the matching line in
 `SHA256SUMS`:
 
 ```powershell
-Get-FileHash .\Qbitra-0.1.2-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\Qbitra-0.1.3-windows-x64.zip -Algorithm SHA256
 ```
 
 ## Connect
@@ -191,16 +198,18 @@ links open in your browser only when you choose them.
 
 ## Build from source
 
-The source ZIP contains the application code, forms, editable translations,
-icons, build scripts and required license documents. It builds without Git
-history. Extract it or clone the repository, then work from the source root.
+The intended `Qbitra-0.1.3-source.zip` contains the application code, forms,
+editable translations, icons, build scripts, required license documents and
+`Qbitra.spdx.json`. It builds without Git history. Extract the matching source
+archive or clone the repository, then work from the source root.
 
 Requirements:
 
 - C++20 compiler, CMake **3.21+** and Ninja.
 - Qt **6.6+**, including Core, Network, Widgets, Svg and Linguist (`lrelease`).
 - Windows: Visual Studio 2022 C++ Build Tools, a Windows SDK and the MSVC x64 Qt SDK.
-- Python **3.10+** for Windows deployment and release packaging.
+- Python **3.11+** for required offline build-time SBOM validation, tests,
+  Windows deployment and release packaging.
 
 ### Windows
 
@@ -265,8 +274,9 @@ with WebAPI **2.16.2**. Qbitra uses two separate adapters:
   per feature; permissions, server settings and installed plugins can impose
   further limits.
 
-**Help > About > WebAPI Support** summarizes this scope and distinguishes the
-historical source import from the stable reference. **Help > Server
+**Help > About > Compatibility** summarizes the supported WebAPI scope;
+**Help > About > Build Information** distinguishes the historical source import,
+stable adaptation reference and local Qbitra build. **Help > Server
 capabilities…** describes per-feature requirements for the current connection;
 it does not probe endpoints or certify that actions will succeed.
 
@@ -326,6 +336,12 @@ Qt shared libraries and plugins are used under **LGPL-3.0-only**; the full text
 is in [LICENSES/LGPL-3.0-only.txt](LICENSES/LGPL-3.0-only.txt) and the Qt
 notices. Third-party components retain their own licenses; see
 [LICENSES](LICENSES) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+[Qbitra.spdx.json](Qbitra.spdx.json) is the component-level SPDX 2.3 release SBOM
+and the About window's source for component and license facts. The embedded
+copy, portable-package root copy and source-archive copy must match byte for
+byte. UI summaries are informal; the original English legal texts, copyright
+and attribution records remain authoritative and unchanged.
 
 Qbitra retains qBittorrent code, forms and resources, with credits in
 [AUTHORS](AUTHORS). Its logo uses qBittorrent artwork by HVS and Atif Afzal under

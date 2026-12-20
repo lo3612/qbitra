@@ -17,14 +17,30 @@ directions are supplied next to the binary and the distributor ensures the
 corresponding source remains available. A maintainer profile or moving branch
 does not replace these versioned source artifacts.
 
-For Qbitra 0.1.2 the source artifacts are:
+Qbitra 0.1.3 is the unreleased target of this source tree, not an accepted or
+published candidate. Its intended binary name is `Qbitra-0.1.3-windows-x64.zip`.
+The required source artifacts for that release are:
 
-- `Qbitra-0.1.2-source.zip`, including code, editable SVG resources, forms,
-  translations, license texts and the build/package scripts.
+- `Qbitra-0.1.3-source.zip`, including code, editable SVG resources, forms,
+  translations, license texts, `Qbitra.spdx.json` and the build/package scripts.
 - `qtbase-025bdad181de241e81bf853c8a2d7bf3d19261a9.tar.gz`.
 - `qtsvg-883a58532078d003cefef0a549bfe9f885ce41f5.tar.gz`.
 - `config_qtbase.opt.txt`, `config_qtbase.summary.txt`, `qt-source-build.md`,
   `source-delivery.json` and `SHA256SUMS`.
+
+`Qbitra.spdx.json` is the component-level SPDX 2.3 release SBOM, not the Qt
+upstream package graph. It is the About window's source for component and
+license facts. Include it at the Windows portable-package root, alongside the
+executable and package manifest, and at the Qbitra source-archive root. These
+copies must match the version-controlled, embedded SBOM byte for byte. Build,
+test, deployment and packaging checks must reject missing or inconsistent
+required material; `Qbitra --verify-license-bundle DIRECTORY` checks the deployed
+SBOM and legal-document copies against the embedded bundle.
+
+The SBOM records upstream declarations in `licenseDeclared` and Qbitra's actual
+selection in `licenseConcluded`. Per-file and per-DLL details remain in the
+existing manifests and notices. Informal UI summaries and this supporting
+index do not replace the original English license and attribution documents.
 
 The Qt archives retain their bundled third-party sources and notices.
 `third_party/qt/source-delivery.json` records their commits, hashes, build

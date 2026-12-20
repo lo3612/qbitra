@@ -444,7 +444,7 @@ QString Remote::AboutDialog::buildInformation() const
         + u'\n' + tr("Historical import and stable adaptation reference are distinct from this Qbitra build's source revision. No upstream merge is implied.")
         + u'\n' + tr("Adapted feature by feature; this is not a full merge of the upstream release or a claim that every WebAPI endpoint is implemented.")
         + u'\n' + tr("qBittorrent %1. Retained upstream code, forms and credits keep their original provenance.").arg(QStringLiteral(QBITRA_IMPORT_VERSION))
-        + u'\n' + tr("WebAPI support is operation- and parameter-specific. See Compatibility for implemented routes, version requirements and limits; accepting a connection is not full API compatibility or proof of live validation.");
+        + u'\n' + tr("WebAPI support is operation- and parameter-specific. See the Compatibility page for implemented routes, version requirements and limits; accepting a connection is not full API compatibility or proof of live validation.");
 }
 
 void Remote::AboutDialog::copyVersionsToClipboard() const

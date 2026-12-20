@@ -1,6 +1,6 @@
 # Server workflows and limits
 
-Qbitra uses qBittorrent **5.3.1** / WebAPI **2.16.2** as its stable reference,
+Qbitra **0.1.3 (unreleased target)** uses qBittorrent **5.3.1** / WebAPI **2.16.2** as its stable reference,
 with separate adapters for older and newer servers:
 
 - **Legacy adapter:** qBittorrent **3.2.x–3.3.x** and **4.0.0–4.0.4** use
@@ -10,9 +10,10 @@ with separate adapters for older and newer servers:
   gated per feature using the reported application and API versions.
 
 Operations also depend on server settings, permissions and installed plugins.
-**Help > About > WebAPI Support** summarizes this scope and distinguishes the
-historical 5.3.0 source import from the stable 5.3.1 reference. **Help > Server
-capabilities…** explains the current connection's per-feature requirements
+**Help > About > Compatibility** summarizes this scope.
+**Help > About > Build Information** distinguishes the historical 5.3.0 source
+import from the stable 5.3.1 reference. **Help > Server capabilities…** explains
+the current connection's per-feature requirements
 without probing endpoints or running the listed actions. Neither view is a
 live compatibility certificate.
 
@@ -27,7 +28,10 @@ for the exact pins and validation boundary.
 Save paths and file operations refer to the server. The 5.3.1 WebAPI does not
 provide arbitrary remote filesystem access or host shutdown controls. See
 [Using Qbitra](usage.md) for connection and interface instructions, and the
-[changelog](changelog.md) for 0.1.2 changes and validation limits.
+[changelog](changelog.md) for the unreleased 0.1.3 About/SBOM changes, unchanged
+historical release entries and validation limits. Neither these notes nor a
+passing local regression suite establishes 0.1.3 candidate acceptance or
+publication.
 
 ## Downloading completed files
 

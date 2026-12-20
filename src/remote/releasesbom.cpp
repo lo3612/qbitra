@@ -57,7 +57,8 @@ QString Remote::ReleaseSbom::releaseLicenseSummary() const
     const QString distribution = ((projectLicense == u"GPL-3.0-or-later") && (translationsLicense == u"GPL-3.0-only"))
         ? tr("Current distribution: GNU GPL version 3, without warranty.")
         : tr("Current distribution: see the release SBOM for applicable license terms.");
-    return distribution.toHtmlEscaped() + u"<br>"_s
+    return tr("Informal summary (not legal text)").toHtmlEscaped() + u"<br>"_s
+        + distribution.toHtmlEscaped() + u"<br>"_s
         + tr("Qbitra-authored code: %1. Qt standard-control translations: %2. Other components retain their own terms.")
             .arg(projectLicense, translationsLicense).toHtmlEscaped();
 }

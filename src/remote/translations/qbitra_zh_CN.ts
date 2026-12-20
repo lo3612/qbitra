@@ -24,10 +24,6 @@ Original qBittorrent translations and attribution retained. -->
             <translation>关于</translation>
         </message>
         <message>
-            <source>WebAPI Support</source>
-            <translation>WebAPI 支持</translation>
-        </message>
-        <message>
             <source>Authors and Credits</source>
             <translation>作者与致谢</translation>
         </message>
@@ -2647,10 +2643,6 @@ Reason: %2</source>
             <translation>当前组合发行采用 GNU GPL 第 3 版，不提供担保。Qbitra 自有代码采用 GPL-3.0-or-later；上游与第三方组件保留各自条款。完整声明及源码获取方式请参阅“许可证”。</translation>
         </message>
         <message>
-            <source>WebAPI Support</source>
-            <translation>WebAPI 支持</translation>
-        </message>
-        <message>
             <source>Upstream reference and compatibility notes</source>
             <translation>上游参考与兼容性说明</translation>
         </message>
@@ -2687,10 +2679,6 @@ Reason: %2</source>
             <translation>历史源码导入与稳定适配参考均不同于此 Qbitra 构建的源码基准提交，并不表示已合并上游代码。</translation>
         </message>
         <message>
-            <source>WebAPI support is operation- and parameter-specific. See the WebAPI Support tab for implemented routes, version requirements and limits; accepting a connection is not full API compatibility or proof of live validation.</source>
-            <translation>WebAPI 的支持情况因操作和参数而异。请在“WebAPI 支持”选项卡查看已实现的路由、版本要求和限制。能够建立连接并不代表 API 完全兼容，也不证明已在实际服务端上验证。</translation>
-        </message>
-        <message>
             <source>Get corresponding source code</source>
             <translation>获取对应源代码</translation>
         </message>
@@ -2711,6 +2699,10 @@ Reason: %2</source>
             <translation>发行许可信息不可用：%1</translation>
         </message>
         <message>
+            <source>Informal summary (not legal text)</source>
+            <translation>非正式摘要（非法律文本）</translation>
+        </message>
+        <message>
             <source>Current distribution: GNU GPL version 3, without warranty.</source>
             <translation>当前发行采用 GNU GPL 第 3 版，不提供担保。</translation>
         </message>
@@ -2723,8 +2715,8 @@ Reason: %2</source>
             <translation>Qbitra 自有代码：%1。Qt 标准控件翻译：%2。其他组件保留各自条款。</translation>
         </message>
         <message>
-            <source>WebAPI support is operation- and parameter-specific. See Compatibility for implemented routes, version requirements and limits; accepting a connection is not full API compatibility or proof of live validation.</source>
-            <translation>WebAPI 的支持情况因操作和参数而异。请在“兼容性”页查看已实现的路由、版本要求和限制。能够建立连接并不代表 API 完全兼容，也不证明已在实际服务端上验证。</translation>
+            <source>WebAPI support is operation- and parameter-specific. See the Compatibility page for implemented routes, version requirements and limits; accepting a connection is not full API compatibility or proof of live validation.</source>
+            <translation>WebAPI 的支持情况因操作和参数而异。请在“兼容性”页面查看已实现的路由、版本要求和限制。能够建立连接并不代表 API 完全兼容，也不证明已在实际服务端上验证。</translation>
         </message>
     </context>
     <context>

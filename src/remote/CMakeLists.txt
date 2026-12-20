@@ -67,6 +67,7 @@ if (REMOTE_CONNECTION_UI)
         list(APPEND QBITRA_TRANSLATION_OUTPUTS "${qm_file}")
     endforeach()
     add_custom_target(qbitra_translations DEPENDS ${QBITRA_TRANSLATION_OUTPUTS})
+    include("${PROJECT_SOURCE_DIR}/cmake/check-release-sbom.cmake")
     configure_file(translations/qbitra_translations.qrc.in qbitra_translations.qrc @ONLY)
     qt_wrap_ui(REMOTE_UI_HEADERS
         "${CMAKE_CURRENT_SOURCE_DIR}/../gui/aboutdialog.ui"

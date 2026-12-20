@@ -11,8 +11,12 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import zipfile
 
+# -I 不加载当前目录；只显式加载受版本控制的同目录工具。
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_release_sbom import validate_release_sbom
 from verify_runtime_licenses import verify_runtime_files
 
 
@@ -38,6 +42,9 @@ def main():
     parser.add_argument("--sources", type=Path, default=ROOT.parent / (ROOT.name + "-build") / "corresponding-source")
     parser.add_argument("--output", type=Path, default=ROOT.parent / (ROOT.name + "-build") / "delivery")
     arguments = parser.parse_args()
+    problems = validate_release_sbom(ROOT)
+    if problems:
+        parser.error("Release SBOM/resources are inconsistent:\n" + "\n".join(problems))
     verify_runtime_files(arguments.runtime)
     subprocess.run([str((arguments.runtime / "Qbitra.exe").resolve()), "--verify-license-bundle",
                     str(arguments.runtime.resolve())], check=True)
@@ -84,7 +91,7 @@ def main():
     names.update(path.relative_to(ROOT).as_posix() for path in (ROOT / "doc/images").rglob("*.png") if path.is_file())
     names.update(path.relative_to(ROOT).as_posix() for path in (ROOT / "doc").glob("*.md") if path.is_file())
     names.update("tools/" + name for name in (
-        "bootstrap-qtsvg.ps1", "build.ps1", "check_artwork_notices.py", "check_artwork_geometry.py", "collect_qt_notices.py",
+        "bootstrap-qtsvg.ps1", "build.ps1", "check_artwork_notices.py", "check_artwork_geometry.py", "check_release_sbom.py", "collect_qt_notices.py",
         "deploy-remote.ps1", "generate-app-icon.cjs", "package_release.py", "prepare_qt_sources.py",
         "verify_qt_runtime_provenance.py", "verify_runtime_licenses.py"))
     archive(arguments.output / f"Qbitra-{version}-source.zip", ROOT, names)

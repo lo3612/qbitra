@@ -273,6 +273,9 @@ private slots:
         QVERIFY(overviewText.contains(projectLicense));
         QVERIFY(overviewText.contains(translationsLicense));
         QVERIFY(overviewText.contains(chinese ? u"GNU GPL 第 3 版"_s : u"GNU GPL version 3"_s));
+        QVERIFY(overviewText.contains(chinese ? u"非正式摘要（非法律文本）"_s : u"Informal summary (not legal text)"_s));
+        QVERIFY(!buildText.contains(u"WebAPI Support tab"_s));
+        QVERIFY(buildText.contains(chinese ? u"“兼容性”页面"_s : u"Compatibility page"_s));
 
         QStringList overviewHrefs;
         for (QTextBlock block = overview->document()->begin(); block.isValid(); block = block.next())

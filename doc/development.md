@@ -2,7 +2,7 @@
 
 ## Source and version
 
-Qbitra 0.1.2 keeps two distinct upstream records:
+Qbitra 0.1.3 (unreleased target) keeps two distinct upstream records:
 
 - Historical source import: qBittorrent **5.3.0**, commit
   `9213075dd5f7b352208361c6a84c1c115efc898e`.
@@ -13,12 +13,14 @@ Qbitra 0.1.2 keeps two distinct upstream records:
 
 The reference guides selective remote-client adaptations; it neither replaces
 the historical import nor means the full release was merged. Use
-`Qbitra-0.1.2-source.zip` for the delivered release source.
+`Qbitra-0.1.3-source.zip` as the intended corresponding-source artifact name;
+its publication and release acceptance are not established by this document.
 
 `CMakeLists.txt` defines the Qbitra version and `QBITRA_VERSION_SUFFIX`. These
 supply the application version, Windows resources and generated
-`build-info.json`. The 0.1.2 suffix remains empty; this reference update does not
-bump the application version. Retained `QBT_VERSION*` definitions in
+`build-info.json`. The 0.1.3 suffix remains empty. The application version,
+`--version`, Windows version resource, build information and Qbitra package
+version in `Qbitra.spdx.json` must agree. Retained `QBT_VERSION*` definitions in
 `src/base/version.h.in` describe the historical imported code, not the current
 reference or connected server, and remain unchanged.
 
@@ -45,9 +47,11 @@ boolean. Without Git metadata, the revision is `unavailable` and the modified
 state is `unknown`. A revision alone does not identify uncommitted changes;
 use the source archive and checksums to identify a release delivery.
 
-**Help > About > WebAPI Support** separates these provenance records from the
-supported API scope. **Help > Server capabilities…** lists per-feature
-requirements for the current connection, not live validation results. The
+**Help > About > Build Information** displays these provenance records and
+complete local build metadata. **Help > About > Compatibility** displays the
+existing searchable WebAPI support page without changing its filters, counts,
+tree or details. **Help > Server capabilities…** lists per-feature requirements
+for the current connection, not live validation results. The
 [upstream reference](upstream-reference.md) documents the supported legacy and
 current adapter families and the separate research-only WebAPI 2.17 direction.
 
@@ -56,6 +60,8 @@ current adapter families and the separate research-only WebAPI 2.17 direction.
 Requirements:
 
 - A C++20 compiler and CMake 3.21 or newer.
+- Python 3.11 or newer for required offline release-SBOM validation on every
+  build, including builds with tests disabled, and for deployment/packaging.
 - Qt 6.6 or newer, with Core, Network, Widgets and Svg, plus Qt Linguist's
   `lrelease` tool. Test builds also need Qt Test.
 - For the Windows build script, MSVC C++ Build Tools, the Windows SDK and Ninja.
@@ -114,11 +120,37 @@ validates both collected notice copies; use `--write-notices` only after reviewi
 any changes to the manifest and its evidence. REUSE validates licensing metadata,
 not the legal provenance of a component.
 
-CTest includes `legal_source_checks` when a Python interpreter is available.
-The desktop suite tests the About document navigation and license bundle with
-missing and modified files. `--verify-license-bundle DIRECTORY` compares deployed
-legal documents with the embedded copies; it is an integrity check, not a legal
-clearance or an online link checker.
+`Qbitra.spdx.json` is a version-controlled, component-level SPDX 2.3 release
+SBOM and the About window's source for component and license facts. Maintain it
+with dependency or licensing changes, rather than regenerating it arbitrarily
+at configuration time. `licenseDeclared` retains upstream alternatives;
+`licenseConcluded` records the selected terms. `LicenseRef-*` extracted text
+must match the authoritative documents verbatim. The display mapping supplies
+localized labels and document links, not additional SPDX facts. Missing display
+mappings fall back to the original SPDX fields; they must not hide components.
+
+CMake requires Python 3.11 or newer at configuration time. The shared
+`cmake/check-release-sbom.cmake` gate validates required resources and the release
+SBOM on every build via `qbitra_translations`, even when CTest is not enabled.
+Deployment and packaging also run the validator before producing artifacts.
+Run the Python packaging entry point in isolated (`-I`) mode; deployment and
+CMake invoke the validator in this mode.
+
+When tests are enabled, CTest includes `legal_source_checks`. It covers SBOM
+structure and agreement with REUSE, license texts, notices and runtime
+manifests, including failure-injection cases. `desktop_checks` exercises
+the About window's five pages, navigation, copying, translations and local error
+states. Compile `src/remote/translations/qbitra_zh_CN.ts` with `lrelease` after
+changing Qbitra UI text. Do not translate or rewrite the original English legal
+and attribution documents; localized license explanations are informal.
+
+`--verify-license-bundle DIRECTORY` compares deployed legal documents and
+`Qbitra.spdx.json` with the embedded copies. The portable-package root and source
+archive must contain the same SBOM bytes. This is an integrity contract, not a
+legal clearance, online link check or release acceptance result. Missing or
+inconsistent required material must fail build, test, deployment and packaging
+checks. Runtime document failures must remain visible without disabling the
+rest of the window.
 
 Do not rewrite published tags or replace existing release assets to apply notice
 fixes. Build corrected releases from reviewed source revisions and provide matching

@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import tomllib
@@ -56,6 +57,12 @@ SAMPLE_FILES = (
     "REUSE.toml",
     "src/remote/aboutdialog.cpp",
     "src/remote/aboutdialog.h",
+    "src/remote/legalcontent.cpp",
+    "AUTHORS",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md",
+    "src/gui/thanks.html",
+    "src/gui/translators.html",
     # 样本根目录携带同一份展示资源，避免校验器读取主树中的副本。
     "src/remote/licensepresentation.json",
     "src/remote/qbitra_legal.qrc",
@@ -65,7 +72,7 @@ SAMPLE_FILES = (
     "src/remote/releasesbom.h",
     "src/remote/translations/qtbase_zh_CN.ts",
 )
-SAMPLE_DIRS = ("LICENSES", "third_party")
+SAMPLE_DIRS = ("LICENSES", "third_party", "doc", "tools", "cmake")
 EXPECTED_LICENSE_FILES = (
     "BSD-2-Clause.txt", "CC-BY-4.0.txt", "GPL-2.0-or-later.txt",
     "GPL-3.0-only.txt", "GPL-3.0-or-later.txt", "LGPL-3.0-only.txt",
@@ -131,15 +138,35 @@ def stale_url_problems(relative, text):
     return problems
 
 
+def current_release_document_problems(relative, text):
+    # 旧图与旧变更记录保留，但不能成为当前版本或当前产物名。
+    if relative == "README.md":
+        text = re.sub(r'!\[Qbitra 0\.1\.2[^\n]*\n', '', text)
+        text = re.sub(r'\*Qbitra 0\.1\.2 historical screenshot.*?\*', '', text, flags=re.S)
+    elif relative == "doc/changelog.md":
+        text = text.split("## 0.1.2 — 2026-12-05", 1)[0]
+    problems = []
+    if "0.1.3" not in text:
+        problems.append(f"{relative}: missing current version 0.1.3")
+    if re.search(r'\b0\.1\.[12]\b', text):
+        problems.append(f"{relative}: stale current release version")
+    if "Help > About > WebAPI Support" in text:
+        problems.append(f"{relative}: obsolete About navigation")
+    return problems
+
+
 def presentation_translation_problems(presentation, translations):
-    context_name = "Remote::LicensePage"
+    keys = {component[field] for component in presentation["components"].values()
+            for field in ("name", "description", "group")}
+    keys.update(info["explanation"] for info in presentation["licenses"].values())
+    return translation_key_problems(keys, translations, "Remote::LicensePage")
+
+
+def translation_key_problems(keys, translations, context_name):
     contexts = [context for context in translations.findall("context")
                 if context.findtext("name") == context_name]
     if len(contexts) != 1:
         return [f"{context_name}: expected one context, found {len(contexts)}"]
-    keys = {component[field] for component in presentation["components"].values()
-            for field in ("name", "description", "group")}
-    keys.update(info["explanation"] for info in presentation["licenses"].values())
     messages = {}
     for message in contexts[0].findall("message"):
         messages.setdefault(message.findtext("source"), []).append(message)
@@ -344,6 +371,83 @@ class ActiveSourceUrlTest(unittest.TestCase):
         self.assertEqual(problems, [])
 
 
+class CurrentReleaseDocumentationTest(unittest.TestCase):
+    def test_current_documents_and_artifact_names_are_0_1_3(self):
+        problems = []
+        for relative in ("README.md", "doc/distribution.md", "doc/development.md",
+                         "doc/upstream-parity.md", "doc/upstream-reference.md", "doc/changelog.md"):
+            problems.extend(current_release_document_problems(
+                relative, (ROOT / relative).read_text(encoding="utf-8")))
+        self.assertEqual(problems, [])
+        configuration = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
+        self.assertIn("project(Qbitra VERSION 0.1.3", configuration)
+        self.assertIn('set(QBITRA_VERSION_SUFFIX "")', configuration)
+        changelog = (ROOT / "doc/changelog.md").read_text(encoding="utf-8")
+        current = changelog.split("## 0.1.2 — 2026-12-05", 1)[0]
+        self.assertIn("## 0.1.3 — Unreleased", current)
+        self.assertIn("Qbitra.spdx.json", current)
+        self.assertIn("About", current)
+        self.assertIn("## 0.1.1", changelog)
+
+    def test_version_detector_preserves_history_but_rejects_stale_current_names(self):
+        history = "## 0.1.3 — Unreleased\nAbout and SBOM.\n## 0.1.2 — 2026-12-05\n0.1.1\n"
+        self.assertEqual(current_release_document_problems("doc/changelog.md", history), [])
+        screenshot = ('Source version 0.1.3\n![Qbitra 0.1.2 screenshot](doc/images/gui.png)\n'
+                      '*Qbitra 0.1.2 historical screenshot, not 0.1.3.*\n')
+        self.assertEqual(current_release_document_problems("README.md", screenshot), [])
+        for text in ("Qbitra 0.1.2", "Qbitra 0.1.3: Qbitra-0.1.2-source.zip",
+                     "Qbitra 0.1.3: Help > About > WebAPI Support"):
+            with self.subTest(text=text):
+                self.assertTrue(current_release_document_problems("doc/distribution.md", text))
+
+    def test_source_url_detector_covers_current_ui_mapping_and_documents(self):
+        for relative in ("src/remote/licensepresentation.json", "src/remote/aboutdialog.cpp",
+                         "doc/distribution.md", "README.md"):
+            with self.subTest(file=relative):
+                source = (ROOT / relative).read_text(encoding="utf-8")
+                self.assertEqual(stale_url_problems(relative, source), [])
+                self.assertTrue(stale_url_problems(
+                    relative, source + "\nhttps://github.com/lo3612/qbitra-remote"))
+
+
+class AboutLocalizationTest(unittest.TestCase):
+    def test_about_sources_have_finished_chinese_translations(self):
+        translations = ET.parse(ROOT / "src/remote/translations/qbitra_zh_CN.ts").getroot()
+        problems = []
+        for relative, context in (
+            ("src/remote/aboutdialog.cpp", "Remote::AboutDialog"),
+            ("src/remote/releasesbom.cpp", "Remote::AboutDialog"),
+            ("src/remote/licensepage.cpp", "Remote::LicensePage"),
+        ):
+            source = (ROOT / relative).read_text(encoding="utf-8")
+            keys = {json.loads('"' + value + '"')
+                    for value in re.findall(r'\btr\("((?:[^"\\]|\\.)*)"\)', source)}
+            self.assertTrue(keys, relative)
+            problems.extend(translation_key_problems(keys, translations, context))
+        ui = ET.parse(ROOT / "src/gui/aboutdialog.ui").getroot()
+        keys = {element.text for element in ui.iter("string")
+                if element.text and element.get("notr") != "true"}
+        problems.extend(translation_key_problems(keys, translations, "AboutDialog"))
+        self.assertEqual(problems, [])
+
+    def test_active_chinese_catalog_has_no_unfinished_or_old_about_tab_wording(self):
+        path = ROOT / "src/remote/translations/qbitra_zh_CN.ts"
+        translations = ET.parse(path).getroot()
+        for context in translations.findall("context"):
+            for message in context.findall("message"):
+                translation = message.find("translation")
+                if translation is not None and translation.get("type") in {"obsolete", "vanished"}:
+                    continue
+                self.assertIsNotNone(translation, message.findtext("source"))
+                self.assertNotEqual(translation.get("type"), "unfinished", message.findtext("source"))
+        for relative in ("src/remote/aboutdialog.cpp", "src/remote/translations/qbitra_zh_CN.ts"):
+            self.assertNotIn("WebAPI Support tab", (ROOT / relative).read_text(encoding="utf-8"))
+
+    def test_release_summary_is_explicitly_non_legal(self):
+        source = (ROOT / "src/remote/releasesbom.cpp").read_text(encoding="utf-8")
+        self.assertIn('tr("Informal summary (not legal text)")', source)
+
+
 class ReleaseSbomConsistencyTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -376,6 +480,12 @@ class ReleaseSbomConsistencyTest(unittest.TestCase):
     def test_unmodified_sample_copy_passes(self):
         root = self.make_sample_root()
         self.assertEqual(self.tool.validate_release_sbom(root), [])
+
+    def test_missing_embedded_support_document_fails(self):
+        root = self.make_sample_root()
+        (root / "doc/changelog.md").unlink()
+        self.assert_problem(self.tool.validate_release_sbom(root),
+                            "missing QRC source", "doc/changelog.md")
 
     def test_missing_component_fails(self):
         root = self.make_sample_root()
@@ -590,6 +700,15 @@ class ReleaseSbomConsistencyTest(unittest.TestCase):
                 self.tool.validate_release_sbom(root),
                 "spdxVersion", "SPDX-2.3")
 
+    def test_changed_standard_license_copy_fails(self):
+        for name in ("MIT", "GPL-2.0-or-later", "GPL-3.0-only"):
+            with self.subTest(license=name):
+                root = self.make_sample_root()
+                path = root / f"LICENSES/{name}.txt"
+                path.write_bytes(path.read_bytes() + b"changed\n")
+                self.assert_problem(self.tool.validate_release_sbom(root),
+                                    f"LICENSES/{name}.txt", "authoritative license")
+
     def test_extra_license_file_fails(self):
         root = self.make_sample_root()
         (root / "LICENSES/LicenseRef-Extra.txt").write_text(
@@ -611,6 +730,109 @@ class ReleaseSbomConsistencyTest(unittest.TestCase):
             self.assert_problem(
                 self.tool.validate_release_sbom(root),
                 "LicenseRef-Qt-Notices", "extractedText")
+
+
+class ReleaseBuildGateTest(unittest.TestCase):
+    """执行生产 CMake 门禁；不运行 CTest，增量构建仍必须拒绝漂移。"""
+
+    make_sample_root = ReleaseSbomConsistencyTest.make_sample_root
+
+    def configure_gate(self):
+        root = self.make_sample_root()
+        (root / "CMakeLists.txt").write_text(
+            'cmake_minimum_required(VERSION 3.21)\n'
+            'project(Qbitra VERSION 0.1.3 LANGUAGES NONE)\n'
+            'set(BUILD_TESTING OFF)\n'
+            'add_custom_target(qbitra_translations)\n'
+            'include(cmake/check-release-sbom.cmake)\n', encoding="utf-8", newline="\n")
+        build = root / "build"
+        result = subprocess.run([
+            "cmake", "-S", str(root), "-B", str(build), "-G", "Ninja",
+            "-DPython3_EXECUTABLE=" + sys.executable,
+        ], capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return root, build
+
+    def build_gate(self, build):
+        return subprocess.run([
+            "cmake", "--build", str(build), "--target", "qbitra_translations",
+        ], capture_output=True, text=True, timeout=60)
+
+    def test_incremental_build_rejects_invalid_sbom_without_ctest(self):
+        root, build = self.configure_gate()
+        result = self.build_gate(build)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        (root / "Qbitra.spdx.json").write_text("{broken", encoding="utf-8")
+        result = self.build_gate(build)
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("invalid JSON", result.stdout + result.stderr)
+
+    def test_deploy_and_package_reject_invalid_sbom_before_outputs(self):
+        root = self.make_sample_root()
+        (root / "Qbitra.spdx.json").write_text("{broken", encoding="utf-8")
+        output = root / "candidate"
+        commands = [[sys.executable, "-I", str(root / "tools/package_release.py"),
+                     "--runtime", str(root / "missing-runtime"), "--output", str(output)]]
+        if sys.platform == "win32":
+            commands.append([
+                "powershell.exe", "-NoProfile", "-File", str(root / "tools/deploy-remote.ps1"),
+                "-DestinationDirectory", str(output)])
+        for command in commands:
+            with self.subTest(entry=command[0]):
+                result = subprocess.run(command, capture_output=True, text=True, timeout=60)
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("invalid JSON", result.stdout + result.stderr)
+                self.assertFalse(output.exists(), "invalid source must not produce candidate files")
+
+    def test_gui_build_uses_the_existing_mandatory_gate(self):
+        source = (ROOT / "src/remote/CMakeLists.txt").read_text(encoding="utf-8")
+        self.assertIn('include("${PROJECT_SOURCE_DIR}/cmake/check-release-sbom.cmake")', source)
+        self.assertIn("add_dependencies(qbt_remote_widgets qbitra_translations)", source)
+        gate = (ROOT / "cmake/check-release-sbom.cmake").read_text(encoding="utf-8")
+        self.assertIn("find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)", gate)
+        self.assertIn("TARGET qbitra_translations POST_BUILD", gate)
+        self.assertNotIn("BUILD_TESTING", gate)
+
+    def test_build_rejects_missing_resources_and_inventory_drift(self):
+        mutations = (
+            ("LICENSES/MIT.txt", None, None, "missing"),
+            ("doc/changelog.md", None, None, "missing QRC source"),
+            ("src/remote/qbitra_legal.qrc", 'alias="doc/changelog.md"',
+             'alias="old-changelog.md"', "canonical QRC alias"),
+            ("src/remote/licensepresentation.json", '"LICENSES/MIT.txt"',
+             '"LICENSES/unknown.txt"', "presentation document"),
+            ("tools/deploy-remote.ps1", "'LicenseRef-Qt-Commercial.txt'",
+             "'LicenseRef-Unlisted.txt'", "deployment license inventory"),
+            ("tools/deploy-remote.ps1", "'doc/changelog.md'",
+             "'doc/old-changelog.md'", "deployment document inventory"),
+            ("src/remote/qbitra_legal.qrc", '</qresource>',
+             '<file alias="Qbitra.spdx.json">../../Qbitra.spdx.json</file></qresource>',
+             "duplicate QRC alias"),
+            ("src/remote/qbitra_legal.qrc", '../../Qbitra.spdx.json',
+             '../../LICENSES/MIT.txt', "mismatched QRC alias"),
+            ("src/remote/legalcontent.cpp", 'u"doc/changelog.md"_s',
+             'u"doc/old-changelog.md"_s', "missing legal whitelist entry"),
+            ("src/remote/licensepresentation.json", 'SPDXRef-Package-Artwork-Flags',
+             'SPDXRef-Package-Unknown', "unknown component"),
+            ("src/remote/licensepresentation.json", None, None, "missing QRC source"),
+            ("LICENSES/MIT.txt", "Permission is hereby granted", "Permission has changed",
+             "authoritative license"),
+        )
+        for relative, old, new, expected in mutations:
+            with self.subTest(file=relative):
+                root, build = self.configure_gate()
+                result = self.build_gate(build)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                path = root / relative
+                if old is None:
+                    path.unlink()
+                else:
+                    text = path.read_text(encoding="utf-8")
+                    self.assertIn(old, text)
+                    path.write_text(text.replace(old, new), encoding="utf-8", newline="\n")
+                result = self.build_gate(build)
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn(expected, result.stdout + result.stderr)
 
 
 class SbomDeliverySyncTest(unittest.TestCase):
@@ -746,6 +968,21 @@ class SbomDeliverySyncTest(unittest.TestCase):
             deploy.index("'Qbitra.spdx.json'"),
             deploy.index("--verify-license-bundle $targetDirectory"),
             "the deployed SBOM must exist before the embedded/deployed comparison")
+
+    def test_package_tools_include_the_build_validator(self):
+        package = (ROOT / "tools/package_release.py").read_text(encoding="utf-8")
+        inventory = package.split('names.update("tools/" + name for name in (', 1)[1].split("))", 1)[0]
+        self.assertIn('"check_release_sbom.py"', inventory)
+
+    def test_deploy_and_package_validate_before_writing_outputs(self):
+        deploy = (ROOT / "tools/deploy-remote.ps1").read_text(encoding="utf-8")
+        self.assertIn("tools/check_release_sbom.py", deploy)
+        self.assertLess(deploy.index("tools/check_release_sbom.py"),
+                        deploy.index("& $deploymentTool --release"))
+        package = (ROOT / "tools/package_release.py").read_text(encoding="utf-8")
+        self.assertIn("validate_release_sbom(ROOT)", package)
+        self.assertLess(package.index("validate_release_sbom(ROOT)"),
+                        package.index("verify_runtime_files(arguments.runtime)"))
 
     def test_package_script_ships_and_reconciles_the_sbom(self):
         package = (ROOT / "tools/package_release.py").read_text(encoding="utf-8")

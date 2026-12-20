@@ -15,11 +15,13 @@ Qbitra's stable qBittorrent reference for this migration is:
 
 The annotated tag object identifies the tag itself; the peeled commit identifies
 the release source tree. Neither replaces the historical qBittorrent **5.3.0**
-import commit, `9213075dd5f7b352208361c6a84c1c115efc898e`. This reference update
-does not rewrite parent commits, move published tags, change Qbitra's release
-version or the retained historical `QBT_VERSION*`, or merge the complete
-upstream 5.3.0–5.3.1 range. Original notices and contributor attribution remain
-intact; see [distribution provenance](distribution.md#project-and-releases).
+import commit, `9213075dd5f7b352208361c6a84c1c115efc898e`. The reference pin
+does not rewrite parent commits, move published tags, change the retained
+historical `QBT_VERSION*`, or merge the complete upstream 5.3.0–5.3.1 range.
+Qbitra's separate current source target is **0.1.3 (unreleased)** for the About
+window and release-SBOM work; it is not an upstream version or a release
+acceptance claim. Original notices and contributor attribution remain intact;
+see [distribution provenance](distribution.md#project-and-releases).
 
 ### Shared build metadata
 
@@ -49,9 +51,10 @@ every release:
   version alone is not a declaration of full protocol support. Server settings,
   permissions and installed plugins also affect availability.
 
-**Help > About > WebAPI Support** summarizes the adapter scope and distinguishes
-historical import metadata from the stable reference. **Help > Server
-capabilities…** describes requirements and limits for individual features on
+**Help > About > Compatibility** summarizes the adapter scope.
+**Help > About > Build Information** distinguishes historical import metadata
+from the stable reference and local Qbitra build. **Help > Server capabilities…**
+describes requirements and limits for individual features on
 the current connection, without probing endpoints or running actions. Neither
 the stable baseline nor these views certifies full support or live validation.
 

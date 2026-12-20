@@ -22,6 +22,7 @@ from pathlib import Path
 import re
 import sys
 import tomllib
+import xml.etree.ElementTree as ET
 
 
 STANDARD_LICENSE_IDS = (
@@ -844,6 +845,21 @@ def _validate_windows_manifest(root, package_by_id, problems):
 
 
 def _validate_notices(root, problems):
+    # 标准许可副本不能与现有权威原文漂移；不修改任何法律文件。
+    for license_id, authoritative in (
+        ("BSD-2-Clause", "third_party/artwork/BSD-2-Clause.txt"),
+        ("CC-BY-4.0", "third_party/artwork/CC-BY-4.0.txt"),
+        ("MIT", "third_party/artwork/flag-icons-MIT.txt"),
+        ("GPL-2.0-or-later", "COPYING.GPLv2"),
+        ("GPL-3.0-only", "COPYING.GPLv3"),
+        ("GPL-3.0-or-later", "COPYING.GPLv3"),
+    ):
+        path = root / f"LICENSES/{license_id}.txt"
+        original = root / authoritative
+        if not original.is_file():
+            problems.append(f"{authoritative}: missing authoritative license")
+        elif path.is_file() and path.read_bytes() != original.read_bytes():
+            problems.append(f"LICENSES/{license_id}.txt: differs from authoritative license {authoritative}")
     artwork_first = root / "third_party/artwork/ARTWORK_NOTICES.txt"
     artwork_second = root / "LICENSES/LicenseRef-Artwork-Notices.txt"
     if not artwork_first.is_file():
@@ -945,6 +961,114 @@ def _validate_reuse(root, package_by_id, problems):
                     f"does not match REUSE record {license_id!r} for {relative}")
 
 
+def _validate_resources(root, document, problems):
+    relative = "src/remote/qbitra_legal.qrc"
+    path = root / relative
+    try:
+        resources = ET.parse(path).getroot()
+    except (OSError, ET.ParseError) as error:
+        problems.append(f"{relative}: cannot read QRC: {error}")
+        return
+    aliases = {}
+    sources = set()
+    for group in resources.findall("qresource"):
+        if group.get("prefix") != "/qbitra/legal":
+            continue
+        for element in group.findall("file"):
+            alias = element.get("alias", "")
+            if alias in aliases:
+                problems.append(f"{relative}: duplicate QRC alias: {alias}")
+            target = (path.parent / (element.text or "").strip()).resolve()
+            try:
+                source = target.relative_to(root.resolve()).as_posix()
+            except ValueError:
+                problems.append(f"{relative}: QRC source outside root: {element.text}")
+                continue
+            aliases[alias] = source
+            sources.add(source)
+            if not target.is_file():
+                problems.append(f"{relative}: missing QRC source: {source}")
+            if "/" in alias and alias != source:
+                problems.append(f"{relative}: canonical QRC alias {alias} embeds {source}")
+    for alias, source in (("Qbitra.spdx.json", "Qbitra.spdx.json"),
+                          ("licensepresentation.json", "src/remote/licensepresentation.json")):
+        if aliases.get(alias) != source:
+            problems.append(f"{relative}: missing or mismatched QRC alias: {alias}")
+    legal_path = root / "src/remote/legalcontent.cpp"
+    try:
+        source = legal_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as error:
+        problems.append(f"{legal_path}: cannot read legal whitelist: {error}")
+        return
+    inventories = re.findall(
+        r"\bstatic\s+const\s+QStringList\s+documents\s*\{([^{}]*)\}\s*;", source, re.S)
+    if len(inventories) != 1:
+        problems.append("legalcontent.cpp: expected one explicit legal whitelist")
+        return
+    inventory = re.sub(r"//[^\n]*|/\*.*?\*/", "", inventories[0], flags=re.S)
+    literal = re.compile(r'u"([^"\n]*)"_s')
+    documents = literal.findall(inventory)
+    if literal.sub("", inventory).strip(" \t\r\n,"):
+        problems.append("legalcontent.cpp: non-literal legal whitelist entry")
+    if len(documents) != len(set(documents)):
+        problems.append("legalcontent.cpp: duplicate legal whitelist entry")
+    expected = set(documents)
+    for name in sorted(expected):
+        if aliases.get(name) != name:
+            problems.append(f"{relative}: missing or mismatched canonical QRC alias: {name}")
+    actual = sources - {"src/remote/licensepresentation.json"}
+    for name in sorted(actual - expected):
+        problems.append(f"legalcontent.cpp: missing legal whitelist entry: {name}")
+    for name in sorted(expected - actual):
+        problems.append(f"legalcontent.cpp: whitelist document has no QRC source: {name}")
+
+    presentation = _load_json(root, "src/remote/licensepresentation.json", problems)
+    if not isinstance(presentation, dict):
+        problems.append("licensepresentation.json: expected presentation object")
+    else:
+        packages = {package.get("SPDXID") for package in document.get("packages", [])
+                    if isinstance(package, dict)}
+        components = presentation.get("components")
+        licenses = presentation.get("licenses")
+        if not isinstance(components, dict) or not isinstance(licenses, dict):
+            problems.append("licensepresentation.json: expected component and license maps")
+        else:
+            for package_id, component in components.items():
+                if package_id not in packages:
+                    problems.append(f"licensepresentation.json: unknown component: {package_id}")
+                if not isinstance(component, dict) or not isinstance(component.get("documents"), list):
+                    problems.append(f"licensepresentation.json: invalid component: {package_id}")
+                    continue
+                for name in component["documents"]:
+                    if not isinstance(name, str) or name not in expected or aliases.get(name) != name:
+                        problems.append(f"licensepresentation.json: invalid presentation document: {name}")
+            license_ids = {path.stem for path in (root / "LICENSES").glob("*.txt")}
+            if set(licenses) != license_ids:
+                problems.append("licensepresentation.json: license map differs from LICENSES inventory")
+            for license_id, info in licenses.items():
+                name = info.get("document") if isinstance(info, dict) else None
+                if name != f"LICENSES/{license_id}.txt" or aliases.get(name) != name:
+                    problems.append(f"licensepresentation.json: invalid presentation document: {name}")
+
+    deploy_path = root / "tools/deploy-remote.ps1"
+    try:
+        deploy = deploy_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as error:
+        problems.append(f"{deploy_path}: cannot read deployment inventory: {error}")
+        return
+    inventories = re.findall(r"\$standardLicenses\s*=\s*@\(([^)]*)\)", deploy, re.S)
+    licenses = re.findall(r"'([^'\n]+)'", inventories[0]) if len(inventories) == 1 else []
+    expected_licenses = {f"{name}.txt" for name in (*STANDARD_LICENSE_IDS, *EXTRACTED_LICENSE_IDS)}
+    if set(licenses) != expected_licenses or len(licenses) != len(set(licenses)):
+        problems.append("deploy-remote.ps1: deployment license inventory differs from LICENSES")
+    inventories = re.findall(r"\$legalDocuments\s*=\s*@\(([^)]*)\)", deploy, re.S)
+    documents = re.findall(r"'([^'\n]+)'", inventories[0]) if len(inventories) == 1 else []
+    deployed = set(documents) | {f"LICENSES/{name}" for name in licenses}
+    if deployed != expected or len(documents) != len(set(documents)):
+        problems.append("deploy-remote.ps1: deployment document inventory differs from legal whitelist: "
+                        + ", ".join(sorted(deployed ^ expected)))
+
+
 def validate_release_sbom(root):
     """Return a list of human-readable consistency problems for root's SBOM."""
     root = Path(root)
@@ -973,6 +1097,7 @@ def validate_release_sbom(root):
     _validate_windows_manifest(root, package_by_id, problems)
     _validate_notices(root, problems)
     _validate_reuse(root, package_by_id, problems)
+    _validate_resources(root, document, problems)
     return problems
 
 
