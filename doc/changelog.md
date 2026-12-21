@@ -12,6 +12,10 @@ acceptance must be recorded separately before publication.
   Overview, Licenses, Authors and Credits, Compatibility and Build Information
   pages. Keep the window non-modal and single-instance, starting on Overview
   each time, with version and complete-build-information copy actions.
+- Give the About window a 920×680 default size (bounded by 90% of the available
+  screen and scaled by font metrics) and allocate two-fifths of the Licenses
+  splitter to the component tree, so component names and license reading stay
+  usable.
 - Use the version-controlled, component-level SPDX 2.3 `Qbitra.spdx.json` as the
   source for component and license facts. Distinguish actual selected licenses
   from upstream alternatives, retain SPDX expressions and LicenseRef text, and
