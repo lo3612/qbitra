@@ -34,6 +34,7 @@
 #include <QSignalSpy>
 #include <QScreen>
 #include <QScrollBar>
+#include <QSplitter>
 #include <QStackedWidget>
 #include <QSysInfo>
 #include <QTabWidget>
@@ -468,6 +469,9 @@ private slots:
         const QRect available = about.screen()->availableGeometry();
         QVERIFY2(about.width() <= qRound(available.width() * 0.9), qPrintable(QString::number(about.width())));
         QVERIFY2(about.height() <= qRound(available.height() * 0.9), qPrintable(QString::number(about.height())));
+        const QSize expectedInitial = QSize(920, 680).expandedTo(about.minimumSize())
+            .boundedTo(about.screen()->availableGeometry().size() * 0.9);
+        QCOMPARE(about.size(), expectedInitial);
         QVERIFY(about.minimumWidth() > 0);
         QVERIFY(about.minimumHeight() > 0);
 
@@ -485,6 +489,14 @@ private slots:
         }
         navigation->setCurrentRow(1);
         QVERIFY(licenseDocument->isVisible() && licenseText->isVisible());
+        auto *licenseSplitter = qobject_cast<QSplitter *>(licenseDocument->parentWidget());
+        QVERIFY(licenseSplitter);
+        QCoreApplication::processEvents();
+        const QList<int> licenseSizes = licenseSplitter->sizes();
+        QCOMPARE(licenseSizes.size(), 2);
+        QVERIFY(licenseSizes.at(0) > 0 && licenseSizes.at(1) > 0);
+        QVERIFY2(qAbs(licenseSizes.at(0) * 3 - licenseSizes.at(1) * 2) <= 3,
+            qPrintable(QStringLiteral("%1:%2").arg(licenseSizes.at(0)).arg(licenseSizes.at(1))));
         navigation->setCurrentRow(2);
         QVERIFY(creditsDocument->isVisible() && creditsText->isVisible());
         navigation->setCurrentRow(3);

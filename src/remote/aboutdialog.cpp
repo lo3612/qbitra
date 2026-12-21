@@ -381,7 +381,9 @@ void Remote::AboutDialog::updateWindowConstraints(const bool initial)
     setMinimumSize(minimum.boundedTo(limit));
     if (initial)
     {
-        const QSize preferred(navigationWidth + metrics.averageCharWidth() * 75, metrics.lineSpacing() * 34);
+        // 默认尺寸兼顾许可证页的双栏阅读；大字体下继续按字体度量放大，并受屏幕 90% 上限约束。
+        const QSize preferred(qMax(920, navigationWidth + metrics.averageCharWidth() * 75),
+            qMax(680, metrics.lineSpacing() * 34));
         resize(preferred.expandedTo(minimumSize()).boundedTo(limit));
     }
 }

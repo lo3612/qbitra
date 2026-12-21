@@ -100,8 +100,8 @@ Remote::LicensePage::LicensePage(const ReleaseSbom &sbom, DocumentReader reader,
     reading->setStretchFactor(0, 1);
     reading->setStretchFactor(1, 1);
     splitter->addWidget(reading);
-    splitter->setStretchFactor(0, 1);
-    splitter->setStretchFactor(1, 2);
+    splitter->setStretchFactor(0, 2);
+    splitter->setStretchFactor(1, 3);
     layout->addWidget(splitter, 1);
     m_documentFeedback->setTextFormat(Qt::PlainText);
     m_documentFeedback->setWordWrap(true);
