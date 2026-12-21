@@ -70,6 +70,47 @@ namespace
         return {{u"name"_s, u"Torrent"_s}, {u"progress"_s, progress}, {u"amount_left"_s, remaining},
             {u"completion_on"_s, completion}, {u"state"_s, state}};
     }
+
+    double luminance(const QColor &color)
+    {
+        const auto linear = [](const double value) -> double
+        {
+            return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * linear(color.redF()) + 0.7152 * linear(color.greenF()) + 0.0722 * linear(color.blueF());
+    }
+
+    class AppearanceFixture final
+    {
+    public:
+        AppearanceFixture(const bool dark, const bool largeFont)
+            : m_previousFont(qApp->font())
+            , m_previousStyle(Remote::styleChoice())
+            , m_previousScheme(Remote::colorScheme())
+        {
+            Remote::initializeAppearance();
+            Remote::setStyleChoice(Remote::StyleChoice::Fusion);
+            Remote::setColorScheme(dark ? Remote::ColorScheme::Dark : Remote::ColorScheme::Light);
+            if (largeFont)
+            {
+                QFont font = m_previousFont;
+                font.setPointSizeF(qMax(9.0, font.pointSizeF()) * 1.5);
+                qApp->setFont(font);
+            }
+        }
+
+        ~AppearanceFixture()
+        {
+            qApp->setFont(m_previousFont);
+            Remote::setStyleChoice(m_previousStyle);
+            Remote::setColorScheme(m_previousScheme);
+        }
+
+    private:
+        QFont m_previousFont;
+        Remote::StyleChoice m_previousStyle;
+        Remote::ColorScheme m_previousScheme;
+    };
 }
 
 class ExternalLinkRecorder final : public QObject
@@ -186,24 +227,7 @@ private slots:
         QFETCH(bool, largeFont);
         Remote::Localization localization(*qApp);
         QVERIFY(localization.installSavedLanguage(language));
-        const QFont previousFont = qApp->font();
-        const auto previousStyle = Remote::styleChoice();
-        const auto previousScheme = Remote::colorScheme();
-        const auto restore = qScopeGuard([&]
-        {
-            qApp->setFont(previousFont);
-            Remote::setStyleChoice(previousStyle);
-            Remote::setColorScheme(previousScheme);
-        });
-        Remote::initializeAppearance();
-        Remote::setStyleChoice(Remote::StyleChoice::Fusion);
-        Remote::setColorScheme(dark ? Remote::ColorScheme::Dark : Remote::ColorScheme::Light);
-        if (largeFont)
-        {
-            QFont font = previousFont;
-            font.setPointSizeF(qMax(9.0, font.pointSizeF()) * 1.5);
-            qApp->setFont(font);
-        }
+        AppearanceFixture appearance(dark, largeFont);
         Remote::AboutDialog about;
         auto *navigation = about.findChild<QListWidget *>(u"aboutNavigation"_s);
         auto *pages = about.findChild<QStackedWidget *>(u"aboutPages"_s);
@@ -361,14 +385,6 @@ private slots:
                 <= navigation->viewport()->width());
         }
         about.resize(initialSize);
-        const auto luminance = [](const QColor &color)
-        {
-            const auto linear = [](const double value)
-            {
-                return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
-            };
-            return 0.2126 * linear(color.redF()) + 0.7152 * linear(color.greenF()) + 0.0722 * linear(color.blueF());
-        };
         for (const QTextBrowser *browser : {overview, about.findChild<QTextBrowser *>(u"textBrowserLicense"_s),
                  about.findChild<QTextBrowser *>(u"textBrowserThanks"_s), build})
         {
@@ -657,7 +673,25 @@ private slots:
         const QString original = u"Original English license.\nCopyright <holder> & contributors.\n"_s;
         extracted.append(QJsonObject {{u"licenseId"_s, u"LicenseRef-New-Offline"_s}, {u"extractedText"_s, original}});
         document.insert(u"hasExtractedLicensingInfos"_s, extracted);
-        Remote::LicensePage page(Remote::ReleaseSbom(QJsonDocument(document).toJson()));
+        const Remote::ReleaseSbom sbom(QJsonDocument(document).toJson());
+        const auto component = sbom.component(u"SPDXRef-Package-New"_s);
+        QVERIFY(!component.mapped);
+        QCOMPARE(component.rawName, u"Unmapped <component>"_s);
+        QCOMPARE(component.name, u"Unmapped <component>"_s);
+        QVERIFY(component.group.isEmpty());
+        QVERIFY(component.documents.isEmpty());
+        QCOMPARE(component.licenseConcluded, u"LicenseRef-New-Offline AND MIT"_s);
+        QCOMPARE(component.licenseDeclared, u"LicenseRef-New-Offline OR MIT"_s);
+        QVERIFY(sbom.containsComponent(u"SPDXRef-Package-New"_s));
+        QVERIFY(!sbom.containsComponent(u"SPDXRef-Package-Missing"_s));
+        const auto extractedLicense = sbom.license(u"LicenseRef-New-Offline"_s);
+        QVERIFY(!extractedLicense.mapped);
+        QVERIFY(extractedLicense.hasExtractedText);
+        QCOMPARE(extractedLicense.extractedText, original);
+        QVERIFY(extractedLicense.explanation.isEmpty());
+        QVERIFY(sbom.containsLicense(u"LicenseRef-New-Offline"_s));
+        QVERIFY(!sbom.containsLicense(u"LicenseRef-Missing"_s));
+        Remote::LicensePage page(sbom);
         auto *tree = page.findChild<QTreeWidget *>();
         auto *item = tree->findItems(u"SPDXRef-Package-New"_s, Qt::MatchExactly | Qt::MatchRecursive, 1).first();
         QCOMPARE(item->text(0), u"Unmapped <component>"_s);
@@ -699,24 +733,7 @@ private slots:
         QFETCH(bool, largeFont);
         Remote::Localization localization(*qApp);
         QVERIFY(localization.installSavedLanguage(language));
-        const QFont previousFont = qApp->font();
-        const auto previousStyle = Remote::styleChoice();
-        const auto previousScheme = Remote::colorScheme();
-        const auto restore = qScopeGuard([&]
-        {
-            qApp->setFont(previousFont);
-            Remote::setStyleChoice(previousStyle);
-            Remote::setColorScheme(previousScheme);
-        });
-        Remote::initializeAppearance();
-        Remote::setStyleChoice(Remote::StyleChoice::Fusion);
-        Remote::setColorScheme(dark ? Remote::ColorScheme::Dark : Remote::ColorScheme::Light);
-        if (largeFont)
-        {
-            auto font = previousFont;
-            font.setPointSizeF(qMax(9.0, font.pointSizeF()) * 1.5);
-            qApp->setFont(font);
-        }
+        AppearanceFixture appearance(dark, largeFont);
         const bool chinese = language == u"zh_CN";
         Remote::AboutDialog about;
         about.findChild<QListWidget *>()->setCurrentRow(1);
@@ -1019,6 +1036,10 @@ private slots:
         navigation->setCurrentRow(2);
         categories->setCurrentRow(4);
         const QString index = credits->toPlainText();
+        QFile presentationFile(u":/qbitra/legal/licensepresentation.json"_s);
+        QVERIFY(presentationFile.open(QIODevice::ReadOnly));
+        const auto componentDisplay = QJsonDocument::fromJson(presentationFile.readAll()).object()
+            .value(u"components"_s).toObject();
         QFile file(u":/qbitra/legal/Qbitra.spdx.json"_s);
         QVERIFY(file.open(QIODevice::ReadOnly));
         const auto packages = QJsonDocument::fromJson(file.readAll()).object().value(u"packages"_s).toArray();
@@ -1028,7 +1049,10 @@ private slots:
             const QString id = package.value(u"SPDXID"_s).toString();
             if (id == u"SPDXRef-Package-Qbitra")
                 continue;
-            QVERIFY(index.contains(package.value(u"name"_s).toString()));
+            const QString mappedName = componentDisplay.value(id).toObject().value(u"name"_s).toString();
+            const QString rawName = package.value(u"name"_s).toString();
+            const QString expectedName = mappedName.isEmpty() ? (rawName.isEmpty() ? id : rawName) : mappedName;
+            QVERIFY2(index.contains(expectedName), qPrintable(id));
             QVERIFY(index.contains(package.value(u"licenseConcluded"_s).toString()));
             filter->setText(u"No matching SPDX component"_s);
             navigation->setCurrentRow(2);
@@ -1059,6 +1083,146 @@ private slots:
             QVERIFY(details && details->toPlainText().contains(id));
             QVERIFY(!license->documentReader()->toPlainText().isEmpty());
         }
+    }
+
+    void aboutCreditsThirdPartyLocalized()
+    {
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(u"zh_CN"_s));
+        Remote::AboutDialog about;
+        about.show();
+        auto *navigation = about.findChild<QListWidget *>(u"aboutNavigation"_s);
+        auto *pages = about.findChild<QStackedWidget *>();
+        auto *categories = pages->widget(2)->findChild<QListWidget *>();
+        auto *credits = pages->widget(2)->findChild<QTextBrowser *>();
+        auto *license = about.findChild<Remote::LicensePage *>();
+        auto *tree = license->findChild<QTreeWidget *>();
+        QVERIFY(navigation && pages && categories && credits && license && tree);
+        navigation->setCurrentRow(1);
+        const auto localizedNames = [tree](const QString &id)
+        {
+            const auto matches = tree->findItems(id, Qt::MatchExactly | Qt::MatchRecursive, 1);
+            return matches.isEmpty() ? QString() : matches.first()->text(0);
+        };
+        QCOMPARE(localizedNames(u"SPDXRef-Package-QtBase"_s), u"Qt Base 模块与插件"_s);
+        QCOMPARE(localizedNames(u"SPDXRef-Package-QtTranslations"_s), u"Qt 标准控件翻译"_s);
+        navigation->setCurrentRow(2);
+        categories->setCurrentRow(4);
+        const QString index = credits->toPlainText();
+        for (int group = 0; group < tree->topLevelItemCount(); ++group)
+        {
+            const auto *groupItem = tree->topLevelItem(group);
+            for (int child = 0; child < groupItem->childCount(); ++child)
+            {
+                const auto *item = groupItem->child(child);
+                if (item->text(1) == u"SPDXRef-Package-Qbitra"_s)
+                    continue;
+                QVERIFY2(index.contains(item->text(0)), qPrintable(item->text(0)));
+                QVERIFY2(index.contains(item->text(2)), qPrintable(item->text(2)));
+            }
+        }
+        QVERIFY(index.contains(u"Qt 标准控件翻译"_s));
+        QVERIFY(index.contains(u"保留的 qBittorrent 代码与界面表单"_s));
+        QVERIFY(index.contains(u"Windows 外部必备组件"_s));
+        QVERIFY(!index.contains(u"(qtbase_zh_CN)"_s));
+        QVERIFY(index.contains(u"LGPL-3.0-only"_s));
+        const QString id = u"SPDXRef-Package-QtBase"_s;
+        QTextCursor cursor;
+        for (QTextBlock block = credits->document()->begin(); block.isValid(); block = block.next())
+            for (auto it = block.begin(); !it.atEnd(); ++it)
+                if (it.fragment().charFormat().anchorHref() == u"qbitra:component?spdx="_s + id)
+                {
+                    cursor = QTextCursor(credits->document());
+                    cursor.setPosition(it.fragment().position() + 1);
+                }
+        QVERIFY2(!cursor.isNull(), qPrintable(id));
+        credits->setTextCursor(cursor);
+        credits->ensureCursorVisible();
+        QCoreApplication::processEvents();
+        QSignalSpy clicked(credits, &QTextBrowser::anchorClicked);
+        QTest::mouseClick(credits->viewport(), Qt::LeftButton, Qt::NoModifier, credits->cursorRect(cursor).center());
+        QCOMPARE(clicked.size(), 1);
+        QCOMPARE(pages->currentIndex(), 1);
+        QVERIFY(tree->currentItem() && tree->currentItem()->parent());
+        QCOMPARE(tree->currentItem()->text(1), id);
+        QCOMPARE(tree->currentItem()->text(0), u"Qt Base 模块与插件"_s);
+    }
+
+    void aboutFeedbackCopyModes_data()
+    {
+        QTest::addColumn<QString>("language");
+        QTest::newRow("english") << u"en"_s;
+        QTest::newRow("chinese") << u"zh_CN"_s;
+    }
+
+    void aboutFeedbackCopyModes()
+    {
+        QFETCH(QString, language);
+        Remote::Localization localization(*qApp);
+        QVERIFY(localization.installSavedLanguage(language));
+        bool fail = true;
+        const QString resource = u":/qbitra/legal/AUTHORS"_s;
+        Remote::LegalContentAccess access;
+        access.documentReader = [&](const QString &path) -> Remote::DocumentReadResult
+        {
+            if (fail && path == resource)
+                return {{}, u"Simulated read failure"_s};
+            return Remote::readLegalDocument(path);
+        };
+        access.linkOpener = [](const QUrl &) { return false; };
+        Remote::AboutDialog about(access);
+        about.show();
+        auto *overview = about.findChild<QTextBrowser *>(u"textBrowserAbout"_s);
+        auto *authors = about.findChild<QTextBrowser *>(u"textBrowserThanks"_s);
+        const bool chinese = language == u"zh_CN";
+        const QString pathAction = chinese ? u"复制资源路径"_s : u"Copy resource path"_s;
+        const QString linkAction = chinese ? u"复制链接"_s : u"Copy link"_s;
+        emit overview->anchorClicked(QUrl(u"AUTHORS"_s));
+        QVERIFY(authors->toPlainText().contains(chinese ? u"文档不可用"_s : u"Document unavailable"_s));
+        QPushButton *copy = nullptr;
+        for (auto *button : about.findChildren<QPushButton *>())
+            if (button->text() == pathAction && button->isVisible())
+                copy = button;
+        QVERIFY(copy);
+        QCOMPARE(copy->accessibleName(), pathAction);
+        copy->click();
+        QCOMPARE(QGuiApplication::clipboard()->text(), resource);
+        const QUrl link(u"https://example.org/source?q=1#license"_s);
+        emit authors->anchorClicked(link);
+        QCOMPARE(copy->text(), linkAction);
+        QCOMPARE(copy->accessibleName(), linkAction);
+        QVERIFY(copy->isVisible());
+        copy->click();
+        QCOMPARE(QGuiApplication::clipboard()->text(), link.toString(QUrl::FullyEncoded));
+        emit overview->anchorClicked(QUrl(u"AUTHORS"_s));
+        QCOMPARE(copy->text(), pathAction);
+        copy->click();
+        QCOMPARE(QGuiApplication::clipboard()->text(), resource);
+        fail = false;
+        emit overview->anchorClicked(QUrl(u"AUTHORS"_s));
+        QVERIFY(!copy->isVisible());
+        QVERIFY(!authors->toPlainText().contains(u"Simulated read failure"_s));
+    }
+
+    void aboutNavigationUsesPageIdentity()
+    {
+        Remote::AboutDialog about;
+        auto *pages = about.findChild<QStackedWidget *>();
+        auto *navigation = about.findChild<QListWidget *>(u"aboutNavigation"_s);
+        auto *licenses = about.findChild<QWidget *>(u"licensesPage"_s);
+        auto *credits = about.findChild<QWidget *>(u"creditsPage"_s);
+        auto *overview = about.findChild<QTextBrowser *>(u"textBrowserAbout"_s);
+        QVERIFY(pages && navigation && licenses && credits && overview);
+        // 导航按页面身份定位，不依赖堆栈中的 .ui 排列顺序。
+        pages->removeWidget(licenses);
+        pages->addWidget(licenses);
+        navigation->setCurrentRow(1);
+        QCOMPARE(pages->currentWidget(), licenses);
+        emit overview->anchorClicked(QUrl(u"qbitra:credits/summary"_s));
+        QCOMPARE(pages->currentWidget(), credits);
+        emit overview->anchorClicked(QUrl(u"qbitra:licenses"_s));
+        QCOMPARE(pages->currentWidget(), licenses);
+        QCOMPARE(navigation->currentRow(), 1);
     }
 
     void aboutCreditsCategoryLinksAndAliases()
@@ -1142,24 +1306,7 @@ private slots:
         QFETCH(bool, largeFont);
         Remote::Localization localization(*qApp);
         QVERIFY(localization.installSavedLanguage(language));
-        const QFont previousFont = qApp->font();
-        const auto previousStyle = Remote::styleChoice();
-        const auto previousScheme = Remote::colorScheme();
-        const auto restore = qScopeGuard([&]
-        {
-            qApp->setFont(previousFont);
-            Remote::setStyleChoice(previousStyle);
-            Remote::setColorScheme(previousScheme);
-        });
-        Remote::initializeAppearance();
-        Remote::setStyleChoice(Remote::StyleChoice::Fusion);
-        Remote::setColorScheme(dark ? Remote::ColorScheme::Dark : Remote::ColorScheme::Light);
-        if (largeFont)
-        {
-            QFont font = previousFont;
-            font.setPointSizeF(qMax(9.0, font.pointSizeF()) * 1.5);
-            qApp->setFont(font);
-        }
+        AppearanceFixture appearance(dark, largeFont);
         const bool chinese = language == u"zh_CN";
         Remote::AboutDialog about;
         about.show();
@@ -1197,11 +1344,6 @@ private slots:
         }
         QTest::keyClick(categories, Qt::Key_Tab);
         QTRY_COMPARE(QApplication::focusWidget(), reader);
-        const auto luminance = [](const QColor &color)
-        {
-            const auto linear = [](double value) { return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4); };
-            return 0.2126 * linear(color.redF()) + 0.7152 * linear(color.greenF()) + 0.0722 * linear(color.blueF());
-        };
         for (const bool changedTheme : {false, true})
         {
             if (changedTheme)

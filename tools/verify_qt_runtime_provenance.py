@@ -17,7 +17,10 @@ from pathlib import Path
 import shutil
 import struct
 import subprocess
+import sys
 
+# -I 不加载工作目录；只显式加载受版本控制的同目录工具。
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from collect_qt_notices import read_tag_value
 from verify_runtime_licenses import verify_runtime_files
 

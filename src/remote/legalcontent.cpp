@@ -3,15 +3,25 @@
 
 #include "legalcontent.h"
 
+#include <QCoreApplication>
 #include <QFile>
 #include <QImage>
+#include <QLabel>
+#include <QPushButton>
 #include <QRegularExpression>
 #include <QStringList>
+#include <QTextBrowser>
+#include <QWidget>
 
 using namespace Qt::Literals::StringLiterals;
 
 namespace
 {
+    QString legalText(const char *source)
+    {
+        return QCoreApplication::translate("Remote::LegalContent", source);
+    }
+
     QString canonicalPath(const QString &path)
     {
         if (path == u"NOTICES.txt")
@@ -68,6 +78,88 @@ Remote::DocumentReadResult Remote::readLegalDocument(const QString &resourcePath
     if (file.error() != QFileDevice::NoError)
         return {{}, file.errorString()};
     return {QString::fromUtf8(bytes), {}};
+}
+
+QString Remote::documentUnavailableMessage(const QString &resourcePath, const QString &reason)
+{
+    return legalText("Document unavailable: %1\nReason: %2").arg(resourcePath, reason);
+}
+
+QString Remote::documentCopyActionText(const DocumentCopyMode mode)
+{
+    return legalText((mode == DocumentCopyMode::ResourcePath) ? "Copy resource path" : "Copy link");
+}
+
+Remote::LegalDocumentDisplay Remote::displayLegalDocument(QTextBrowser *browser, const QString &path,
+    const DocumentReader &reader)
+{
+    LegalDocumentDisplay display;
+    display.resourcePath = u":/qbitra/legal/"_s + path;
+    const DocumentReadResult result = reader ? reader(display.resourcePath)
+        : readLegalDocument(display.resourcePath);
+    const QUrl base(u"qrc:/qbitra/legal/"_s + path);
+    browser->document()->setBaseUrl(base);
+    if (!result.error.isEmpty())
+    {
+        display.message = documentUnavailableMessage(display.resourcePath, result.error);
+        browser->setPlainText(display.message);
+    }
+    else
+    {
+        display.available = true;
+        if (path.endsWith(u".html"))
+            browser->setHtml(result.text);
+        else if (path.endsWith(u".md"))
+            browser->setMarkdown(result.text);
+        else
+            browser->setPlainText(result.text);
+    }
+    browser->document()->setBaseUrl(base);
+    return display;
+}
+
+void Remote::LegalDocumentFeedback::attach(QLabel *label, QPushButton *button, QWidget *container)
+{
+    m_label = label;
+    m_button = button;
+    m_container = container;
+}
+
+void Remote::LegalDocumentFeedback::show(const QString &message, const DocumentCopyMode mode)
+{
+    if (!m_label || !m_button)
+        return;
+    const QString action = documentCopyActionText(mode);
+    m_label->setText(message);
+    m_button->setText(action);
+    m_button->setAccessibleName(action);
+    if (m_container)
+    {
+        m_container->show();
+        return;
+    }
+    m_label->show();
+    m_button->show();
+}
+
+void Remote::LegalDocumentFeedback::hide()
+{
+    if (m_container)
+    {
+        m_container->hide();
+        return;
+    }
+    if (m_label)
+        m_label->hide();
+    if (m_button)
+        m_button->hide();
+}
+
+bool Remote::LegalDocumentFeedback::isVisible() const
+{
+    if (m_container)
+        return !m_container->isHidden();
+    return m_label && m_button && !m_label->isHidden() && !m_button->isHidden();
 }
 
 Remote::LegalDocument::LegalDocument(QObject *parent)

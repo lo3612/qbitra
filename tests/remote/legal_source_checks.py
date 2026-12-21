@@ -12,6 +12,7 @@ mutable branch links. No network access is used.
 from collections import Counter
 import importlib.util
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -199,19 +200,16 @@ def translation_key_problems(keys, translations, context_name):
 
 
 def legal_document_sync_problems(source, resources, root):
-    inventories = re.findall(
-        r"\bstatic\s+const\s+QStringList\s+documents\s*\{([^{}]*)\}\s*;", source, re.S)
-    if len(inventories) != 1:
-        return [f"expected one static const QStringList documents, found {len(inventories)}"]
-    inventory = re.sub(r"//[^\n]*|/\*.*?\*/", "", inventories[0], flags=re.S)
-    literal = re.compile(r'u"([^"\n]*)"_s')
-    documents = literal.findall(inventory)
+    documents, issues = load_sbom_tool().parse_legal_whitelist(source)
+    if documents is None:
+        count = issues[0][1] if issues else 0
+        return [f"expected one static const QStringList documents, found {count}"]
     problems = []
-    if literal.sub("", inventory).strip(" \t\r\n,"):
-        problems.append("non-literal legal whitelist entry")
-    for relative, count in sorted(Counter(documents).items()):
-        if count > 1:
-            problems.append(f"duplicate legal whitelist entry: {relative}")
+    for kind, value in issues:
+        if kind == "non-literal":
+            problems.append("non-literal legal whitelist entry")
+        elif kind == "duplicate":
+            problems.append(f"duplicate legal whitelist entry: {value}")
     root = root.resolve()
     qrc_directory = root / "src/remote"
     sources = set()
@@ -410,6 +408,37 @@ class CurrentReleaseDocumentationTest(unittest.TestCase):
                     relative, source + "\nhttps://github.com/lo3612/qbitra-remote"))
 
 
+class IsolatedReleaseToolsTest(unittest.TestCase):
+    def test_deploy_script_is_ascii_with_spdx_headline_and_parses_in_powershell(self):
+        path = ROOT / "tools/deploy-remote.ps1"
+        data = path.read_bytes()
+        self.assertFalse(data.startswith(b"\xef\xbb\xbf"))
+        self.assertTrue(data.startswith(b"# SPDX-FileCopyrightText:"))
+        data.decode("ascii")
+        script = ('$tokens = $null; $errors = $null; '
+                  '[System.Management.Automation.Language.Parser]::ParseFile('
+                  '$env:QBITRA_SCRIPT_UNDER_TEST, [ref]$tokens, [ref]$errors) | Out-Null; '
+                  'if ($errors.Count) { $errors | Out-String | Write-Output; exit 1 }')
+        environment = dict(os.environ, QBITRA_SCRIPT_UNDER_TEST=str(path))
+        result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+                                env=environment, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_deployment_and_packaging_tools_run_in_isolated_mode(self):
+        for name in ("check_release_sbom.py", "check_artwork_notices.py",
+                     "verify_qt_runtime_provenance.py", "verify_runtime_licenses.py", "package_release.py"):
+            with self.subTest(tool=name), tempfile.TemporaryDirectory() as temporary:
+                # 恶意工作目录不能影响标准库或同目录工具的导入。
+                root = Path(temporary)
+                for module in ("json", "collect_qt_notices", "verify_runtime_licenses"):
+                    (root / (module + ".py")).write_text(
+                        'raise RuntimeError("unexpected working-directory import")\n', encoding="utf-8")
+                result = subprocess.run([sys.executable, "-I", str(ROOT / "tools" / name), "--help"],
+                                        cwd=root, capture_output=True, text=True, timeout=30)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("usage:", result.stdout)
+
+
 class AboutLocalizationTest(unittest.TestCase):
     def test_about_sources_have_finished_chinese_translations(self):
         translations = ET.parse(ROOT / "src/remote/translations/qbitra_zh_CN.ts").getroot()
@@ -428,6 +457,9 @@ class AboutLocalizationTest(unittest.TestCase):
         keys = {element.text for element in ui.iter("string")
                 if element.text and element.get("notr") != "true"}
         problems.extend(translation_key_problems(keys, translations, "AboutDialog"))
+        problems.extend(translation_key_problems({
+            "Copy link", "Copy resource path", "Document unavailable: %1\nReason: %2",
+        }, translations, "Remote::LegalContent"))
         self.assertEqual(problems, [])
 
     def test_active_chinese_catalog_has_no_unfinished_or_old_about_tab_wording(self):
@@ -442,6 +474,37 @@ class AboutLocalizationTest(unittest.TestCase):
                 self.assertNotEqual(translation.get("type"), "unfinished", message.findtext("source"))
         for relative in ("src/remote/aboutdialog.cpp", "src/remote/translations/qbitra_zh_CN.ts"):
             self.assertNotIn("WebAPI Support tab", (ROOT / relative).read_text(encoding="utf-8"))
+
+    def test_dead_about_legacy_combo_and_tab_messages_are_removed(self):
+        translations = ET.parse(ROOT / "src/remote/translations/qbitra_zh_CN.ts").getroot()
+        sources = {message.findtext("source") for context in translations.findall("context")
+                   if context.findtext("name") in {"AboutDialog", "Remote::AboutDialog"}
+                   for message in context.findall("message")}
+        for source in (
+            "About",
+            "Remote qBittorrent client",
+            "Copy build information",
+            "License overview",
+            "Qbitra licensing notice (COPYING)",
+            "License document",
+            "Attribution document",
+            "Upstream licensing notice",
+            "Current license index",
+            "License text and links",
+            "Third-party notices",
+            "Qt licenses",
+            "Artwork licenses",
+            "Windows runtime",
+            "Source code and distribution",
+            "GNU GPL 3.0",
+            "GNU GPL 2.0",
+            "Licensing notice",
+            "Current distribution",
+            "Qbitra-authored code",
+            "Upstream and third-party components",
+        ):
+            with self.subTest(source=source):
+                self.assertNotIn(source, sources)
 
     def test_release_summary_is_explicitly_non_legal(self):
         source = (ROOT / "src/remote/releasesbom.cpp").read_text(encoding="utf-8")

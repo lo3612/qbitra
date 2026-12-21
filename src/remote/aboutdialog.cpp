@@ -26,9 +26,6 @@
 #include <QFontMetrics>
 #include <QGuiApplication>
 #include <QIcon>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
 #include <QList>
@@ -141,26 +138,29 @@ Remote::AboutDialog::AboutDialog(QWidget *parent)
 Remote::AboutDialog::AboutDialog(const LegalContentAccess &access, QWidget *parent)
     : QDialog(parent)
     , m_ui {std::make_unique<Ui::AboutDialog>()}
+    , m_sbom {ReleaseSbom::embedded()}
     , m_contentAccess {access}
 {
     initializeLegalResources();
     m_ui->setupUi(this);
     for (auto *browser : findChildren<QTextBrowser *>())
         browser->setDocument(new LegalDocument(browser));
-    auto *feedback = new QWidget(this);
-    auto *feedbackLayout = new QHBoxLayout(feedback);
+    m_feedback = new QWidget(this);
+    auto *feedbackLayout = new QHBoxLayout(m_feedback);
     feedbackLayout->setContentsMargins(0, 0, 0, 0);
-    m_linkFeedback = new QLabel(feedback);
+    m_linkFeedback = new QLabel(m_feedback);
     m_linkFeedback->setTextFormat(Qt::PlainText);
     m_linkFeedback->setWordWrap(true);
     m_linkFeedback->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
     m_linkFeedback->setAccessibleName(tr("Link feedback"));
-    m_copyLink = new QPushButton(tr("Copy link"), feedback);
-    m_copyLink->setAccessibleName(tr("Copy link"));
+    const QString copyLinkText = documentCopyActionText(DocumentCopyMode::Link);
+    m_copyLink = new QPushButton(copyLinkText, m_feedback);
+    m_copyLink->setAccessibleName(copyLinkText);
     feedbackLayout->addWidget(m_linkFeedback, 1);
     feedbackLayout->addWidget(m_copyLink);
-    m_ui->aboutDlgLayout->insertWidget(1, feedback);
-    feedback->hide();
+    m_ui->aboutDlgLayout->insertWidget(1, m_feedback);
+    m_documentFeedback.attach(m_linkFeedback, m_copyLink, m_feedback);
+    m_documentFeedback.hide();
     connect(m_copyLink, &QPushButton::clicked, this, [this]
     {
         QGuiApplication::clipboard()->setText(m_failedLink);
@@ -183,7 +183,7 @@ Remote::AboutDialog::AboutDialog(const LegalContentAccess &access, QWidget *pare
     about->setHtml(u"<p>%1</p><p>%2</p><p>%3</p>"_s.arg(
         tr("Independent desktop client for the qBittorrent WebAPI.").toHtmlEscaped(),
         tr("Qbitra is independently maintained by lo3612 and contributors. It is not an official qBittorrent release and is not endorsed by the qBittorrent project.").toHtmlEscaped(),
-        releaseLicenseSummary())
+        m_sbom.releaseLicenseSummary())
         + u"<p><a href=\"https://github.com/lo3612/qbitra\">%1</a> · "
           u"<a href=\"https://github.com/lo3612/qbitra/issues\">%2</a><br>"
           u"<a href=\"doc/distribution.md\">%3</a> · <a href=\"doc/changelog.md\">%4</a><br>"
@@ -204,19 +204,25 @@ Remote::AboutDialog::AboutDialog(const LegalContentAccess &access, QWidget *pare
     }
     support->setAccessibleName(tr("WebAPI compatibility"));
     m_ui->compatibilityLayout->addWidget(support);
-    connect(m_ui->aboutNavigation, &QListWidget::currentRowChanged, this, [this](const int row)
-    {
-        if ((row < 0) || (row >= m_ui->aboutPages->count()))
-            return;
-        m_ui->aboutPages->setCurrentIndex(row);
-        configureKeyboardNavigation();
-    });
+    const QList<Page> pageOrder {Page::Overview, Page::Licenses, Page::Credits,
+        Page::Compatibility, Page::Build};
     for (int row = 0; row < m_ui->aboutNavigation->count(); ++row)
     {
         auto *item = m_ui->aboutNavigation->item(row);
+        if (row < pageOrder.size())
+            item->setData(Qt::UserRole, QVariant::fromValue(pageWidget(pageOrder.at(row))));
         item->setData(Qt::AccessibleTextRole, item->text());
     }
-    m_ui->aboutNavigation->setCurrentRow(0);
+    connect(m_ui->aboutNavigation, &QListWidget::currentRowChanged, this, [this](const int row)
+    {
+        const auto *item = m_ui->aboutNavigation->item(row);
+        QWidget *page = item ? item->data(Qt::UserRole).value<QWidget *>() : nullptr;
+        if (!page || (m_ui->aboutPages->indexOf(page) < 0))
+            return;
+        m_ui->aboutPages->setCurrentWidget(page);
+        configureKeyboardNavigation();
+    });
+    selectPage(Page::Overview);
 
     auto *credits = m_ui->creditsCategories;
     const QStringList categories {tr("Project authors"), tr("All authors"),
@@ -233,7 +239,7 @@ Remote::AboutDialog::AboutDialog(const LegalContentAccess &access, QWidget *pare
     connect(credits, &QListWidget::currentRowChanged, this, [this] { showCreditsCategory(); });
     credits->setCurrentRow(0);
 
-    m_licensePage = new LicensePage(ReleaseSbom::embedded(), m_contentAccess.documentReader, m_ui->licensesPage);
+    m_licensePage = new LicensePage(m_sbom, m_contentAccess.documentReader, m_ui->licensesPage);
     m_ui->licensesLayout->addWidget(m_licensePage);
 
     connect(m_licensePage, &LicensePage::documentLinkRequested, this, &AboutDialog::openDocumentLink);
@@ -284,37 +290,57 @@ void Remote::AboutDialog::changeEvent(QEvent *event)
     }
 }
 
-QString Remote::AboutDialog::releaseLicenseSummary() const
+QWidget *Remote::AboutDialog::pageWidget(const Page page) const
 {
-    return ReleaseSbom::embedded().releaseLicenseSummary();
+    switch (page)
+    {
+    case Page::Overview:
+        return m_ui->overviewPage;
+    case Page::Licenses:
+        return m_ui->licensesPage;
+    case Page::Credits:
+        return m_ui->creditsPage;
+    case Page::Compatibility:
+        return m_ui->compatibilityPage;
+    case Page::Build:
+        return m_ui->buildPage;
+    }
+    return nullptr;
+}
+
+int Remote::AboutDialog::pageRow(const Page page) const
+{
+    QWidget *target = pageWidget(page);
+    for (int row = 0; row < m_ui->aboutNavigation->count(); ++row)
+        if (m_ui->aboutNavigation->item(row)->data(Qt::UserRole).value<QWidget *>() == target)
+            return row;
+    return -1;
+}
+
+void Remote::AboutDialog::selectPage(const Page page)
+{
+    m_ui->aboutNavigation->setCurrentRow(pageRow(page));
 }
 
 void Remote::AboutDialog::configureKeyboardNavigation()
 {
     QList<QWidget *> controls {m_ui->aboutNavigation};
-    switch (m_ui->aboutPages->currentIndex())
-    {
-    case 0:
+    QWidget *current = m_ui->aboutPages->currentWidget();
+    if (current == m_ui->overviewPage)
         controls.append(m_ui->textBrowserAbout);
-        break;
-    case 1:
+    else if (current == m_ui->licensesPage)
         controls.append(m_licensePage->keyboardControls());
-        break;
-    case 2:
+    else if (current == m_ui->creditsPage)
         controls.append({m_ui->creditsCategories, m_ui->textBrowserThanks});
-        break;
-    case 3:
+    else if (current == m_ui->compatibilityPage)
+    {
         controls.append(m_ui->compatibilityPage->findChild<QLineEdit *>(u"webAPISupportFilter"_s));
         controls.append(m_ui->compatibilityPage->findChild<QTreeWidget *>(u"webAPISupportTable"_s));
         controls.append(m_ui->compatibilityPage->findChild<QTextBrowser *>(u"webAPISupportDetails"_s));
-        break;
-    case 4:
-        controls.append(m_ui->textBrowserBuild);
-        break;
-    default:
-        break;
     }
-    if (!m_copyLink->parentWidget()->isHidden())
+    else if (current == m_ui->buildPage)
+        controls.append(m_ui->textBrowserBuild);
+    if (!m_feedback->isHidden())
         controls.append(m_copyLink);
     controls.append({m_ui->btnCopyVersion, m_ui->btnCopyBuild, m_ui->buttonBox->button(QDialogButtonBox::Close)});
     for (int index = 1; index < controls.size(); ++index)
@@ -476,69 +502,47 @@ void Remote::AboutDialog::showCreditsCategory()
             tr("Read original AUTHORS").toHtmlEscaped());
     else
     {
-        const auto packages = ReleaseSbom::embedded().packages();
+        const auto components = m_sbom.components();
         html = u"<p>%1</p>"_s.arg(tr("Component names and license expressions below come from the release SBOM. Follow a component link for its license and attribution notices.").toHtmlEscaped());
-        for (const auto &value : packages)
+        for (const ReleaseComponent &component : components)
         {
-            const auto package = value.toObject();
-            const QString id = package.value(u"SPDXID"_s).toString();
-            if (id == u"SPDXRef-Package-Qbitra")
+            if (component.id == u"SPDXRef-Package-Qbitra")
                 continue;
-            const QString name = package.value(u"name"_s).toString(id);
-            const QString expression = package.value(u"licenseConcluded"_s).toString();
             html += u"<p><a href=\"qbitra:component?spdx=%1\">%2</a><br>%3</p>"_s.arg(
-                QString::fromLatin1(QUrl::toPercentEncoding(id)).toHtmlEscaped(), name.toHtmlEscaped(), expression.toHtmlEscaped());
+                QString::fromLatin1(QUrl::toPercentEncoding(component.id)).toHtmlEscaped(),
+                component.name.toHtmlEscaped(), component.licenseConcluded.toHtmlEscaped());
         }
-        if (packages.isEmpty())
+        if (components.isEmpty())
             html += u"<p>%1</p>"_s.arg(tr("Release component information unavailable: %1")
                 .arg(u":/qbitra/legal/Qbitra.spdx.json"_s).toHtmlEscaped());
     }
     reader->setHtml(html);
     reader->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/"_s));
     if (m_failedLink.startsWith(u":/qbitra/legal/"))
-        m_linkFeedback->parentWidget()->hide();
+        m_documentFeedback.hide();
     updateLinkColors(reader);
     configureKeyboardNavigation();
 }
 
 void Remote::AboutDialog::showAttributionDocument(QTextBrowser *browser, const QString &path)
 {
-    const QString resource = u":/qbitra/legal/"_s + path;
-    const auto result = m_contentAccess.documentReader ? m_contentAccess.documentReader(resource) : readLegalDocument(resource);
-    browser->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/"_s + path));
-    if (!result.error.isEmpty())
+    const LegalDocumentDisplay display = displayLegalDocument(browser, path, m_contentAccess.documentReader);
+    if (!display.available)
     {
-        const QString message = tr("Document unavailable: %1\nReason: %2").arg(resource, result.error);
-        browser->setPlainText(message);
-        m_failedLink = resource;
-        m_linkFeedback->setText(message);
-        m_copyLink->setText(tr("Copy resource path"));
-        m_copyLink->setAccessibleName(tr("Copy resource path"));
-        m_linkFeedback->parentWidget()->show();
+        m_failedLink = display.resourcePath;
+        m_documentFeedback.show(display.message, DocumentCopyMode::ResourcePath);
         configureKeyboardNavigation();
     }
-    else
-    {
-        if (path.endsWith(u".html"))
-            browser->setHtml(result.text);
-        else if (path.endsWith(u".md"))
-            browser->setMarkdown(result.text);
-        else
-            browser->setPlainText(result.text);
-        if (m_failedLink.startsWith(u":/qbitra/legal/"))
-            m_linkFeedback->parentWidget()->hide();
-    }
-    browser->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/"_s + path));
+    else if (m_failedLink.startsWith(u":/qbitra/legal/"))
+        m_documentFeedback.hide();
     updateLinkColors(browser);
 }
 
 void Remote::AboutDialog::reportLinkError(const QUrl &url)
 {
-    m_copyLink->setText(tr("Copy link"));
-    m_copyLink->setAccessibleName(tr("Copy link"));
     m_failedLink = url.toString(QUrl::FullyEncoded);
-    m_linkFeedback->setText(tr("Unable to open link: %1").arg(url.toDisplayString()));
-    m_linkFeedback->parentWidget()->show();
+    m_documentFeedback.show(tr("Unable to open link: %1").arg(url.toDisplayString()),
+        DocumentCopyMode::Link);
     configureKeyboardNavigation();
 }
 
@@ -563,25 +567,25 @@ void Remote::AboutDialog::openDocumentLink(QTextBrowser *browser, const QUrl &ur
             const QSignalBlocker blocker(m_ui->creditsCategories);
             m_ui->creditsCategories->setCurrentRow(row);
             showCreditsCategory();
-            m_ui->aboutNavigation->setCurrentRow(2);
+            selectPage(Page::Credits);
             return;
         }
     }
     if (url == QUrl(u"qbitra:webapi"_s))
     {
-        m_ui->aboutNavigation->setCurrentRow(3);
+        selectPage(Page::Compatibility);
         return;
     }
     if (url == QUrl(u"qbitra:licenses"_s))
     {
         m_licensePage->resetSelection();
-        m_ui->aboutNavigation->setCurrentRow(1);
+        selectPage(Page::Licenses);
         return;
     }
 
     if (m_licensePage->openComponent(url) || m_licensePage->openLicense(url))
     {
-        m_ui->aboutNavigation->setCurrentRow(1);
+        selectPage(Page::Licenses);
         return;
     }
     const QString path = legalDocumentPath(browser->document()->baseUrl(), url);
@@ -601,11 +605,11 @@ void Remote::AboutDialog::openDocumentLink(QTextBrowser *browser, const QUrl &ur
         const QSignalBlocker blocker(m_ui->creditsCategories);
         m_ui->creditsCategories->setCurrentRow(category);
         target = m_ui->textBrowserThanks;
-        m_ui->aboutNavigation->setCurrentRow(2);
+        selectPage(Page::Credits);
     }
     else
     {
-        m_ui->aboutNavigation->setCurrentRow(1);
+        selectPage(Page::Licenses);
     }
     if (target == m_licensePage->documentReader())
         m_licensePage->showDocument(QUrl(u"qrc:/qbitra/legal/"_s + path));

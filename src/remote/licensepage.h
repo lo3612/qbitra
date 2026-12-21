@@ -9,6 +9,7 @@
 #include "legalcontent.h"
 
 class QLabel;
+class QLineEdit;
 class QPushButton;
 class QTextBrowser;
 class QTreeWidget;
@@ -42,14 +43,15 @@ namespace Remote
         void showUnavailable(const QString &path, const QString &reason);
         QString licenseLink(const QString &id) const;
         ReleaseSbom m_sbom;
-        QJsonObject m_presentation;
         QTextBrowser *m_summary;
         QTextBrowser *m_details;
         QTreeWidget *m_components;
         QTextBrowser *m_reader;
+        QLineEdit *m_filter;
         DocumentReader m_documentReader;
         QLabel *m_documentFeedback;
         QPushButton *m_copyPath;
+        LegalDocumentFeedback m_feedback;
         QString m_resourcePath;
     };
 }

@@ -16,14 +16,6 @@ Original qBittorrent translations and attribution retained. -->
             <translation>关于 Qbitra</translation>
         </message>
         <message>
-            <source>Remote qBittorrent client</source>
-            <translation>qBittorrent 远程客户端</translation>
-        </message>
-        <message>
-            <source>About</source>
-            <translation>关于</translation>
-        </message>
-        <message>
             <source>Authors and Credits</source>
             <translation>作者与致谢</translation>
         </message>
@@ -38,10 +30,6 @@ Original qBittorrent translations and attribution retained. -->
         <message>
             <source>Build Information</source>
             <translation>构建信息</translation>
-        </message>
-        <message>
-            <source>Copy build information</source>
-            <translation>复制构建信息</translation>
         </message>
         <message>
             <source>About categories</source>
@@ -66,10 +54,6 @@ Original qBittorrent translations and attribution retained. -->
         <message>
             <source>Application overview and links</source>
             <translation>应用概览与链接</translation>
-        </message>
-        <message>
-            <source>License text and links</source>
-            <translation>许可文本与链接</translation>
         </message>
         <message>
             <source>Attribution text and links</source>
@@ -2401,34 +2385,12 @@ Use ';' to split multiple entries. Can use wildcard '*'.</source>
             <translation>链接反馈</translation>
         </message>
         <message>
-            <source>Copy link</source>
-            <translation>复制链接</translation>
-        </message>
-        <message>
-            <source>Copy resource path</source>
-            <translation>复制资源路径</translation>
-        </message>
-        <message>
-            <source>Document unavailable: %1
-Reason: %2</source>
-            <translation>文档不可用：%1
-原因：%2</translation>
-        </message>
-        <message>
-            <source>Document unavailable: %1</source>
-            <translation>文档不可用：%1</translation>
-        </message>
-        <message>
             <source>Unknown</source>
             <translation>未知</translation>
         </message>
         <message>
             <source>About Qbitra</source>
             <translation>关于 Qbitra</translation>
-        </message>
-        <message>
-            <source>Downloads and seeding run on your qBittorrent server.</source>
-            <translation>下载与做种在您的 qBittorrent 服务器上运行。</translation>
         </message>
         <message>
             <source>Independent desktop client for the qBittorrent WebAPI.</source>
@@ -2441,10 +2403,6 @@ Reason: %2</source>
         <message>
             <source>Licenses</source>
             <translation>许可证</translation>
-        </message>
-        <message>
-            <source>Attribution document</source>
-            <translation>署名文档</translation>
         </message>
         <message>
             <source>Project authors</source>
@@ -2469,46 +2427,6 @@ Reason: %2</source>
         <message>
             <source>qBittorrent: Christophe Dumez and contributors.</source>
             <translation>qBittorrent：Christophe Dumez 及贡献者。</translation>
-        </message>
-        <message>
-            <source>License document</source>
-            <translation>许可文档</translation>
-        </message>
-        <message>
-            <source>Qbitra licensing notice (COPYING)</source>
-            <translation>Qbitra 许可声明（COPYING）</translation>
-        </message>
-        <message>
-            <source>GNU GPL 3.0</source>
-            <translation>GNU GPL 3.0</translation>
-        </message>
-        <message>
-            <source>GNU GPL 2.0</source>
-            <translation>GNU GPL 2.0</translation>
-        </message>
-        <message>
-            <source>Third-party notices</source>
-            <translation>第三方声明</translation>
-        </message>
-        <message>
-            <source>Qt licenses</source>
-            <translation>Qt 许可证</translation>
-        </message>
-        <message>
-            <source>Qt translations</source>
-            <translation>Qt 翻译</translation>
-        </message>
-        <message>
-            <source>Artwork licenses</source>
-            <translation>图像许可证</translation>
-        </message>
-        <message>
-            <source>Windows runtime</source>
-            <translation>Windows 运行库</translation>
-        </message>
-        <message>
-            <source>Source code and distribution</source>
-            <translation>源码与分发</translation>
         </message>
         <message>
             <source>Qbitra</source>
@@ -2555,72 +2473,12 @@ Reason: %2</source>
             <translation>无法打开链接：%1</translation>
         </message>
         <message>
-            <source>License overview</source>
-            <translation>许可概览</translation>
-        </message>
-        <message>
-            <source>Current distribution</source>
-            <translation>当前组合发行</translation>
-        </message>
-        <message>
-            <source>GNU GPL version 3. The included Qt standard-control translations are licensed under GPL-3.0-only.</source>
-            <translation>采用 GNU GPL 第 3 版。内含的 Qt 标准控件翻译采用 GPL-3.0-only。</translation>
-        </message>
-        <message>
-            <source>Qbitra-authored code</source>
-            <translation>Qbitra 自有代码</translation>
-        </message>
-        <message>
-            <source>GPL-3.0-or-later. This later-version permission does not change third-party license terms.</source>
-            <translation>采用 GPL-3.0-or-later。可选用后续版本的授权不改变第三方组件的许可条款。</translation>
-        </message>
-        <message>
-            <source>Upstream and third-party components</source>
-            <translation>上游与第三方组件</translation>
-        </message>
-        <message>
-            <source>Retained qBittorrent source: GPL-2.0-or-later, with its copyright notices and OpenSSL linking exception preserved; the current distribution uses GPL version 3. Qt shared libraries and plugins select LGPL-3.0-only. Qt translations and artwork retain their own terms.</source>
-            <translation>保留的 qBittorrent 源码采用 GPL-2.0-or-later，并保留其版权声明与 OpenSSL 链接例外；当前组合发行采用 GPL 第 3 版。Qt 共享库与插件选用 LGPL-3.0-only。Qt 翻译及图像素材保留各自条款。</translation>
-        </message>
-        <message>
-            <source>You may redistribute and modify this software under the applicable license terms. It is provided without warranty.</source>
-            <translation>您可以依照适用许可条款再分发和修改本软件。本软件不提供担保。</translation>
-        </message>
-        <message>
-            <source>Licensing notice</source>
-            <translation>许可声明</translation>
-        </message>
-        <message>
             <source>Build metadata is captured at CMake configuration time. A modified source tree includes changes beyond the source revision; unknown means the source state could not be determined. The version alone does not identify a release source snapshot.</source>
             <translation>构建元数据记录于 CMake 配置时。源码树若有修改，实际内容还包含基准提交之外的变更；unknown 表示无法确定源码状态。单凭版本号不能确定发行版的源码快照。</translation>
         </message>
         <message>
-            <source>Upstream licensing notice</source>
-            <translation>上游许可声明</translation>
-        </message>
-        <message>
-            <source>Current license index</source>
-            <translation>当前许可索引</translation>
-        </message>
-        <message>
-            <source>Qt source and license records</source>
-            <translation>Qt 源码与许可记录</translation>
-        </message>
-        <message>
-            <source>Artwork source and license records</source>
-            <translation>图像来源与许可记录</translation>
-        </message>
-        <message>
-            <source>Manage remote transfers, content, trackers, search, RSS and server settings from a native Qt interface. Available actions depend on the server API, permissions and configuration.</source>
-            <translation>通过 Qt 原生界面管理远程传输、内容、Tracker、搜索、RSS 和服务端设置。可执行的操作取决于服务端 API、权限及配置。</translation>
-        </message>
-        <message>
             <source>Stable adaptation reference</source>
             <translation>稳定适配参考</translation>
-        </message>
-        <message>
-            <source>qBittorrent %1 / WebAPI %2</source>
-            <translation>qBittorrent %1 / WebAPI %2</translation>
         </message>
         <message>
             <source>Adapted feature by feature; this is not a full merge of the upstream release or a claim that every WebAPI endpoint is implemented.</source>
@@ -2637,14 +2495,6 @@ Reason: %2</source>
         <message>
             <source>Qbitra is independently maintained by lo3612 and contributors. It is not an official qBittorrent release and is not endorsed by the qBittorrent project.</source>
             <translation>Qbitra 由 lo3612 和贡献者独立维护，并非 qBittorrent 官方发行版，也未获 qBittorrent 项目背书。</translation>
-        </message>
-        <message>
-            <source>Current distribution: GNU GPL version 3, without warranty. Qbitra-authored code is GPL-3.0-or-later; upstream and third-party components retain their own terms. See Licenses for the complete notices and source-delivery information.</source>
-            <translation>当前组合发行采用 GNU GPL 第 3 版，不提供担保。Qbitra 自有代码采用 GPL-3.0-or-later；上游与第三方组件保留各自条款。完整声明及源码获取方式请参阅“许可证”。</translation>
-        </message>
-        <message>
-            <source>Upstream reference and compatibility notes</source>
-            <translation>上游参考与兼容性说明</translation>
         </message>
         <message>
             <source>Project source</source>
@@ -12706,18 +12556,8 @@ The request may have changed server settings. Your input is preserved. Reload be
             <translation>没有可用的映射文档或提取的许可文本。</translation>
         </message>
         <message>
-            <source>Copy resource path</source>
-            <translation>复制资源路径</translation>
-        </message>
-        <message>
             <source>Document availability</source>
             <translation>文档可用性</translation>
-        </message>
-        <message>
-            <source>Document unavailable: %1
-Reason: %2</source>
-            <translation>文档不可用：%1
-原因：%2</translation>
         </message>
         <message>
             <source>Qbitra</source>
@@ -12960,10 +12800,6 @@ Reason: %2</source>
             <translation>全文：%1</translation>
         </message>
         <message>
-            <source>Document unavailable: %1</source>
-            <translation>文档不可用：%1</translation>
-        </message>
-        <message>
             <source>No license assertion is made; consult the source information.</source>
             <translation>未作出任何许可断言；请参阅来源信息。</translation>
         </message>
@@ -12983,9 +12819,22 @@ Reason: %2</source>
             <source>All license documents</source>
             <translation>全部许可证文档</translation>
         </message>
+    </context>
+    <context>
+        <name>Remote::LegalContent</name>
         <message>
-            <source>Informal summary only; the original English legal text takes precedence.</source>
-            <translation>仅为非正式摘要；以原始英文法律文本为准。</translation>
+            <source>Copy link</source>
+            <translation>复制链接</translation>
+        </message>
+        <message>
+            <source>Copy resource path</source>
+            <translation>复制资源路径</translation>
+        </message>
+        <message>
+            <source>Document unavailable: %1
+Reason: %2</source>
+            <translation>文档不可用：%1
+原因：%2</translation>
         </message>
     </context>
 </TS>

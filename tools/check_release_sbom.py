@@ -16,6 +16,7 @@ LICENSES/LicenseRef-Qt-Commercial.txt 中，不能以未选择为由豁免。
 """
 
 import argparse
+from collections import Counter
 import hashlib
 import json
 from pathlib import Path
@@ -961,6 +962,29 @@ def _validate_reuse(root, package_by_id, problems):
                     f"does not match REUSE record {license_id!r} for {relative}")
 
 
+def parse_legal_whitelist(source):
+    """Return (documents, issues) for legalcontent.cpp's explicit whitelist.
+
+    issues contains ("inventory-count", n), ("non-literal", None) or
+    ("duplicate", name) tuples; documents is None when the single explicit
+    inventory declaration is missing.
+    """
+    inventories = re.findall(
+        r"\bstatic\s+const\s+QStringList\s+documents\s*\{([^{}]*)\}\s*;", source, re.S)
+    if len(inventories) != 1:
+        return None, [("inventory-count", len(inventories))]
+    inventory = re.sub(r"//[^\n]*|/\*.*?\*/", "", inventories[0], flags=re.S)
+    literal = re.compile(r'u"([^"\n]*)"_s')
+    documents = literal.findall(inventory)
+    issues = []
+    if literal.sub("", inventory).strip(" \t\r\n,"):
+        issues.append(("non-literal", None))
+    for name, count in sorted(Counter(documents).items()):
+        if count > 1:
+            issues.append(("duplicate", name))
+    return documents, issues
+
+
 def _validate_resources(root, document, problems):
     relative = "src/remote/qbitra_legal.qrc"
     path = root / relative
@@ -1000,17 +1024,13 @@ def _validate_resources(root, document, problems):
     except (OSError, UnicodeError) as error:
         problems.append(f"{legal_path}: cannot read legal whitelist: {error}")
         return
-    inventories = re.findall(
-        r"\bstatic\s+const\s+QStringList\s+documents\s*\{([^{}]*)\}\s*;", source, re.S)
-    if len(inventories) != 1:
+    documents, issues = parse_legal_whitelist(source)
+    if documents is None:
         problems.append("legalcontent.cpp: expected one explicit legal whitelist")
         return
-    inventory = re.sub(r"//[^\n]*|/\*.*?\*/", "", inventories[0], flags=re.S)
-    literal = re.compile(r'u"([^"\n]*)"_s')
-    documents = literal.findall(inventory)
-    if literal.sub("", inventory).strip(" \t\r\n,"):
+    if any(kind == "non-literal" for kind, _ in issues):
         problems.append("legalcontent.cpp: non-literal legal whitelist entry")
-    if len(documents) != len(set(documents)):
+    if any(kind == "duplicate" for kind, _ in issues):
         problems.append("legalcontent.cpp: duplicate legal whitelist entry")
     expected = set(documents)
     for name in sorted(expected):

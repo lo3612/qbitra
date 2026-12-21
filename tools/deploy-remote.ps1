@@ -1,4 +1,4 @@
-﻿# SPDX-FileCopyrightText: Copyright (C) 2026 lo3612
+# SPDX-FileCopyrightText: Copyright (C) 2026 lo3612
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 lo3612
 
@@ -12,7 +12,7 @@ param(
 # Deploy the Windows runtime, shared resources and notices.
 $ErrorActionPreference = 'Stop'
 $projectDirectory = Split-Path -Parent $PSScriptRoot
-# 在检查运行库或写入部署目录之前校验权威 SBOM、映射和完整内嵌资源。
+# Validate the authoritative SBOM, mapping and embedded resources before runtime checks or writes.
 & python -I (Join-Path $projectDirectory 'tools/check_release_sbom.py') --root $projectDirectory
 if ($LASTEXITCODE) { throw 'Release SBOM or embedded legal resources are inconsistent.' }
 if (!$BuildDirectory) {
@@ -74,7 +74,7 @@ Set-Content -LiteralPath (Join-Path $targetDirectory 'qt.conf') -Encoding ascii 
 & python -I (Join-Path $projectDirectory 'tools/check_artwork_notices.py')
 if ($LASTEXITCODE) { throw 'The artwork inputs differ from their license records.' }
 
-# 规范相对路径同时用于离线导航与部署；构建校验器核对完整清单。
+# Canonical relative paths are used by offline navigation and deployment; the build validator checks the full inventory.
 $legalDocuments = @(
     'AUTHORS', 'COPYING', 'COPYING.GPLv2', 'COPYING.GPLv3',
     'THIRD_PARTY_NOTICES.md', 'Qbitra.spdx.json', 'README.md',

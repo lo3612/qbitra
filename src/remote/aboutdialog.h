@@ -17,6 +17,7 @@
 #include <QDialog>
 
 #include "legalcontent.h"
+#include "releasesbom.h"
 
 class QLabel;
 class QPushButton;
@@ -52,8 +53,19 @@ namespace Remote
         void changeEvent(QEvent *event) override;
 
     private:
+        enum class Page
+        {
+            Overview,
+            Licenses,
+            Credits,
+            Compatibility,
+            Build
+        };
+
         QString buildInformation() const;
-        QString releaseLicenseSummary() const;
+        QWidget *pageWidget(Page page) const;
+        int pageRow(Page page) const;
+        void selectPage(Page page);
         void configureKeyboardNavigation();
         void updateWindowConstraints(bool initial = false);
         void copyVersionsToClipboard() const;
@@ -63,9 +75,12 @@ namespace Remote
         void showAttributionDocument(QTextBrowser *browser, const QString &path);
 
         std::unique_ptr<Ui::AboutDialog> m_ui;
+        ReleaseSbom m_sbom;
         LicensePage *m_licensePage = nullptr;
+        QWidget *m_feedback = nullptr;
         QLabel *m_linkFeedback = nullptr;
         QPushButton *m_copyLink = nullptr;
+        LegalDocumentFeedback m_documentFeedback;
         QString m_failedLink;
         LegalContentAccess m_contentAccess;
     };
