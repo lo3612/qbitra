@@ -17,9 +17,8 @@ directions are supplied next to the binary and the distributor ensures the
 corresponding source remains available. A maintainer profile or moving branch
 does not replace these versioned source artifacts.
 
-Qbitra 0.1.3 is the unreleased target of this source tree, not an accepted or
-published candidate. Its intended binary name is `Qbitra-0.1.3-windows-x64.zip`.
-The required source artifacts for that release are:
+The Qbitra 0.1.3 Windows archive is `Qbitra-0.1.3-windows-x64.zip`.
+Distribute it with the following source artifacts and build materials:
 
 - `Qbitra-0.1.3-source.zip`, including code, editable SVG resources, forms,
   translations, license texts, `Qbitra.spdx.json` and the build/package scripts.

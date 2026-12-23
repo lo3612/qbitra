@@ -2,7 +2,7 @@
 
 ## Source and version
 
-Qbitra 0.1.3 (unreleased target) keeps two distinct upstream records:
+Qbitra 0.1.3 keeps two distinct upstream records:
 
 - Historical source import: qBittorrent **5.3.0**, commit
   `9213075dd5f7b352208361c6a84c1c115efc898e`.
@@ -12,9 +12,8 @@ Qbitra 0.1.3 (unreleased target) keeps two distinct upstream records:
   `f3cfbccd42dc07e7aa174b525f6d6dfd2d0595a0`.
 
 The reference guides selective remote-client adaptations; it neither replaces
-the historical import nor means the full release was merged. Use
-`Qbitra-0.1.3-source.zip` as the intended corresponding-source artifact name;
-its publication and release acceptance are not established by this document.
+the historical import nor means the full release was merged. Name the matching
+corresponding-source archive `Qbitra-0.1.3-source.zip`.
 
 `CMakeLists.txt` defines the Qbitra version and `QBITRA_VERSION_SUFFIX`. These
 supply the application version, Windows resources and generated

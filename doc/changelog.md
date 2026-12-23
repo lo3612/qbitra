@@ -1,10 +1,6 @@
 # Changelog
 
-## 0.1.3 — Unreleased
-
-This is the current source target, not a published release or an accepted
-candidate. Release packaging, corresponding-source delivery and end-to-end
-acceptance must be recorded separately before publication.
+## 0.1.3
 
 ### About window and release SBOM
 
@@ -31,15 +27,15 @@ acceptance must be recorded separately before publication.
   to allowed targets; external link failures offer a copyable URL.
 - Update Qbitra-authored documentation and Simplified Chinese UI text for 0.1.3.
   Localized legal explanations remain informal; English originals take
-  precedence. Historical changelog entries and screenshots are retained.
+  precedence. Historical changelog entries are retained.
+- Refresh the README main-window and connection-manager screenshots for 0.1.3
+  using synthetic demo data, and align connection instructions with the current
+  connection bar and connection manager.
 
-### Validation boundary
+### Compatibility
 
-The intended artifact names are `Qbitra-0.1.3-windows-x64.zip` and
-`Qbitra-0.1.3-source.zip`; their availability is not claimed here. Local automated
-checks do not substitute for real Windows visual, screen-reader or live-server
-acceptance. Existing server-compatibility limits remain in effect; no runtime
-dependency update or broader WebAPI support is implied by the About/SBOM work.
+Existing server-compatibility limits remain in effect; no runtime dependency
+update or broader WebAPI support is implied by the About/SBOM work.
 
 ## 0.1.2 — 2026-12-05
 

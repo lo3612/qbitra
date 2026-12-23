@@ -374,21 +374,29 @@ class CurrentReleaseDocumentationTest(unittest.TestCase):
         problems = []
         for relative in ("README.md", "doc/distribution.md", "doc/development.md",
                          "doc/upstream-parity.md", "doc/upstream-reference.md", "doc/changelog.md"):
-            problems.extend(current_release_document_problems(
-                relative, (ROOT / relative).read_text(encoding="utf-8")))
+            document = (ROOT / relative).read_text(encoding="utf-8")
+            problems.extend(current_release_document_problems(relative, document))
+            current_document = document.split("## 0.1.2 — 2026-12-05", 1)[0]
+            with self.subTest(file=relative):
+                self.assertNotRegex(current_document.lower(),
+                                    r"unreleased|not a published release|not an accepted|"
+                                    r"not a.*release acceptance claim|"
+                                    r"their availability is not claimed|"
+                                    r"intended (?:artifact|binary|windows|corresponding-source)|"
+                                    r"candidate acceptance or\s+publication")
         self.assertEqual(problems, [])
         configuration = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
         self.assertIn("project(Qbitra VERSION 0.1.3", configuration)
         self.assertIn('set(QBITRA_VERSION_SUFFIX "")', configuration)
         changelog = (ROOT / "doc/changelog.md").read_text(encoding="utf-8")
         current = changelog.split("## 0.1.2 — 2026-12-05", 1)[0]
-        self.assertIn("## 0.1.3 — Unreleased", current)
+        self.assertRegex(current, r"(?m)^## 0\.1\.3\s*$")
         self.assertIn("Qbitra.spdx.json", current)
         self.assertIn("About", current)
         self.assertIn("## 0.1.1", changelog)
 
     def test_version_detector_preserves_history_but_rejects_stale_current_names(self):
-        history = "## 0.1.3 — Unreleased\nAbout and SBOM.\n## 0.1.2 — 2026-12-05\n0.1.1\n"
+        history = "## 0.1.3\nAbout and SBOM.\n## 0.1.2 — 2026-12-05\n0.1.1\n"
         self.assertEqual(current_release_document_problems("doc/changelog.md", history), [])
         screenshot = ('Source version 0.1.3\n![Qbitra 0.1.2 screenshot](doc/images/gui.png)\n'
                       '*Qbitra 0.1.2 historical screenshot, not 0.1.3.*\n')

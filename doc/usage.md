@@ -6,10 +6,13 @@ Enable Web UI on your qBittorrent server and check that you can sign in through
 a browser. In Qbitra, enter the host, port, HTTPS setting and WebUI path
 separately. Use the server's username and password, or an API key when supported.
 
-Right-click a saved connection to edit it, set it as the default or delete it.
-Use the main window's connection bar to switch servers or return to the
-connection manager. Save paths, watched folders and torrent creation refer to
-the server. Interface preferences are local to Qbitra.
+Use **More actions** or right-click a saved connection to edit it, set it as the
+default or delete it. Click the connection name in the main window's connection
+bar to open its panel, then choose **Manage connections…** to open the manager.
+Use **Switch…** to choose another saved server. If the connection bar is hidden,
+choose **File → Connection** to open the same panel. Save paths, watched folders
+and torrent creation refer to the server. Interface preferences are local to
+Qbitra.
 
 ## Adding torrents
 
@@ -38,11 +41,14 @@ Open **Tools → Options → Appearance** to select the language and appearance.
 Number and date format can follow the system locale or the interface language;
 the latter uses the language currently loaded and Latin digits. The choice
 applies to displayed values and to numbers and dates entered in spin boxes and
-date fields. Language changes require a restart. The selection is saved immediately, while the interface and
-its number and date formats both change after restarting. Saving unrelated
-options never changes formatting to a language pack that failed to load. Finish
-open add dialogs and local downloads before restarting. Additional compiled
-`qbitra_<locale>.qm` catalogs belong in the `translations` directory beside the
+date fields. Choose **Apply** or **OK** to save a language selection, then restart
+Qbitra to apply it. With **Interface language** selected for number and date
+format, formatting follows the language actually loaded after the restart;
+**System locale** formatting is independent of the interface language. Changing
+the format mode itself takes effect when saved, without a restart. Saving
+unrelated options never changes formatting to a language pack that failed to
+load. Finish open add dialogs and local downloads before restarting. Additional
+compiled `qbitra_<locale>.qm` catalogs belong in the `translations` directory beside the
 executable; `qtbase_<locale>.qm` translates Qt's standard dialogs.
 
 **Customize UI Theme** edits light and dark colors and icons. Unset palette

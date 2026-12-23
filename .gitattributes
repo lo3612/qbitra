@@ -6,3 +6,5 @@ core.eol=lf
 *.qm binary
 *.zip binary
 
+third_party/qt/config_qtbase.opt.txt -text
+third_party/qt/config_qtbase.summary.txt -text

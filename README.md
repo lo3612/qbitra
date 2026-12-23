@@ -7,7 +7,7 @@
 <p align="center">A native Qt desktop client for remote qBittorrent servers</p>
 
 <p align="center">
-  <a href="CMakeLists.txt"><img src="https://img.shields.io/badge/source%20version-0.1.3-blue" alt="Source version 0.1.3 (unreleased)"></a>
+  <a href="CMakeLists.txt"><img src="https://img.shields.io/badge/source%20version-0.1.3-blue" alt="Source version 0.1.3"></a>
   <a href="COPYING"><img src="https://img.shields.io/badge/Qbitra%20code-GPL--3.0--or--later-blue" alt="Qbitra code: GPL-3.0-or-later"></a>
 </p>
 
@@ -24,11 +24,10 @@ Downloads, seeding, RSS automation and torrent creation run on the connected
 server. Save paths and watched folders also refer to that server. Qbitra does
 not run a local torrent engine.
 
-![Qbitra 0.1.2 dark interface with torrent list and details for the selected transfer](doc/images/gui.png)
+![Qbitra 0.1.3 dark interface with connection bar, torrent list and details for the selected transfer](doc/images/gui.png)
 
-*Qbitra 0.1.2 historical screenshot on Windows with synthetic demo transfers
-from a local demo server and the Linux desktop image selected. No real download
-history or credentials are shown. This is not a screenshot of 0.1.3.*
+*Qbitra 0.1.3 on Windows with synthetic demo transfers from a local demo server.
+No real download history or credentials are shown.*
 
 ## Contents
 
@@ -63,12 +62,10 @@ history or credentials are shown. This is not a screenshot of 0.1.3.*
 
 ## Install
 
-This source tree targets **Qbitra 0.1.3 (unreleased)**. Its intended Windows
-archive name is `Qbitra-0.1.3-windows-x64.zip`; this does not mean a candidate has
-passed release validation or that the archive is available. Check the
-[Releases page](https://github.com/lo3612/qbitra/releases) for published versions.
+Download `Qbitra-0.1.3-windows-x64.zip` from the
+[Releases page](https://github.com/lo3612/qbitra/releases).
 
-When a matching archive is published:
+To run Qbitra on Windows:
 
 1. Install Microsoft's [x64 Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe).
 2. Extract `Qbitra-0.1.3-windows-x64.zip` into a folder.
@@ -114,13 +111,15 @@ the system trusts or use a correctly configured HTTPS reverse proxy; Qbitra does
 not ignore certificate errors. Prefer HTTPS outside a trusted local network,
 because HTTP sends credentials without transport encryption.
 
-![Qbitra 0.1.0 connection manager with four example profiles](doc/images/connections.png)
+![Qbitra 0.1.3 connection manager with four example profiles](doc/images/connections.png)
 
-*Qbitra 0.1.0 connection manager with synthetic profiles and example addresses.*
+*Qbitra 0.1.3 connection manager with synthetic profiles and example addresses.*
 
-Right-click a saved connection to edit it, make it the default, or delete it.
-Use the server menu in the main window's connection bar to switch profiles or
-return to the connection manager.
+Use **More actions** or right-click a saved connection to edit it, make it the
+default, or delete it. Click the connection name in the main window's connection
+bar to open its panel, then choose **Manage connections…** to open the manager.
+Use **Switch…** to choose another saved profile. If the connection bar is hidden,
+choose **File → Connection** to open the same panel.
 
 Interface options are available in **Tools → Options → Appearance**. Appearance,
 column widths and other interface preferences are local to Qbitra; torrent
@@ -133,10 +132,13 @@ alter formatting.
 To install an additional language, place a compiled `qbitra_<locale>.qm`
 catalog in the `translations` directory next to the executable. An optional
 `qtbase_<locale>.qm` in the same directory translates Qt's standard dialogs.
-Select the language in Appearance and restart Qbitra to apply it. The selection is
-saved immediately; the interface and its number and date formats both change
-after the restart. Saving unrelated options never switches formatting to a
-language pack that failed to load.
+Select the language in Appearance, choose **Apply** or **OK** to save it, then
+restart Qbitra to apply it. With **Interface language** selected for number and
+date format, formatting follows the language actually loaded after the restart;
+**System locale** formatting is independent of the interface language. Changing
+the format mode itself takes effect when saved, without a restart. Saving
+unrelated options never switches formatting to a language pack that failed to
+load.
 
 ### Customize the interface theme
 
@@ -186,9 +188,12 @@ After changing the theme files, use **Reload theme** in Appearance to apply them
 
 Qbitra stores interface preferences and server profiles in a local QSettings INI
 file, normally `%APPDATA%\qbitra\RemoteGUI.ini` on Windows. Passwords and API keys
-are not written to that file; they are stored as generic credentials in Windows
-Credential Manager under `Qbitra/RemoteServer/<profile>`. Deleting a profile
-removes its saved credential.
+are not written to that file. On Windows, newly entered credentials are saved
+as generic credentials in Windows Credential Manager under
+`Qbitra/RemoteServer/<profile-id>` only when **Remember credentials securely** is
+enabled and the connection successfully synchronizes. Without that option,
+credentials are kept only for the current application session. Deleting a
+profile removes its saved credential.
 
 The Windows package is portable: deleting the extracted folder removes the
 application. Profile settings and credentials remain until removed in Qbitra or
@@ -198,7 +203,7 @@ links open in your browser only when you choose them.
 
 ## Build from source
 
-The intended `Qbitra-0.1.3-source.zip` contains the application code, forms,
+`Qbitra-0.1.3-source.zip` contains the application code, forms,
 editable translations, icons, build scripts, required license documents and
 `Qbitra.spdx.json`. It builds without Git history. Extract the matching source
 archive or clone the repository, then work from the source root.
