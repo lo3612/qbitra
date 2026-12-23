@@ -10,6 +10,7 @@ mutable branch links. No network access is used.
 """
 
 from collections import Counter
+import hashlib
 import importlib.util
 import json
 import os
@@ -475,6 +476,316 @@ class IsolatedReleaseToolsTest(unittest.TestCase):
                                         cwd=root, capture_output=True, text=True, timeout=30)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn("usage:", result.stdout)
+
+
+@unittest.skipUnless(sys.platform == "win32", "Windows deployment script")
+class DeployRuntimeModesTest(unittest.TestCase):
+    """Exercise deploy-remote.ps1 modes through its CLI and temporary fixtures."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.temporary = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.temporary.cleanup)
+        cls.workspace = Path(cls.temporary.name)
+        cls.root = cls.workspace / "project"
+        cls.root.mkdir()
+        for directory in ("LICENSES", "cmake", "doc", "src", "third_party", "tools"):
+            shutil.copytree(ROOT / directory, cls.root / directory,
+                            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        for path in ROOT.iterdir():
+            if path.is_file() and path.name != ".git":
+                shutil.copy2(path, cls.root / path.name)
+
+        cls.runtime_bytes = {}
+        manifest_path = cls.root / "third_party/qt/qt-runtime-manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        for entry in manifest["runtime"]:
+            content = ("fixture reviewed runtime " + entry["path"] + "\n").encode("utf-8")
+            cls.runtime_bytes[entry["path"]] = content
+            entry["sha256"] = hashlib.sha256(content).hexdigest()
+            entry["installed_sha256"] = entry["sha256"]
+        manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        manifest_path.write_bytes(manifest_bytes)
+        delivery_path = cls.root / "third_party/qt/source-delivery.json"
+        delivery = json.loads(delivery_path.read_text(encoding="utf-8"))
+        delivery["runtime_manifest_sha256"] = hashlib.sha256(manifest_bytes).hexdigest()
+        delivery_path.write_text(json.dumps(delivery, ensure_ascii=False, indent=2) + "\n",
+                                 encoding="utf-8", newline="\n")
+
+        cls.reviewed = cls.workspace / "reviewed-runtime"
+        for relative, content in cls.runtime_bytes.items():
+            path = cls.reviewed / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+        (cls.reviewed / "Qbitra.exe").write_bytes(b"stale reviewed executable\n")
+        (cls.reviewed / "build-info.json").write_text('{"version":"stale"}\n', encoding="utf-8")
+        (cls.reviewed / "package-manifest.json").write_text('{"files":[]}\n', encoding="utf-8")
+        (cls.reviewed / "unrelated.txt").write_text("must not be copied\n", encoding="utf-8")
+        (cls.reviewed / "doc").mkdir()
+        (cls.reviewed / "doc/usage.md").write_text("stale usage document\n", encoding="utf-8")
+
+        cls.success_executable = cls.workspace / "fixture-success.exe"
+        cls.failing_executable = cls.workspace / "fixture-failure.exe"
+        for output, exit_code in ((cls.success_executable, 0), (cls.failing_executable, 1)):
+            source = cls.workspace / (output.stem + ".cs")
+            source.write_text(
+                "using System.Reflection;\n"
+                "[assembly: AssemblyVersion(\"1.2.3.4\")]\n"
+                "[assembly: AssemblyFileVersion(\"1.2.3.4\")]\n"
+                "public class Program { public static int Main(string[] args) { return "
+                + str(exit_code) + "; } }\n", encoding="utf-8")
+            result = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                 "Add-Type -Path $env:QBITRA_FIXTURE_SOURCE -OutputAssembly "
+                 "$env:QBITRA_FIXTURE_OUTPUT -OutputType ConsoleApplication"],
+                env=dict(os.environ, QBITRA_FIXTURE_SOURCE=str(source),
+                         QBITRA_FIXTURE_OUTPUT=str(output)),
+                capture_output=True, text=True, timeout=60)
+            if result.returncode:
+                raise AssertionError(result.stdout + result.stderr)
+        cls.versions = {}
+
+    def product_version(self, executable):
+        key = str(executable)
+        if key not in self.versions:
+            script = "(Get-Item -LiteralPath $env:QBITRA_TEST_FILE).VersionInfo.ProductVersion"
+            result = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+                env=dict(os.environ, QBITRA_TEST_FILE=key),
+                capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.versions[key] = result.stdout.strip()
+        return self.versions[key]
+
+    def make_build(self, directory, executable=None):
+        if executable is None:
+            executable = self.success_executable
+        build = Path(directory) / "build"
+        (build / "src/remote").mkdir(parents=True)
+        copied_executable = build / "src/remote/Qbitra.exe"
+        shutil.copy2(executable, copied_executable)
+        info = {
+            "project": "Qbitra",
+            "version": self.product_version(copied_executable),
+            "upstreamBaseline": "fixture-baseline",
+            "sourceRevision": "fixture-revision",
+            "sourceDirty": "false",
+        }
+        (build / "build-info.json").write_text(
+            json.dumps(info, indent=2) + "\n", encoding="utf-8", newline="\n")
+        return build, info
+
+    def make_sdk(self, directory):
+        sdk = Path(directory) / "sdk"
+        (sdk / "bin").mkdir(parents=True)
+        shutil.copy2(self.success_executable, sdk / "bin/windeployqt.exe")
+        for relative in ("bin/Qt6Svg.dll", "plugins/iconengines/qsvgicon.dll",
+                         "plugins/imageformats/qsvg.dll"):
+            path = sdk / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"fixture sdk svg\n")
+        return sdk
+
+    def run_deploy(self, *arguments):
+        environment = dict(os.environ)
+        environment["PATH"] = str(Path(sys.executable).resolve().parent) + os.pathsep + environment.get("PATH", "")
+        return subprocess.run([
+            "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+            "-File", str(self.root / "tools/deploy-remote.ps1"),
+            *[str(argument) for argument in arguments],
+        ], env=environment, capture_output=True, text=True, timeout=180,
+            stdin=subprocess.DEVNULL)
+
+    def assert_manifest_matches_tree(self, target):
+        files = {path.relative_to(target).as_posix() for path in target.rglob("*") if path.is_file()}
+        manifest = json.loads((target / "package-manifest.json").read_text(encoding="utf-8-sig"))
+        listed = {entry["path"]: entry["sha256"] for entry in manifest["files"]}
+        self.assertEqual(set(listed), files - {"package-manifest.json"})
+        self.assertEqual(len(listed), len(manifest["files"]))
+        for relative, sha256 in listed.items():
+            self.assertEqual(hashlib.sha256((target / relative).read_bytes()).hexdigest(), sha256, relative)
+        return files, manifest
+
+    def test_reviewed_mode_reuses_reviewed_runtime_and_current_documents(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            build, info = self.make_build(temporary)
+            target = Path(temporary) / "target"
+            missing_sdk = Path(temporary) / "no-sdk"
+            result = self.run_deploy(
+                "-QtRoot", missing_sdk, "-SvgRoot", missing_sdk, "-BuildDirectory", build,
+                "-DestinationDirectory", target, "-ReviewedRuntimeDirectory", self.reviewed)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            files, manifest = self.assert_manifest_matches_tree(target)
+            self.assertNotIn("dev-only.json", files)
+            self.assertEqual(manifest["version"], info["version"])
+            self.assertEqual(manifest["build"], info)
+            self.assertEqual({name for name in files if name.lower().endswith(".dll")}, set(self.runtime_bytes))
+            for relative, content in self.runtime_bytes.items():
+                self.assertEqual((target / relative).read_bytes(), content, relative)
+            self.assertEqual((target / "Qbitra.exe").read_bytes(), (build / "src/remote/Qbitra.exe").read_bytes())
+            self.assertEqual(json.loads((target / "build-info.json").read_text(encoding="utf-8-sig"))["version"], info["version"])
+            self.assertNotIn("unrelated.txt", files)
+            self.assertEqual((target / "doc/usage.md").read_bytes(), (self.root / "doc/usage.md").read_bytes())
+            self.assertEqual((target / "qt.conf").read_text(encoding="utf-8").split(), ["[Paths]", "Prefix=.", "Plugins=."])
+            for relative in ("Qbitra.spdx.json", "LICENSES/MIT.txt", "third_party/qt/qt-runtime-manifest.json",
+                             "third_party/qt/qt-runtime-provenance.json", "src/remote/qbitra.svg",
+                             "third_party/artwork/ARTWORK_NOTICES.txt"):
+                self.assertEqual((target / relative).read_bytes(), (self.root / relative).read_bytes(), relative)
+            for markdown in (self.root / "doc").glob("*.md"):
+                self.assertEqual((target / "doc" / markdown.name).read_bytes(), markdown.read_bytes(), markdown.name)
+            for image in (self.root / "doc/images").glob("*.png"):
+                self.assertEqual((target / "doc/images" / image.name).read_bytes(), image.read_bytes(), image.name)
+            self.assertEqual(len(files), 172)
+            self.assertEqual(len(manifest["files"]), 171)
+
+    def test_reviewed_mode_rejects_missing_corrupt_unknown_and_reparse_runtime(self):
+        for case in ("missing", "corrupt", "unknown", "reparse"):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as temporary:
+                runtime = Path(temporary) / "runtime"
+                shutil.copytree(self.reviewed, runtime)
+                junction = None
+                if case == "missing":
+                    (runtime / "tls/qschannelbackend.dll").unlink()
+                elif case == "corrupt":
+                    (runtime / "Qt6Core.dll").write_bytes(b"corrupt runtime\n")
+                elif case == "unknown":
+                    (runtime / "rogue.dll").write_bytes(b"unreviewed runtime\n")
+                else:
+                    real = Path(temporary) / "platforms-target"
+                    shutil.move(str(runtime / "platforms"), str(real))
+                    completed = subprocess.run(
+                        ["cmd", "/c", "mklink", "/J", str(runtime / "platforms"), str(real)],
+                        capture_output=True, text=True)
+                    self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+                    junction = runtime / "platforms"
+                try:
+                    build, _ = self.make_build(temporary)
+                    target = Path(temporary) / "target"
+                    result = self.run_deploy(
+                        "-BuildDirectory", build, "-DestinationDirectory", target,
+                        "-ReviewedRuntimeDirectory", runtime)
+                    output = result.stdout + result.stderr
+                    self.assertNotEqual(result.returncode, 0, output)
+                    self.assertFalse(target.exists(), "rejected runtime must not create the target")
+                    if case == "missing":
+                        self.assertIn("qschannelbackend.dll", output)
+                    elif case == "corrupt":
+                        self.assertIn("Qt6Core.dll", output)
+                    elif case == "unknown":
+                        self.assertIn("rogue.dll", output)
+                    else:
+                        self.assertIn("reparse", output.lower())
+                finally:
+                    if junction is not None:
+                        subprocess.run(["cmd", "/c", "rmdir", str(junction)], capture_output=True)
+
+    def test_reviewed_mode_rejects_overlap_and_non_empty_target(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            runtime = Path(temporary) / "runtime"
+            shutil.copytree(self.reviewed, runtime)
+            build, _ = self.make_build(temporary)
+            nested = runtime / "nested-target"
+            result = self.run_deploy(
+                "-BuildDirectory", build, "-DestinationDirectory", nested,
+                "-ReviewedRuntimeDirectory", runtime)
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("overlap", (result.stdout + result.stderr).lower())
+            self.assertFalse(nested.exists())
+
+            target = Path(temporary) / "existing-target"
+            target.mkdir()
+            kept = target / "kept.txt"
+            kept.write_text("keep\n", encoding="utf-8")
+            result = self.run_deploy(
+                "-BuildDirectory", build, "-DestinationDirectory", target,
+                "-ReviewedRuntimeDirectory", self.reviewed)
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("empty", (result.stdout + result.stderr).lower())
+            self.assertEqual(kept.read_text(encoding="utf-8"), "keep\n")
+            self.assertFalse((target / "Qbitra.exe").exists())
+
+            other = Path(temporary) / "mutual-target"
+            result = self.run_deploy(
+                "-BuildDirectory", build, "-DestinationDirectory", other,
+                "-ReviewedRuntimeDirectory", self.reviewed, "-DevelopmentOnly")
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("mutually exclusive", (result.stdout + result.stderr).lower())
+            self.assertFalse(other.exists())
+
+    def test_development_only_marks_manifest_and_skips_reviewed_provenance(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            sdk = self.make_sdk(temporary)
+            build, info = self.make_build(temporary)
+            target = Path(temporary) / "target"
+            result = self.run_deploy(
+                "-QtRoot", sdk, "-SvgRoot", sdk, "-BuildDirectory", build,
+                "-DestinationDirectory", target, "-DevelopmentOnly")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            files, manifest = self.assert_manifest_matches_tree(target)
+            self.assertIn("dev-only.json", files)
+            marker = json.loads((target / "dev-only.json").read_text(encoding="utf-8"))
+            self.assertIs(marker["developmentOnly"], True)
+            self.assertIs(marker["redistributable"], False)
+            self.assertEqual(marker["runtimePolicy"], "unreviewed-sdk")
+            self.assertEqual(marker["version"], info["version"])
+            self.assertEqual(marker["sourceRevision"], info["sourceRevision"])
+            self.assertIn("dev-only.json", {entry["path"] for entry in manifest["files"]})
+            self.assertEqual(manifest["version"], info["version"])
+            self.assertEqual({name for name in files if name.lower().endswith(".dll")},
+                             {"Qt6Svg.dll", "iconengines/qsvgicon.dll", "imageformats/qsvg.dll"})
+
+    def test_development_only_rejects_license_bundle_failure(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            sdk = self.make_sdk(temporary)
+            build, _ = self.make_build(temporary, self.failing_executable)
+            target = Path(temporary) / "target"
+            result = self.run_deploy(
+                "-QtRoot", sdk, "-SvgRoot", sdk, "-BuildDirectory", build,
+                "-DestinationDirectory", target, "-DevelopmentOnly")
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("license", (result.stdout + result.stderr).lower())
+            self.assertFalse((target / "dev-only.json").exists())
+            self.assertFalse((target / "package-manifest.json").exists())
+
+    def test_default_mode_keeps_strict_sdk_provenance_check(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            sdk = self.make_sdk(temporary)
+            build, _ = self.make_build(temporary)
+            target = Path(temporary) / "target"
+            result = self.run_deploy(
+                "-QtRoot", sdk, "-SvgRoot", sdk, "-BuildDirectory", build,
+                "-DestinationDirectory", target)
+            output = result.stdout + result.stderr
+            self.assertNotEqual(result.returncode, 0, output)
+            self.assertTrue("provenance" in output.lower() or "DLL inventory" in output, output)
+            self.assertFalse((target / "dev-only.json").exists())
+            self.assertFalse((target / "package-manifest.json").exists())
+
+    def test_package_release_rejects_development_only_runtime(self):
+        for case in ("marker-file", "manifest-entry", "build-info"):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as temporary:
+                runtime = Path(temporary) / "runtime"
+                runtime.mkdir()
+                if case == "marker-file":
+                    (runtime / "dev-only.json").write_text(
+                        '{"developmentOnly":true,"redistributable":false}\n', encoding="utf-8")
+                elif case == "manifest-entry":
+                    (runtime / "package-manifest.json").write_text(
+                        json.dumps({"files": [{"path": "dev-only.json", "sha256": "0" * 64}]}) + "\n",
+                        encoding="utf-8")
+                else:
+                    (runtime / "build-info.json").write_text(
+                        '{"version":"0.1.3","developmentOnly":true}\n', encoding="utf-8")
+                output = Path(temporary) / "delivery"
+                result = subprocess.run([
+                    sys.executable, "-I", str(ROOT / "tools/package_release.py"),
+                    "--runtime", str(runtime), "--sources", str(Path(temporary) / "sources"),
+                    "--output", str(output),
+                ], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("Development-only", result.stderr)
+                self.assertIn("dev-only.json", result.stderr)
+                self.assertFalse(output.exists())
 
 
 class AboutLocalizationTest(unittest.TestCase):

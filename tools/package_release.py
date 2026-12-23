@@ -38,6 +38,30 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def development_only_marker(runtime):
+    if (runtime / "dev-only.json").exists():
+        return "dev-only.json is present"
+    manifest_path = runtime / "package-manifest.json"
+    if manifest_path.is_file():
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            manifest = None
+        files = manifest.get("files") if isinstance(manifest, dict) else None
+        if isinstance(files, list) and any(
+                isinstance(entry, dict) and entry.get("path") == "dev-only.json" for entry in files):
+            return "package-manifest.json lists dev-only.json"
+    build_info_path = runtime / "build-info.json"
+    if build_info_path.is_file():
+        try:
+            build_info = json.loads(build_info_path.read_text(encoding="utf-8-sig"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            build_info = None
+        if isinstance(build_info, dict) and build_info.get("developmentOnly") is True:
+            return "build-info.json marks developmentOnly"
+    return None
+
+
 def archive(path, directory, names):
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as output:
         for name in sorted(names):
@@ -56,6 +80,9 @@ def main():
     problems = validate_release_sbom(ROOT)
     if problems:
         parser.error("Release SBOM/resources are inconsistent:\n" + "\n".join(problems))
+    marker = development_only_marker(arguments.runtime)
+    if marker:
+        parser.error("Development-only deployment is not redistributable (dev-only.json marker): " + marker)
     verify_runtime_files(arguments.runtime)
     subprocess.run([str((arguments.runtime / "Qbitra.exe").resolve()), "--verify-license-bundle",
                     str(arguments.runtime.resolve())], check=True)
