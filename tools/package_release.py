@@ -26,7 +26,7 @@ VERSION_SUFFIX = re.compile(
 
 
 def source_version(configuration):
-    """Read the project version plus the configured suffix (plain or cache form)."""
+    """读取项目版本及配置的后缀（普通写法或缓存变量写法）。"""
     version = re.search(r'project\(Qbitra VERSION ([0-9.]+)', configuration).group(1)
     suffix = VERSION_SUFFIX.search(configuration)
     if suffix is None:

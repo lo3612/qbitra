@@ -121,7 +121,6 @@ if ([System.IO.Path]::GetFullPath($sourceExecutable) -ne [System.IO.Path]::GetFu
 }
 
 if ($reviewedMode) {
-    # Reuse only the reviewed runtime DLLs; never query or redeploy the current SDK.
     foreach ($relativePath in $reviewedRuntimePaths) {
         $destination = Join-Path $targetDirectory $relativePath
         New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null

@@ -480,7 +480,7 @@ class IsolatedReleaseToolsTest(unittest.TestCase):
 
 @unittest.skipUnless(sys.platform == "win32", "Windows deployment script")
 class DeployRuntimeModesTest(unittest.TestCase):
-    """Exercise deploy-remote.ps1 modes through its CLI and temporary fixtures."""
+    """通过命令行接口和临时测试夹具验证 deploy-remote.ps1 的各个模式。"""
 
     @classmethod
     def setUpClass(cls):
