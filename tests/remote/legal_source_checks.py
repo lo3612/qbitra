@@ -387,7 +387,13 @@ class CurrentReleaseDocumentationTest(unittest.TestCase):
         self.assertEqual(problems, [])
         configuration = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
         self.assertIn("project(Qbitra VERSION 0.1.3", configuration)
-        self.assertIn('set(QBITRA_VERSION_SUFFIX "")', configuration)
+        suffix = re.search(
+            r'set\s*\(\s*QBITRA_VERSION_SUFFIX\s+"([^"]*)"(?:\s+CACHE\s+STRING\s+"[^"]*")?\s*\)',
+            configuration)
+        self.assertIsNotNone(suffix, "QBITRA_VERSION_SUFFIX must accept the cache variable form")
+        self.assertEqual(suffix.group(1), "", "the released source keeps an empty version suffix")
+        self.assertRegex(configuration,
+                         r'set\s*\(\s*QBITRA_VERSION_SUFFIX\s+""\s+CACHE\s+STRING\s+')
         changelog = (ROOT / "doc/changelog.md").read_text(encoding="utf-8")
         current = changelog.split("## 0.1.2 — 2026-12-05", 1)[0]
         self.assertRegex(current, r"(?m)^## 0\.1\.3\s*$")
@@ -431,6 +437,30 @@ class IsolatedReleaseToolsTest(unittest.TestCase):
         result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
                                 env=environment, capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_package_version_reader_accepts_plain_and_cache_suffix_forms(self):
+        spec = importlib.util.spec_from_file_location("package_release", ROOT / "tools/package_release.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        cases = {
+            'project(Qbitra VERSION 0.1.3 LANGUAGES CXX)\nset(QBITRA_VERSION_SUFFIX "")\n': "0.1.3",
+            'project(Qbitra VERSION 0.1.3 LANGUAGES CXX)\n'
+            'set(QBITRA_VERSION_SUFFIX "" CACHE STRING "Optional version suffix for development builds")\n':
+                "0.1.3",
+            'project(Qbitra VERSION 0.1.3 LANGUAGES CXX)\n'
+            'set(QBITRA_VERSION_SUFFIX "-dev.abc1234" CACHE STRING "Optional version suffix")\n':
+                "0.1.3-dev.abc1234",
+            'project(Qbitra VERSION 0.1.3 LANGUAGES CXX)\n'
+            'set(QBITRA_VERSION_SUFFIX "-dev.abc1234")\n': "0.1.3-dev.abc1234",
+        }
+        for configuration, expected in cases.items():
+            with self.subTest(expected=expected):
+                self.assertEqual(module.source_version(configuration), expected)
+
+    def test_build_script_exposes_the_version_suffix_override(self):
+        build = (ROOT / "tools/build.ps1").read_text(encoding="utf-8")
+        self.assertIn("[string]$VersionSuffix = ''", build)
+        self.assertIn('"-DQBITRA_VERSION_SUFFIX=$VersionSuffix"', build)
 
     def test_deployment_and_packaging_tools_run_in_isolated_mode(self):
         for name in ("check_release_sbom.py", "check_artwork_notices.py",

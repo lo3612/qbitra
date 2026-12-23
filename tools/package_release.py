@@ -21,6 +21,17 @@ from verify_runtime_licenses import verify_runtime_files
 
 
 ROOT = Path(__file__).resolve().parents[1]
+VERSION_SUFFIX = re.compile(
+    r'set\s*\(\s*QBITRA_VERSION_SUFFIX\s+"([^"]*)"(?:\s+CACHE\s+STRING\s+"[^"]*")?\s*\)')
+
+
+def source_version(configuration):
+    """Read the project version plus the configured suffix (plain or cache form)."""
+    version = re.search(r'project\(Qbitra VERSION ([0-9.]+)', configuration).group(1)
+    suffix = VERSION_SUFFIX.search(configuration)
+    if suffix is None:
+        raise ValueError("CMakeLists.txt has no QBITRA_VERSION_SUFFIX setting")
+    return version + suffix.group(1)
 
 
 def digest(path):
@@ -60,8 +71,7 @@ def main():
         if digest(arguments.sources / entry["file"]) != entry["sha256"]:
             parser.error("Corresponding source/build material changed: " + entry["file"])
     configuration = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
-    version = re.search(r'project\(Qbitra VERSION ([0-9.]+)', configuration).group(1)
-    version += re.search(r'set\(QBITRA_VERSION_SUFFIX "([^"]*)"\)', configuration).group(1)
+    version = source_version(configuration)
     build_info = json.loads((arguments.runtime / "build-info.json").read_text(encoding="utf-8-sig"))
     manifest = json.loads((arguments.runtime / "package-manifest.json").read_text(encoding="utf-8-sig"))
     if build_info["version"] != version or manifest["version"] != version:

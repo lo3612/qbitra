@@ -6,7 +6,7 @@
 cmake_minimum_required(VERSION 3.21 FATAL_ERROR)
 project(Qbitra VERSION 0.1.3 DESCRIPTION "A native Qt remote client for qBittorrent WebAPI" LANGUAGES CXX)
 # Approved releases use an empty suffix; development builds retain a dev suffix.
-set(QBITRA_VERSION_SUFFIX "")
+set(QBITRA_VERSION_SUFFIX "" CACHE STRING "Optional version suffix for development builds")
 set(QBITRA_VERSION "${PROJECT_VERSION}${QBITRA_VERSION_SUFFIX}")
 set(QBITRA_SOURCE_REVISION "unavailable")
 set(QBITRA_SOURCE_DIRTY "unknown")

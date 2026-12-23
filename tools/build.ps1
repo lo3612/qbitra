@@ -5,6 +5,7 @@ param(
     [string]$QtRoot = $env:QTDIR,
     [string]$BuildDirectory = '',
     [string]$SvgRoot = '',
+    [string]$VersionSuffix = '',
     [string]$LreleaseExecutable = '',
     [string]$NinjaExecutable = '',
     [int]$Jobs = 4,
@@ -57,6 +58,7 @@ $configureArguments = @('-S', $projectDirectory, '-B', $BuildDirectory, '-G', 'N
     "-DQt6Svg_DIR=$SvgRoot/lib/cmake/Qt6Svg", "-DQBITRA_LRELEASE_EXECUTABLE=$LreleaseExecutable",
     "-DCMAKE_MAKE_PROGRAM=$NinjaExecutable", "-DCMAKE_USER_MAKE_RULES_OVERRIDE=$override")
 $configureArguments += "-DQBITRA_MSVC_INCLUDE_PREFIX=$includePrefix"
+$configureArguments += "-DQBITRA_VERSION_SUFFIX=$VersionSuffix"
 if ($BuildTests) { $configureArguments += '-DBUILD_TESTING=ON' }
 & cmake @configureArguments
 if ($LASTEXITCODE) { throw "CMake configure failed: $LASTEXITCODE" }
