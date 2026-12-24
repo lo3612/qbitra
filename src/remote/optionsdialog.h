@@ -14,6 +14,7 @@
 #include <QString>
 
 #include "connectionpreferences.h"
+#include "defaultthemestore.h"
 #include "queuepreferences.h"
 
 class QCheckBox;
@@ -47,8 +48,10 @@ namespace Remote
     public:
         explicit OptionsDialog(Connection *connection, QWidget *parent = nullptr, QSettings *settings = nullptr);
         ~OptionsDialog() override;
+        void showConnectionBarSettings();
 
     public slots:
+        void refreshSavedDisplaySettings();
         void accept() override;
         void reject() override;
 
@@ -67,6 +70,9 @@ namespace Remote
         void configureExternalThemeSettings();
         QString updateExternalThemeValidation();
         void configureConnectionBarSettings();
+        QJsonObject savedDisplaySettings() const;
+        void displaySettings(const QJsonObject &values);
+        QString noticeForPage(const QString &objectName) const;
         void configureNavigation();
         void configureKeyboardNavigation();
         void updateCategoryIcons();
@@ -97,6 +103,12 @@ namespace Remote
         QString m_fusionColorScheme;
         QJsonObject m_initialPresentation;
         QJsonObject presentationSettings() const;
+        // Default theme edits stay in this dialog until Apply or OK commits them.
+        // The sub-editor receives a copy and its Cancel never reaches the draft.
+        DefaultThemeDraft m_themeDraft;
+        DefaultThemeDraft m_themeBaseline;
+        DefaultThemeSnapshot m_themeBaselineSnapshot;
+        bool m_themeDraftLoaded = false;
         QPushButton *m_chooseThemeFolder;
         QPushButton *m_reloadTheme;
         QLabel *m_externalThemeStatus;
@@ -145,6 +157,7 @@ namespace Remote
         bool m_closeAfterSave = true;
         bool m_serverSaveFailed = false;
         bool m_layoutInitialized = false;
+        bool m_navigationSectionsBuilt = false;
         QJsonObject m_submittedSharingPolicy;
     };
 }

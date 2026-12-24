@@ -129,9 +129,10 @@ private:
 class Remote::UIThemeDialog::IconCell final : public QPushButton
 {
 public:
-    IconCell(QString currentPath, QString defaultsPath, const QColor &previewBackground, QWidget *parent)
+    IconCell(DefaultThemeIcon currentIcon, QString defaultsPath, const QColor &previewBackground, QWidget *parent)
         : QPushButton(parent)
-        , m_currentPath {std::move(currentPath)}
+        , m_currentIcon {std::move(currentIcon)}
+        , m_currentPath {m_currentIcon.bytes.isEmpty() ? defaultsPath : QString()}
         , m_defaultsPath {std::move(defaultsPath)}
         , m_previewBackground {previewBackground}
         , m_reset {addResetAction(this, Remote::UIThemeDialog::tr("Reset"))}
@@ -146,9 +147,19 @@ public:
         applyIcon();
     }
 
-    QString currentPath() const
+    bool hasOverride() const
     {
-        return m_currentPath;
+        return m_currentPath != m_defaultsPath;
+    }
+
+    bool freeze(DefaultThemeIcon *icon, QString *error) const
+    {
+        if (m_currentPath.isEmpty())
+        {
+            *icon = m_currentIcon;
+            return DefaultThemeStore::validateIcon(*icon, error);
+        }
+        return DefaultThemeStore::readIcon(m_currentPath, icon, error);
     }
 
 private:
@@ -166,7 +177,14 @@ private:
     void applyIcon()
     {
         const qreal dpr = devicePixelRatioF();
-        const QPixmap glyph = QIcon(m_currentPath).pixmap({24, 24}, dpr);
+        QIcon current(m_currentPath);
+        if (m_currentPath.isEmpty() && !m_currentIcon.bytes.isEmpty())
+        {
+            QPixmap image;
+            image.loadFromData(m_currentIcon.bytes, m_currentIcon.format.constData());
+            current = QIcon(image);
+        }
+        const QPixmap glyph = current.pixmap({24, 24}, dpr);
         if (glyph.isNull())
         {
             setIcon({});
@@ -189,18 +207,37 @@ private:
         m_reset->setEnabled(m_currentPath != m_defaultsPath);
     }
 
+    DefaultThemeIcon m_currentIcon;
     QString m_currentPath;
     QString m_defaultsPath;
     QColor m_previewBackground;
     QAction *m_reset;
 };
 
+namespace
+{
+    Remote::DefaultThemeDraft initialDraft()
+    {
+        Remote::DefaultThemeDraft result;
+        Remote::UIThemeManager::instance()->loadDefaultThemeDraft(&result);
+        return result;
+    }
+}
+
 Remote::UIThemeDialog::UIThemeDialog(QSettings *settings, QWidget *parent)
+    : UIThemeDialog(initialDraft(), parent)
+{
+    resize(settings ? settings->value(u"GUI/UIThemeDialog/Size"_s, QSize(720, 520)).toSize() : QSize(720, 520));
+    if (m_draft.baselineSnapshot.fingerprint.isEmpty())
+        m_loadError = tr("Could not load the default theme. Close this dialog and repair its storage before editing.");
+}
+
+Remote::UIThemeDialog::UIThemeDialog(const DefaultThemeDraft &draft, QWidget *parent)
     : QDialog(parent)
-    , m_settings {settings}
+    , m_draft {draft}
 {
     setWindowTitle(tr("UI Theme Configuration"));
-    resize(settings ? settings->value(u"GUI/UIThemeDialog/Size"_s, QSize(720, 520)).toSize() : QSize(720, 520));
+    resize(720, 520);
 
     auto *layout = new QVBoxLayout(this);
     auto *tabs = new QTabWidget(this);
@@ -295,9 +332,9 @@ Remote::UIThemeDialog::UIThemeDialog(QSettings *settings, QWidget *parent)
     {
         const QString &id = colorIds.at(row);
         const UIThemeColor defaults = colorDefaults.value(id);
-        auto *light = new ColorCell(manager->defaultThemeColor(id, ThemeColorMode::Light),
+        auto *light = new ColorCell(draft.lightColors.value(id, defaults.light),
             defaults.light, colorsGrid->parentWidget());
-        auto *dark = new ColorCell(manager->defaultThemeColor(id, ThemeColorMode::Dark),
+        auto *dark = new ColorCell(draft.darkColors.value(id, defaults.dark),
             defaults.dark, colorsGrid->parentWidget());
         m_lightColors.insert(id, light);
         m_darkColors.insert(id, dark);
@@ -311,9 +348,9 @@ Remote::UIThemeDialog::UIThemeDialog(QSettings *settings, QWidget *parent)
     for (int row = 0; row < iconIds.size(); ++row)
     {
         const QString &id = iconIds.at(row);
-        auto *light = new IconCell(manager->defaultThemeIconPath(id, ThemeColorMode::Light),
+        auto *light = new IconCell(draft.lightIcons.value(id),
             manager->builtinThemeIconPath(id, ThemeColorMode::Light), Qt::white, iconsGrid->parentWidget());
-        auto *dark = new IconCell(manager->defaultThemeIconPath(id, ThemeColorMode::Dark),
+        auto *dark = new IconCell(draft.darkIcons.value(id),
             manager->builtinThemeIconPath(id, ThemeColorMode::Dark), QColor(25, 25, 25), iconsGrid->parentWidget());
         m_lightIcons.insert(id, light);
         m_darkIcons.insert(id, dark);
@@ -329,10 +366,11 @@ Remote::UIThemeDialog::UIThemeDialog(QSettings *settings, QWidget *parent)
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 }
 
-Remote::UIThemeDialog::~UIThemeDialog()
+Remote::UIThemeDialog::~UIThemeDialog() = default;
+
+const Remote::DefaultThemeDraft &Remote::UIThemeDialog::draft() const
 {
-    if (m_settings)
-        m_settings->setValue(u"GUI/UIThemeDialog/Size"_s, size());
+    return m_draft;
 }
 
 void Remote::UIThemeDialog::accept()
@@ -350,29 +388,31 @@ void Remote::UIThemeDialog::accept()
     collectColors(m_lightColors, lightColors);
     collectColors(m_darkColors, darkColors);
 
-    QHash<QString, QString> lightIcons;
-    QHash<QString, QString> darkIcons;
-    const auto collectIcons = [](const QHash<QString, IconCell *> &cells,
-        QHash<QString, QString> &result, const ThemeColorMode mode)
+    DefaultThemeDraft candidate;
+    candidate.baselineSnapshot = m_draft.baselineSnapshot;
+    candidate.lightColors = std::move(lightColors);
+    candidate.darkColors = std::move(darkColors);
+    QString error = m_loadError;
+    const auto collectIcons = [&error](const QHash<QString, IconCell *> &cells,
+        QHash<QString, DefaultThemeIcon> &result)
     {
-        const auto manager = UIThemeManager::instance();
         for (auto it = cells.cbegin(); it != cells.cend(); ++it)
         {
-            if (!it.value()->currentPath().isEmpty()
-                && (it.value()->currentPath() != manager->builtinThemeIconPath(it.key(), mode)))
-            {
-                result.insert(it.key(), it.value()->currentPath());
-            }
+            if (!it.value()->hasOverride())
+                continue;
+            DefaultThemeIcon icon;
+            if (!it.value()->freeze(&icon, &error))
+                return false;
+            result.insert(it.key(), std::move(icon));
         }
+        return true;
     };
-    collectIcons(m_lightIcons, lightIcons, ThemeColorMode::Light);
-    collectIcons(m_darkIcons, darkIcons, ThemeColorMode::Dark);
-
-    QString error;
-    if (!UIThemeManager::instance()->storeDefaultTheme(lightColors, darkColors, lightIcons, darkIcons, &error))
+    if (!error.isEmpty() || !collectIcons(m_lightIcons, candidate.lightIcons)
+        || !collectIcons(m_darkIcons, candidate.darkIcons))
     {
         QMessageBox::warning(this, tr("UI Theme Configuration"), error);
         return;
     }
+    m_draft = std::move(candidate);
     QDialog::accept();
 }

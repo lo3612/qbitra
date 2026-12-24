@@ -45,6 +45,10 @@ namespace Remote
         bool isDefault = false;
         // Repository metadata: detect stale credential callbacks and preserve edit baselines.
         QString credentialRevision;
+        // Transient read validation; never persisted or used to repair user data.
+        QString configurationError;
+        // Keep damaged entries verbatim when a healthy profile records recent use.
+        QVariantMap repositoryValues;
         std::shared_ptr<const ServerProfile> repositoryBaseline;
     };
 
@@ -75,6 +79,7 @@ namespace Remote
             IdRole = Qt::UserRole + 1,
             NameRole,
             EndpointRole,
+            IdentityHintRole,
             DefaultRole = Qt::UserRole + 5
         };
         Q_ENUM(Role)
@@ -111,6 +116,7 @@ namespace Remote
         bool discardCredential(const ServerProfile &expectedProfile, QString *error = nullptr);
         bool reload(QString *error = nullptr);
         QString loadError() const;
+        QString configurationError() const;
 
     private:
         std::unique_ptr<QLockFile> lock(QString *error) const;

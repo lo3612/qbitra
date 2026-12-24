@@ -14,6 +14,7 @@
 #include <QLocale>
 
 #include "transferlistmodel.h"
+#include "localization.h"
 
 using namespace Qt::Literals::StringLiterals;
 
@@ -114,7 +115,7 @@ QVariant Remote::PeerListModel::data(const QModelIndex &index, const int role) c
         if (!value.isDouble() || (value.toDouble() < 0)) return tr("N/A");
         if (column == PORT) return QString::number(value.toInt());
         if ((column == PROGRESS) || (column == RELEVANCE) || (column == CONTRIBUTION))
-            return QString(QLocale().toString(value.toDouble() * 100, 'f', 1) + u'%');
+            return QString(Remote::numberDateLocale().toString(value.toDouble() * 100, 'f', 1) + u'%');
         return TransferListModel::friendlyUnit(value.toDouble(), (column == DOWN_SPEED) || (column == UP_SPEED));
     }
     if (value.isString())

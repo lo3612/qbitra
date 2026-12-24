@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2006 Christophe Dumez
-// SPDX-FileCopyrightText: Copyright (C) 2024 Vladimir Golovnev <glassez@yandex.ru>
+// SPDX-FileCopyrightText: Copyright (C) 2024-2025 Vladimir Golovnev <glassez@yandex.ru>
 // SPDX-FileCopyrightText: Copyright (C) 2016 Eugene Shalygin
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Upstream authorship retained from src/gui/properties/piecesbar.cpp:
-// Copyright (C) 2024  Vladimir Golovnev <glassez@yandex.ru>
+// Copyright (C) 2024-2025  Vladimir Golovnev <glassez@yandex.ru>
 // Copyright (C) 2016  Eugene Shalygin
 // Copyright (C) 2006  Christophe Dumez
 // The retained qBittorrent OpenSSL linking exception applies; see COPYING.

@@ -39,6 +39,7 @@
 
 #include "connection.h"
 #include "rssrulesdialog.h"
+#include "sensitiveinfo.h"
 #include "torrentmetadata.h"
 
 using namespace Qt::Literals::StringLiterals;
@@ -240,9 +241,9 @@ Remote::RSSWidget::RSSWidget(Connection *connection, QWidget *parent)
         menu.exec(m_ui->articleListWidget->viewport()->mapToGlobal(point));
     });
     connect(m_connection, &Connection::sessionReset, this, &RSSWidget::invalidateSession);
-    connect(m_connection, &Connection::stateChanged, this, [this](const Connection::State state)
+    connect(m_connection, &Connection::dataReadyChanged, this, [this](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
             invalidateSession();
         else if (isVisible())
             refresh();
@@ -349,7 +350,7 @@ Remote::RSSWidget::~RSSWidget() = default;
 
 bool Remote::RSSWidget::available() const
 {
-    return (m_connection->state() == Connection::State::Connected) && m_connection->profile()
+    return (m_connection->dataReady()) && m_connection->profile()
         && m_connection->profile()->supports(Feature::RSS);
 }
 
@@ -388,7 +389,8 @@ void Remote::RSSWidget::updateControls()
     m_ui->markReadButton->setEnabled(ready && markSupported);
     m_ui->actionMarkItemsRead->setEnabled(ready && markSupported);
     m_ui->rssDownloaderBtn->setEnabled(available() && !busy());
-    const QString unsupportedTip = tr("qBittorrent %1 does not support this feature.").arg(m_connection->applicationVersion());
+    const QString unsupportedTip = tr("qBittorrent %1 does not support this feature.").arg(
+        redactSensitiveInfo(m_connection->applicationVersion()));
     const QString refreshTip = refreshSupported ? tr("Ask the server to refresh RSS feeds.") : unsupportedTip;
     m_ui->updateAllButton->setToolTip(refreshTip);
     m_ui->actionUpdate->setToolTip(refreshTip);
@@ -606,9 +608,9 @@ void Remote::RSSWidget::showArticle()
     if (item)
     {
         const QJsonObject article = item->data(Qt::UserRole).toJsonObject();
-        const QString heading = u"<h3>%1</h3><p>%2</p>"_s.arg(article.value(u"title"_s).toString().toHtmlEscaped(),
-            article.value(u"date"_s).toString().toHtmlEscaped());
-        m_ui->textBrowser->setHtml(heading + article.value(u"description"_s).toString());
+        const QString heading = article.value(u"title"_s).toString() + u'\n'
+            + article.value(u"date"_s).toString();
+        m_ui->textBrowser->setPlainText(heading + u"\n"_s + article.value(u"description"_s).toString());
     }
     else
         m_ui->textBrowser->clear();

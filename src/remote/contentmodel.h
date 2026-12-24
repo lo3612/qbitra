@@ -39,6 +39,7 @@ namespace Remote
 
         explicit ContentModel(QObject *parent = nullptr);
         bool apply(const QJsonArray &files, bool explicitIndexes);
+        void refreshFormattedValues();
         void clearFiles();
         void setWritable(bool writable);
         QModelIndex indexForFile(int id) const;

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Vladimir Golovnev <glassez@yandex.ru>
+// SPDX-FileCopyrightText: 2006 Christophe Dumez <chris@qbittorrent.org>
 // SPDX-FileCopyrightText: 2026 lo3612
+// Adapted from qBittorrent src/gui/aboutdialog.cpp at
+// 9213075dd5f7b352208361c6a84c1c115efc898e (original grant: GPL-2.0-or-later).
 // The retained qBittorrent OpenSSL linking exception applies; see COPYING.
-// AboutDialog presentation adapted from qBittorrent; upstream attribution in aboutdialog.h.
 
 #include "aboutdialog.h"
 
@@ -10,9 +13,9 @@
 #include <QAbstractButton>
 #include <QClipboard>
 #include <QColor>
-#include <QComboBox>
 #include <QCoreApplication>
-#include <QCryptographicHash>
+#include <QDebug>
+#include <QDirIterator>
 #include <QDesktopServices>
 #include <QDir>
 #include <QDialogButtonBox>
@@ -24,11 +27,18 @@
 #include <QGuiApplication>
 #include <QIcon>
 #include <QLabel>
+#include <QLineEdit>
 #include <QList>
+#include <QListWidget>
 #include <QPalette>
+#include <QPushButton>
+#include <QScreen>
+#include <QSignalBlocker>
 #include <QStringList>
 #include <QSysInfo>
-#include <QTabWidget>
+#include <QStackedWidget>
+#include <QStyle>
+#include <QTreeWidget>
 #include <QTextBlock>
 #include <QTextBrowser>
 #include <QTextCharFormat>
@@ -38,9 +48,12 @@
 #include <QTimer>
 #include <QUrl>
 
-#include "base/version.h"
 #include "branding.h"
+#include "licensepage.h"
+#include "legalcontent.h"
+#include "qbitra_upstream.h"
 #include "ui_aboutdialog.h"
+#include "webapisupportwidget.h"
 
 using namespace Qt::Literals::StringLiterals;
 
@@ -93,25 +106,14 @@ namespace
             cursor.mergeCharFormat(format);
     }
 
-    QString resourceText(const QString &path)
+    QStringList standardLicenseFiles()
     {
-        QFile file(path);
-        if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
-            return QCoreApplication::translate("Remote::AboutDialog", "Document unavailable: %1").arg(path);
-        return QString::fromUtf8(file.readAll());
-    }
-
-    void showDocument(QTextBrowser *browser, const QString &file)
-    {
-        const QString text = resourceText(u":/qbitra/legal/"_s + file);
-        if (file.endsWith(u".html"))
-            browser->setHtml(text);
-        else if (file.endsWith(u".md"))
-            browser->setMarkdown(text);
-        else
-            browser->setPlainText(text);
-        browser->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/"_s));
-        updateLinkColors(browser);
+        // An explicit inventory fails closed if a QRC entry or the entire directory disappears.
+        return {u"BSD-2-Clause.txt"_s, u"CC-BY-4.0.txt"_s, u"GPL-2.0-or-later.txt"_s,
+            u"GPL-3.0-only.txt"_s, u"GPL-3.0-or-later.txt"_s, u"LGPL-3.0-only.txt"_s,
+            u"LGPL-3.0-or-later.txt"_s, u"LicenseRef-Artwork-Notices.txt"_s,
+            u"LicenseRef-GNU-License-Document.txt"_s, u"LicenseRef-LGPL-version-unspecified.txt"_s,
+            u"LicenseRef-Qt-Commercial.txt"_s, u"LicenseRef-Qt-Notices.txt"_s, u"MIT.txt"_s};
     }
 
     QString compilerVersion()
@@ -129,11 +131,40 @@ namespace
 }
 
 Remote::AboutDialog::AboutDialog(QWidget *parent)
+    : AboutDialog({}, parent)
+{
+}
+
+Remote::AboutDialog::AboutDialog(const LegalContentAccess &access, QWidget *parent)
     : QDialog(parent)
     , m_ui {std::make_unique<Ui::AboutDialog>()}
+    , m_sbom {ReleaseSbom::embedded()}
+    , m_contentAccess {access}
 {
     initializeLegalResources();
     m_ui->setupUi(this);
+    for (auto *browser : findChildren<QTextBrowser *>())
+        browser->setDocument(new LegalDocument(browser));
+    m_feedback = new QWidget(this);
+    auto *feedbackLayout = new QHBoxLayout(m_feedback);
+    feedbackLayout->setContentsMargins(0, 0, 0, 0);
+    m_linkFeedback = new QLabel(m_feedback);
+    m_linkFeedback->setTextFormat(Qt::PlainText);
+    m_linkFeedback->setWordWrap(true);
+    m_linkFeedback->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+    m_linkFeedback->setAccessibleName(tr("Link feedback"));
+    const QString copyLinkText = documentCopyActionText(DocumentCopyMode::Link);
+    m_copyLink = new QPushButton(copyLinkText, m_feedback);
+    m_copyLink->setAccessibleName(copyLinkText);
+    feedbackLayout->addWidget(m_linkFeedback, 1);
+    feedbackLayout->addWidget(m_copyLink);
+    m_ui->aboutDlgLayout->insertWidget(1, m_feedback);
+    m_documentFeedback.attach(m_linkFeedback, m_copyLink, m_feedback);
+    m_documentFeedback.hide();
+    connect(m_copyLink, &QPushButton::clicked, this, [this]
+    {
+        QGuiApplication::clipboard()->setText(m_failedLink);
+    });
     setWindowTitle(tr("About Qbitra"));
 
     m_ui->labelName->setText(u"Qbitra %1"_s.arg(clientVersion()));
@@ -149,91 +180,96 @@ Remote::AboutDialog::AboutDialog(QWidget *parent)
     m_ui->logo->setPixmap(appIcon.pixmap(48, 48));
 
     auto *about = m_ui->textBrowserAbout;
-    about->setHtml(u"<p>%1 %2</p>"_s.arg(
-        tr("Independent desktop client for the qBittorrent Web API.").toHtmlEscaped(),
-        tr("Downloads and seeding run on your qBittorrent server.").toHtmlEscaped())
-        + u"<p><b>%1</b><br>%2</p><p><b>%3</b><br>%4</p><p><b>%5</b><br>%6</p>"_s.arg(
-            tr("Upstream project").toHtmlEscaped(),
-            tr("Derived from qBittorrent %1. Independently maintained; not an official qBittorrent release.")
-                .arg(QStringLiteral(QBT_VERSION)).toHtmlEscaped(),
-            tr("Copyright").toHtmlEscaped(),
-            tr("Qbitra additions: Copyright (C) 2026 lo3612; contributors retain copyright in their contributions. Upstream credits are preserved.").toHtmlEscaped(),
-            tr("License").toHtmlEscaped(),
-            tr("Qbitra-authored code: GPL-3.0-or-later. Current distribution: GNU GPL version 3. Third-party components retain their own licenses. No warranty.").toHtmlEscaped())
-        + u"<p><a href=\"qbitra:authors\">%1</a> · <a href=\"qbitra:licenses\">%2</a> · "
-          u"<a href=\"THIRD_PARTY_NOTICES.md\">%3</a> · <a href=\"distribution.md\">%4</a></p>"_s.arg(
-            tr("Authors and Credits").toHtmlEscaped(), tr("Licenses").toHtmlEscaped(),
-            tr("Third-party notices").toHtmlEscaped(), tr("Source code and distribution").toHtmlEscaped()));
+    about->setHtml(u"<p>%1</p><p>%2</p><p>%3</p>"_s.arg(
+        tr("Independent desktop client for the qBittorrent WebAPI.").toHtmlEscaped(),
+        tr("Qbitra is independently maintained by lo3612 and contributors. It is not an official qBittorrent release and is not endorsed by the qBittorrent project.").toHtmlEscaped(),
+        m_sbom.releaseLicenseSummary())
+        + u"<p><a href=\"https://github.com/lo3612/qbitra\">%1</a> · "
+          u"<a href=\"https://github.com/lo3612/qbitra/issues\">%2</a><br>"
+          u"<a href=\"doc/distribution.md\">%3</a> · <a href=\"doc/changelog.md\">%4</a><br>"
+          u"<a href=\"qbitra:licenses\">%5</a> · <a href=\"qbitra:authors\">%6</a> · "
+          u"<a href=\"qbitra:webapi\">%7</a><br><a href=\"qbitra:credits/third-party\">%8</a></p>"_s.arg(
+            tr("Project source").toHtmlEscaped(), tr("Report an issue").toHtmlEscaped(),
+            tr("Get corresponding source code").toHtmlEscaped(), tr("Release notes").toHtmlEscaped(),
+            tr("Licenses").toHtmlEscaped(), tr("Authors and Credits").toHtmlEscaped(),
+            tr("Compatibility").toHtmlEscaped(), tr("Third-party artwork and components").toHtmlEscaped()));
+    about->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/"_s));
     updateLinkColors(about);
-
-    auto *credits = m_ui->creditsDocument;
-    credits->setAccessibleName(tr("Attribution document"));
-    credits->addItem(tr("Project authors"), u"summary"_s);
-    credits->addItem(tr("All authors"), u"AUTHORS"_s);
-    credits->addItem(tr("qBittorrent acknowledgments"), u"thanks.html"_s);
-    credits->addItem(tr("qBittorrent translators"), u"translators.html"_s);
-    const auto showCredits = [this, credits]
+    auto *support = new WebAPISupportWidget(m_ui->compatibilityPage);
+    for (auto *browser : support->findChildren<QTextBrowser *>())
     {
-        if (credits->currentData().toString() == u"summary")
-        {
-            m_ui->textBrowserThanks->setHtml(u"<p>%1</p><p>%2</p>"_s.arg(
-                tr("Qbitra: initiated by lo3612. Community contributions welcome.").toHtmlEscaped(),
-                tr("qBittorrent: Christophe Dumez and contributors.").toHtmlEscaped()));
-            updateLinkColors(m_ui->textBrowserThanks);
+        const QString html = browser->toHtml();
+        browser->setDocument(new LegalDocument(browser));
+        browser->setHtml(html);
+    }
+    support->setAccessibleName(tr("WebAPI compatibility"));
+    m_ui->compatibilityLayout->addWidget(support);
+    const QList<Page> pageOrder {Page::Overview, Page::Licenses, Page::Credits,
+        Page::Compatibility, Page::Build};
+    for (int row = 0; row < m_ui->aboutNavigation->count(); ++row)
+    {
+        auto *item = m_ui->aboutNavigation->item(row);
+        if (row < pageOrder.size())
+            item->setData(Qt::UserRole, QVariant::fromValue(pageWidget(pageOrder.at(row))));
+        item->setData(Qt::AccessibleTextRole, item->text());
+    }
+    connect(m_ui->aboutNavigation, &QListWidget::currentRowChanged, this, [this](const int row)
+    {
+        const auto *item = m_ui->aboutNavigation->item(row);
+        QWidget *page = item ? item->data(Qt::UserRole).value<QWidget *>() : nullptr;
+        if (!page || (m_ui->aboutPages->indexOf(page) < 0))
             return;
-        }
-        showDocument(m_ui->textBrowserThanks, credits->currentData().toString());
-    };
-    connect(credits, &QComboBox::currentIndexChanged, this, showCredits);
-    showCredits();
+        m_ui->aboutPages->setCurrentWidget(page);
+        configureKeyboardNavigation();
+    });
+    selectPage(Page::Overview);
 
-    auto *licenses = m_ui->licenseDocument;
-    licenses->setAccessibleName(tr("License document"));
-    licenses->addItem(tr("License overview"), u"summary"_s);
-    licenses->addItem(tr("Qbitra licensing notice (COPYING)"), u"COPYING"_s);
-    licenses->addItem(tr("GNU GPL 3.0"), u"COPYING.GPLv3"_s);
-    licenses->addItem(tr("GNU GPL 2.0"), u"COPYING.GPLv2"_s);
-    licenses->addItem(tr("Third-party notices"), u"THIRD_PARTY_NOTICES.md"_s);
-    licenses->addItem(tr("Qt licenses"), u"NOTICES.txt"_s);
-    licenses->addItem(tr("Qt translations"), u"QT_TRANSLATIONS_NOTICES.txt"_s);
-    licenses->addItem(tr("Artwork licenses"), u"ARTWORK_NOTICES.txt"_s);
-    licenses->addItem(tr("Windows runtime"), u"WINDOWS_RUNTIME_NOTICES.txt"_s);
-    licenses->addItem(tr("Source code and distribution"), u"distribution.md"_s);
-    const auto showLicense = [this, licenses]
+    auto *credits = m_ui->creditsCategories;
+    const QStringList categories {tr("Project authors"), tr("All authors"),
+        tr("qBittorrent acknowledgments"), tr("qBittorrent translators"), tr("Third-party artwork and components")};
+    const QStringList documents {u"summary"_s, u"AUTHORS"_s,
+        u"src/gui/thanks.html"_s, u"src/gui/translators.html"_s, u"third-party"_s};
+    for (int row = 0; row < categories.size(); ++row)
     {
-        if (licenses->currentData().toString() == u"summary")
-        {
-            m_ui->textBrowserLicense->setHtml(
-                u"<p><b>%1</b><br>%2</p><p><b>%3</b><br>%4</p><p><b>%5</b><br>%6</p><p>%7</p>"_s.arg(
-                    tr("Current distribution").toHtmlEscaped(),
-                    tr("GNU GPL version 3. The included Qt standard-control translations are licensed under GPL-3.0-only.").toHtmlEscaped(),
-                    tr("Qbitra-authored code").toHtmlEscaped(),
-                    tr("GPL-3.0-or-later. This later-version permission does not change third-party license terms.").toHtmlEscaped(),
-                    tr("Upstream and third-party components").toHtmlEscaped(),
-                    tr("Retained qBittorrent code: GPL-2.0-or-later, with its copyright notices and OpenSSL linking exception preserved. Qt libraries, translations and artwork retain their own terms.").toHtmlEscaped(),
-                    tr("You may redistribute and modify this software under the applicable license terms. It is provided without warranty.").toHtmlEscaped())
-                + u"<p><a href=\"COPYING\">%1</a> · <a href=\"THIRD_PARTY_NOTICES.md\">%2</a> · "
-                  u"<a href=\"distribution.md\">%3</a></p>"_s.arg(
-                    tr("Licensing notice").toHtmlEscaped(),
-                    tr("Third-party notices").toHtmlEscaped(), tr("Source code and distribution").toHtmlEscaped()));
-            updateLinkColors(m_ui->textBrowserLicense);
-            return;
-        }
-        showDocument(m_ui->textBrowserLicense, licenses->currentData().toString());
-    };
-    connect(licenses, &QComboBox::currentIndexChanged, this, showLicense);
-    showLicense();
+        auto *item = new QListWidgetItem(categories.at(row), credits);
+        item->setData(Qt::UserRole, documents.at(row));
+        item->setData(Qt::AccessibleTextRole, item->text());
+    }
+    credits->setMaximumHeight(credits->fontMetrics().lineSpacing() * 7);
+    connect(credits, &QListWidget::currentRowChanged, this, [this] { showCreditsCategory(); });
+    credits->setCurrentRow(0);
 
-    for (QTextBrowser *browser : {about, m_ui->textBrowserThanks, m_ui->textBrowserLicense})
+    m_licensePage = new LicensePage(m_sbom, m_contentAccess.documentReader, m_ui->licensesPage);
+    m_ui->licensesLayout->addWidget(m_licensePage);
+
+    connect(m_licensePage, &LicensePage::documentLinkRequested, this, &AboutDialog::openDocumentLink);
+    connect(m_licensePage, &LicensePage::contentChanged, this, [this]
     {
+        for (auto *browser : m_licensePage->findChildren<QTextBrowser *>())
+            updateLinkColors(browser);
+        configureKeyboardNavigation();
+    });
+    for (QTextBrowser *browser : findChildren<QTextBrowser *>())
+    {
+        updateLinkColors(browser);
+        if (m_licensePage->isAncestorOf(browser))
+            continue;
+        browser->setOpenExternalLinks(false);
         browser->setOpenLinks(false);
-        connect(browser, &QTextBrowser::anchorClicked, this, &AboutDialog::openDocumentLink);
+        browser->setTextInteractionFlags(browser->textInteractionFlags()
+            | Qt::LinksAccessibleByMouse | Qt::LinksAccessibleByKeyboard);
+        connect(browser, &QTextBrowser::anchorClicked, this,
+            [this, browser](const QUrl &url) { openDocumentLink(browser, url); });
     }
     m_ui->textBrowserBuild->setPlainText(buildInformation());
-    connect(m_ui->btnCopyToClipboard, &QAbstractButton::clicked, this, &AboutDialog::copyVersionsToClipboard);
+    connect(m_ui->btnCopyVersion, &QAbstractButton::clicked, this, &AboutDialog::copyVersionsToClipboard);
+    connect(m_ui->btnCopyBuild, &QAbstractButton::clicked, this, [this]
+    {
+        QGuiApplication::clipboard()->setText(buildInformation());
+    });
     connect(m_ui->buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    const QFontMetrics metrics(font());
-    resize(metrics.averageCharWidth() * 90, metrics.lineSpacing() * 29);
+    configureKeyboardNavigation();
+    updateWindowConstraints(true);
 }
 
 Remote::AboutDialog::~AboutDialog() = default;
@@ -241,14 +277,114 @@ Remote::AboutDialog::~AboutDialog() = default;
 void Remote::AboutDialog::changeEvent(QEvent *event)
 {
     QDialog::changeEvent(event);
-    if (event->type() == QEvent::PaletteChange)
+    if ((event->type() == QEvent::PaletteChange) || (event->type() == QEvent::FontChange)
+        || (event->type() == QEvent::StyleChange))
     {
-        // Defer until construction and Qt's palette propagation have completed.
+        // 等待 Qt 完成字体和调色板传播，也避免构造阶段访问未初始化控件。
         QTimer::singleShot(0, this, [this]
         {
-            for (QTextBrowser *browser : {m_ui->textBrowserAbout, m_ui->textBrowserThanks, m_ui->textBrowserLicense})
+            for (QTextBrowser *browser : findChildren<QTextBrowser *>())
                 updateLinkColors(browser);
+            updateWindowConstraints();
         });
+    }
+}
+
+QWidget *Remote::AboutDialog::pageWidget(const Page page) const
+{
+    switch (page)
+    {
+    case Page::Overview:
+        return m_ui->overviewPage;
+    case Page::Licenses:
+        return m_ui->licensesPage;
+    case Page::Credits:
+        return m_ui->creditsPage;
+    case Page::Compatibility:
+        return m_ui->compatibilityPage;
+    case Page::Build:
+        return m_ui->buildPage;
+    }
+    return nullptr;
+}
+
+int Remote::AboutDialog::pageRow(const Page page) const
+{
+    QWidget *target = pageWidget(page);
+    for (int row = 0; row < m_ui->aboutNavigation->count(); ++row)
+        if (m_ui->aboutNavigation->item(row)->data(Qt::UserRole).value<QWidget *>() == target)
+            return row;
+    return -1;
+}
+
+void Remote::AboutDialog::selectPage(const Page page)
+{
+    m_ui->aboutNavigation->setCurrentRow(pageRow(page));
+}
+
+void Remote::AboutDialog::configureKeyboardNavigation()
+{
+    QList<QWidget *> controls {m_ui->aboutNavigation};
+    QWidget *current = m_ui->aboutPages->currentWidget();
+    if (current == m_ui->overviewPage)
+        controls.append(m_ui->textBrowserAbout);
+    else if (current == m_ui->licensesPage)
+        controls.append(m_licensePage->keyboardControls());
+    else if (current == m_ui->creditsPage)
+        controls.append({m_ui->creditsCategories, m_ui->textBrowserThanks});
+    else if (current == m_ui->compatibilityPage)
+    {
+        controls.append(m_ui->compatibilityPage->findChild<QLineEdit *>(u"webAPISupportFilter"_s));
+        controls.append(m_ui->compatibilityPage->findChild<QTreeWidget *>(u"webAPISupportTable"_s));
+        controls.append(m_ui->compatibilityPage->findChild<QTextBrowser *>(u"webAPISupportDetails"_s));
+    }
+    else if (current == m_ui->buildPage)
+        controls.append(m_ui->textBrowserBuild);
+    if (!m_feedback->isHidden())
+        controls.append(m_copyLink);
+    controls.append({m_ui->btnCopyVersion, m_ui->btnCopyBuild, m_ui->buttonBox->button(QDialogButtonBox::Close)});
+    for (int index = 1; index < controls.size(); ++index)
+        setTabOrder(controls.at(index - 1), controls.at(index));
+    setTabOrder(controls.last(), controls.first());
+}
+
+void Remote::AboutDialog::updateWindowConstraints(const bool initial)
+{
+    auto *navigation = m_ui->aboutNavigation;
+    const QFontMetrics metrics(font());
+    const QFontMetrics navigationMetrics(navigation->font());
+    int textWidth = 0;
+    const int padding = navigationMetrics.horizontalAdvance(u"  "_s);
+    for (int row = 0; row < navigation->count(); ++row)
+    {
+        auto *item = navigation->item(row);
+        textWidth = qMax(textWidth, navigationMetrics.horizontalAdvance(item->text()));
+        item->setSizeHint({textWidth + padding, navigationMetrics.lineSpacing() + padding});
+    }
+    const int navigationWidth = textWidth + padding * 2 + navigation->frameWidth() * 2
+        + navigation->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, navigation);
+    navigation->setFixedWidth(navigationWidth);
+    const auto *display = screen();
+    const QSize limit = display ? display->availableGeometry().size() * 0.9 : QSize(1280, 900);
+    const auto *credits = m_ui->creditsCategories;
+    const QFontMetrics creditsMetrics(credits->font());
+    int creditsTextWidth = 0;
+    for (int row = 0; row < credits->count(); ++row)
+        creditsTextWidth = qMax(creditsTextWidth, creditsMetrics.horizontalAdvance(credits->item(row)->text()));
+    const int contentWidth = qMax(metrics.averageCharWidth() * 45, creditsTextWidth + padding * 2
+        + credits->frameWidth() * 2 + credits->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, credits));
+    const auto outerMargins = m_ui->aboutDlgLayout->contentsMargins();
+    const auto pageMargins = m_ui->creditsLayout->contentsMargins();
+    const int layoutWidth = outerMargins.left() + outerMargins.right() + pageMargins.left()
+        + pageMargins.right() + m_ui->contentLayout->spacing();
+    const QSize minimum(navigationWidth + contentWidth + layoutWidth + padding * 2, metrics.lineSpacing() * 20);
+    setMinimumSize(minimum.boundedTo(limit));
+    if (initial)
+    {
+        // 默认尺寸兼顾许可证页的双栏阅读；大字体下继续按字体度量放大，并受屏幕 90% 上限约束。
+        const QSize preferred(qMax(920, navigationWidth + metrics.averageCharWidth() * 75),
+            qMax(680, metrics.lineSpacing() * 34));
+        resize(preferred.expandedTo(minimumSize()).boundedTo(limit));
     }
 }
 
@@ -260,22 +396,47 @@ QString Remote::AboutDialog::clientVersion()
 bool Remote::AboutDialog::verifyLegalDocuments(const QString &directory)
 {
     initializeLegalResources();
-    const QStringList files {
+    QStringList files {
         u"AUTHORS"_s, u"COPYING"_s, u"COPYING.GPLv2"_s, u"COPYING.GPLv3"_s,
         u"THIRD_PARTY_NOTICES.md"_s, u"third_party/qt/NOTICES.txt"_s,
         u"third_party/qt-translations/QT_TRANSLATIONS_NOTICES.txt"_s,
         u"third_party/artwork/ARTWORK_NOTICES.txt"_s,
-        u"third_party/windows/WINDOWS_RUNTIME_NOTICES.txt"_s, u"doc/distribution.md"_s
+        u"third_party/windows/WINDOWS_RUNTIME_NOTICES.txt"_s, u"doc/distribution.md"_s,
+        u"third_party/qbittorrent/COPYING"_s, u"src/gui/thanks.html"_s, u"src/gui/translators.html"_s,
+        u"Qbitra.spdx.json"_s
     };
+    QStringList expected = standardLicenseFiles();
+    expected.sort();
+    const auto licenseNames = [](const QString &path) -> QStringList
+    {
+        QStringList names;
+        QDirIterator it(path, QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext())
+            names.append(QDir(path).relativeFilePath(it.next()));
+        names.sort();
+        return names;
+    };
+    // Check both inventories, not just whichever entries happen to exist at runtime.
+    if ((licenseNames(u":/qbitra/legal/LICENSES"_s) != expected)
+        || (licenseNames(QDir(directory).filePath(u"LICENSES"_s)) != expected))
+    {
+        qWarning() << "License bundle has an unexpected LICENSES inventory in" << directory;
+        return false;
+    }
+    for (const QString &name : expected)
+        files.append(u"LICENSES/"_s + name);
     for (const QString &path : files)
     {
-        QFile embedded(u":/qbitra/legal/"_s + QFileInfo(path).fileName());
+        QFile embedded(u":/qbitra/legal/"_s + path);
         QFile deployed(QDir(directory).filePath(path));
         if (!embedded.open(QIODevice::ReadOnly) || !deployed.open(QIODevice::ReadOnly))
-            return false;
-        if (QCryptographicHash::hash(embedded.readAll(), QCryptographicHash::Sha256)
-            != QCryptographicHash::hash(deployed.readAll(), QCryptographicHash::Sha256))
         {
+            qWarning() << "License document is missing:" << path;
+            return false;
+        }
+        if (embedded.readAll() != deployed.readAll())
+        {
+            qWarning() << "License document differs:" << path;
             return false;
         }
     }
@@ -289,7 +450,15 @@ QString Remote::AboutDialog::buildInformation() const
         return label + u": "_s + value + u'\n';
     };
     return row(tr("Qbitra"), clientVersion())
-        + row(tr("Upstream baseline"), QStringLiteral(QBT_VERSION))
+        + row(tr("Historical source import"), u"qBittorrent %1 (%2)"_s.arg(
+            QStringLiteral(QBITRA_IMPORT_VERSION), QStringLiteral(QBITRA_IMPORT_COMMIT)))
+        + row(tr("Stable adaptation reference"), u"qBittorrent %1 / WebAPI %2"_s.arg(
+            QStringLiteral(QBITRA_REFERENCE_VERSION), QStringLiteral(QBITRA_REFERENCE_WEBAPI)))
+        + row(tr("Upstream release tag"), QStringLiteral(QBITRA_REFERENCE_TAG))
+        + row(tr("Upstream tag object"), QStringLiteral(QBITRA_REFERENCE_TAG_OBJECT))
+        + row(tr("Upstream source commit (peeled tag)"), QStringLiteral(QBITRA_REFERENCE_COMMIT))
+        + row(tr("Upstream repository"), QStringLiteral(QBITRA_UPSTREAM_REPOSITORY))
+        + row(tr("Configured at (UTC)"), QStringLiteral(QBITRA_CONFIGURED_AT))
         + row(tr("Build configuration"), QStringLiteral(QBITRA_BUILD_TYPE))
         + row(tr("Source revision"), QStringLiteral(QBITRA_SOURCE_REVISION))
         + row(tr("Source modified"), QStringLiteral(QBITRA_SOURCE_DIRTY))
@@ -299,37 +468,155 @@ QString Remote::AboutDialog::buildInformation() const
         + row(tr("Operating system"), QSysInfo::prettyProductName())
         + row(tr("Build architecture"), u"%1 (%2-bit)"_s.arg(QSysInfo::buildCpuArchitecture()).arg(QT_POINTER_SIZE * 8))
         + row(tr("Qt modules"), u"Core, Network, Gui, Widgets, Svg"_s)
-        + u'\n' + tr("Compatibility target: qBittorrent 4.0.0 to 5.3.0.");
+        + u'\n' + tr("Build metadata is captured at CMake configuration time. A modified source tree includes changes beyond the source revision; unknown means the source state could not be determined. The version alone does not identify a release source snapshot.")
+        + u'\n' + tr("Historical import and stable adaptation reference are distinct from this Qbitra build's source revision. No upstream merge is implied.")
+        + u'\n' + tr("Adapted feature by feature; this is not a full merge of the upstream release or a claim that every WebAPI endpoint is implemented.")
+        + u'\n' + tr("qBittorrent %1. Retained upstream code, forms and credits keep their original provenance.").arg(QStringLiteral(QBITRA_IMPORT_VERSION))
+        + u'\n' + tr("WebAPI support is operation- and parameter-specific. See the Compatibility page for implemented routes, version requirements and limits; accepting a connection is not full API compatibility or proof of live validation.");
 }
 
 void Remote::AboutDialog::copyVersionsToClipboard() const
 {
-    QGuiApplication::clipboard()->setText(buildInformation());
+    QGuiApplication::clipboard()->setText(u"Qbitra %1\n%2: %3\n%4: %5"_s.arg(
+        clientVersion(), tr("Qt runtime"), QString::fromLatin1(qVersion()),
+        tr("Operating system"), QSysInfo::prettyProductName()));
 }
 
-void Remote::AboutDialog::openDocumentLink(const QUrl &url)
+void Remote::AboutDialog::showCreditsCategory()
 {
-    if (url.scheme() == u"https" || url.scheme() == u"mailto")
+    const auto *item = m_ui->creditsCategories->currentItem();
+    if (!item)
+        return;
+    const QString path = item->data(Qt::UserRole).toString();
+    auto *reader = m_ui->textBrowserThanks;
+    if ((path != u"summary") && (path != u"third-party"))
     {
-        if (!QDesktopServices::openUrl(url))
-            m_ui->textBrowserAbout->append(tr("Unable to open link: %1").arg(url.toDisplayString()).toHtmlEscaped());
+        showAttributionDocument(reader, path);
+        configureKeyboardNavigation();
         return;
     }
-    const QString file = url.fileName();
-    if ((url == QUrl(u"qbitra:authors"_s)) || (file == u"AUTHORS"))
+    QString html;
+    if (path == u"summary")
+        html = u"<p>%1</p><p>%2</p><p>%3</p><p><a href=\"AUTHORS\">%4</a></p>"_s.arg(
+            tr("Qbitra: initiated by lo3612. Community contributions welcome.").toHtmlEscaped(),
+            tr("Contributors retain copyright in their contributions; see AUTHORS for the original records.").toHtmlEscaped(),
+            tr("qBittorrent: Christophe Dumez and contributors.").toHtmlEscaped(),
+            tr("Read original AUTHORS").toHtmlEscaped());
+    else
     {
-        m_ui->creditsDocument->setCurrentIndex(file == u"AUTHORS"
-            ? m_ui->creditsDocument->findData(u"AUTHORS"_s) : 0);
-        m_ui->tw_tabs->setCurrentWidget(m_ui->thanksTab);
+        const auto components = m_sbom.components();
+        html = u"<p>%1</p>"_s.arg(tr("Component names and license expressions below come from the release SBOM. Follow a component link for its license and attribution notices.").toHtmlEscaped());
+        for (const ReleaseComponent &component : components)
+        {
+            if (component.id == u"SPDXRef-Package-Qbitra")
+                continue;
+            html += u"<p><a href=\"qbitra:component?spdx=%1\">%2</a><br>%3</p>"_s.arg(
+                QString::fromLatin1(QUrl::toPercentEncoding(component.id)).toHtmlEscaped(),
+                component.name.toHtmlEscaped(), component.licenseConcluded.toHtmlEscaped());
+        }
+        if (components.isEmpty())
+            html += u"<p>%1</p>"_s.arg(tr("Release component information unavailable: %1")
+                .arg(u":/qbitra/legal/Qbitra.spdx.json"_s).toHtmlEscaped());
     }
-    else if (url == QUrl(u"qbitra:licenses"_s))
+    reader->setHtml(html);
+    reader->document()->setBaseUrl(QUrl(u"qrc:/qbitra/legal/"_s));
+    if (m_failedLink.startsWith(u":/qbitra/legal/"))
+        m_documentFeedback.hide();
+    updateLinkColors(reader);
+    configureKeyboardNavigation();
+}
+
+void Remote::AboutDialog::showAttributionDocument(QTextBrowser *browser, const QString &path)
+{
+    const LegalDocumentDisplay display = displayLegalDocument(browser, path, m_contentAccess.documentReader);
+    if (!display.available)
     {
-        m_ui->licenseDocument->setCurrentIndex(0);
-        m_ui->tw_tabs->setCurrentWidget(m_ui->licenseTab);
+        m_failedLink = display.resourcePath;
+        m_documentFeedback.show(display.message, DocumentCopyMode::ResourcePath);
+        configureKeyboardNavigation();
     }
-    else if (const int index = m_ui->licenseDocument->findData(file); index >= 0)
+    else if (m_failedLink.startsWith(u":/qbitra/legal/"))
+        m_documentFeedback.hide();
+    updateLinkColors(browser);
+}
+
+void Remote::AboutDialog::reportLinkError(const QUrl &url)
+{
+    m_failedLink = url.toString(QUrl::FullyEncoded);
+    m_documentFeedback.show(tr("Unable to open link: %1").arg(url.toDisplayString()),
+        DocumentCopyMode::Link);
+    configureKeyboardNavigation();
+}
+
+void Remote::AboutDialog::openDocumentLink(QTextBrowser *browser, const QUrl &url)
+{
+    const auto reportUnavailable = [this, &url] { reportLinkError(url); };
+    if (url.isValid() && ((url.scheme() == u"http") || (url.scheme() == u"https") || (url.scheme() == u"mailto")))
     {
-        m_ui->licenseDocument->setCurrentIndex(index);
-        m_ui->tw_tabs->setCurrentWidget(m_ui->licenseTab);
+        if (!(m_contentAccess.linkOpener ? m_contentAccess.linkOpener(url) : QDesktopServices::openUrl(url)))
+            reportUnavailable();
+        return;
     }
+    if (url.isValid() && (url.scheme() == u"qbitra") && url.authority().isEmpty()
+        && !url.hasQuery() && !url.hasFragment())
+    {
+        const QStringList targets {u"credits/summary"_s, u"credits/authors"_s,
+            u"credits/acknowledgments"_s, u"credits/translators"_s, u"credits/third-party"_s};
+        const QString target = url.path(QUrl::FullyEncoded);
+        const int row = (target == u"authors") ? 0 : targets.indexOf(target);
+        if (row >= 0)
+        {
+            const QSignalBlocker blocker(m_ui->creditsCategories);
+            m_ui->creditsCategories->setCurrentRow(row);
+            showCreditsCategory();
+            selectPage(Page::Credits);
+            return;
+        }
+    }
+    if (url == QUrl(u"qbitra:webapi"_s))
+    {
+        selectPage(Page::Compatibility);
+        return;
+    }
+    if (url == QUrl(u"qbitra:licenses"_s))
+    {
+        m_licensePage->resetSelection();
+        selectPage(Page::Licenses);
+        return;
+    }
+
+    if (m_licensePage->openComponent(url) || m_licensePage->openLicense(url))
+    {
+        selectPage(Page::Licenses);
+        return;
+    }
+    const QString path = legalDocumentPath(browser->document()->baseUrl(), url);
+    if (path.isEmpty())
+    {
+        reportUnavailable();
+        return;
+    }
+
+    QTextBrowser *target = m_licensePage->documentReader();
+    int category = -1;
+    for (int row = 0; row < m_ui->creditsCategories->count(); ++row)
+        if (m_ui->creditsCategories->item(row)->data(Qt::UserRole).toString() == path)
+            category = row;
+    if (category >= 0)
+    {
+        const QSignalBlocker blocker(m_ui->creditsCategories);
+        m_ui->creditsCategories->setCurrentRow(category);
+        target = m_ui->textBrowserThanks;
+        selectPage(Page::Credits);
+    }
+    else
+    {
+        selectPage(Page::Licenses);
+    }
+    if (target == m_licensePage->documentReader())
+        m_licensePage->showDocument(QUrl(u"qrc:/qbitra/legal/"_s + path));
+    else
+        showAttributionDocument(target, path);
+    if (url.hasFragment())
+        target->scrollToAnchor(url.fragment());
 }

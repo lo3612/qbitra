@@ -39,6 +39,7 @@
 #include "connection.h"
 #include "contentwidget.h"
 #include "gui/filterpatternformatmenu.h"
+#include "localization.h"
 #include "peerlistmodel.h"
 #include "peerlistwidget.h"
 #include "peersadditiondialog.h"
@@ -439,13 +440,13 @@ Remote::PropertiesWidget::PropertiesWidget(Connection *connection, QWidget *pare
         emit errorOccurred(message);
     });
     connect(connection, &Connection::synchronized, this, &PropertiesWidget::refresh);
-    connect(connection, &Connection::stateChanged, this, [this](const Connection::State state)
+    connect(connection, &Connection::dataReadyChanged, this, [this](const bool ready)
     {
         m_pieceRequestID = 0;
         m_piecesFilesRequestID = 0;
         m_availabilityRequestID = 0;
         m_requestID = 0;
-        if (state == Connection::State::Connected)
+        if (ready)
             refresh();
         else
         {
@@ -589,7 +590,7 @@ bool Remote::PropertiesWidget::supportsPieceAvailability() const
 
 void Remote::PropertiesWidget::requestPieces()
 {
-    if (m_torrentID.isEmpty() || (m_connection->state() != Connection::State::Connected))
+    if (m_torrentID.isEmpty() || (!m_connection->dataReady()))
         return;
 
     if (!m_pieceRequestID)
@@ -687,6 +688,13 @@ void Remote::PropertiesWidget::updatePiecesBar()
     m_downloadedPieces->setProgress(pieces, downloadedPieces);
 }
 
+void Remote::PropertiesWidget::refreshFormattedValues()
+{
+    if (!m_torrentID.isEmpty())
+        displayGeneral();
+    m_ui->filesList->refreshFormattedValues();
+}
+
 void Remote::PropertiesWidget::setTorrentID(const QString &id)
 {
     if (m_torrentID == id)
@@ -708,7 +716,7 @@ void Remote::PropertiesWidget::setTorrentID(const QString &id)
 bool Remote::PropertiesWidget::peerWriteAllowed(const Remote::Operation operation) const
 {
     const auto &profile = m_connection->profile();
-    if ((m_connection->state() != Connection::State::Connected) || !profile
+    if ((!m_connection->dataReady()) || !profile
         || !profile->supports(Feature::PeerEditing) || m_torrentID.isEmpty()
         || !m_connection->store()->torrents().contains(m_torrentID))
     {
@@ -805,7 +813,7 @@ void Remote::PropertiesWidget::banSelectedPeers()
 void Remote::PropertiesWidget::refresh()
 {
     if (m_requestID || m_torrentID.isEmpty() || !m_expanded || !isVisible()
-        || (m_connection->state() != Connection::State::Connected))
+        || (!m_connection->dataReady()))
     {
         return;
     }
@@ -927,7 +935,7 @@ void Remote::PropertiesWidget::displayGeneral()
         const QJsonValue value = data.value(field);
         if (!value.isDouble()) return PropertiesWidget::tr("N/A");
         if (infinity && (value.toDouble() == -1)) return u"∞"_s;
-        return (value.toDouble() < 0) ? PropertiesWidget::tr("N/A") : QLocale().toString(value.toDouble(), 'f', precision);
+        return (value.toDouble() < 0) ? PropertiesWidget::tr("N/A") : Remote::numberDateLocale().toString(value.toDouble(), 'f', precision);
     };
     const auto unit = [&data](const QString &field, const bool speed = false, const bool limit = false) -> QString
     {
@@ -946,7 +954,7 @@ void Remote::PropertiesWidget::displayGeneral()
         const QJsonValue value = data.value(field);
         if (!value.isDouble() || (value.toDouble() < 0)) return PropertiesWidget::tr("N/A");
         if (value.toDouble() == 0) return zero;
-        return QLocale().toString(QDateTime::fromSecsSinceEpoch(value.toInteger()), QLocale::ShortFormat);
+        return Remote::numberDateLocale().toString(QDateTime::fromSecsSinceEpoch(value.toInteger()), QLocale::ShortFormat);
     };
     m_ui->labelSavePathVal->setText(text(u"save_path"_s));
     m_ui->labelInfohash1Val->setText(text(u"infohash_v1"_s).isEmpty() ? tr("N/A") : text(u"infohash_v1"_s));
@@ -966,7 +974,7 @@ void Remote::PropertiesWidget::displayGeneral()
     m_ui->labelTotalSizeVal->setText(unit(u"total_size"_s));
     m_ui->labelTotalPiecesVal->setText(tr("%1 x %2 (have %3)").arg(number(u"pieces_num"_s), unit(u"piece_size"_s), number(u"pieces_have"_s)));
     m_ui->labelProgressVal->setText(data.value(u"progress"_s).isDouble()
-        ? QLocale().toString(data.value(u"progress"_s).toDouble() * 100, 'f', 1) + u'%' : tr("N/A"));
+        ? Remote::numberDateLocale().toString(data.value(u"progress"_s).toDouble() * 100, 'f', 1) + u'%' : tr("N/A"));
     m_ui->labelAverageAvailabilityVal->setText(number(u"availability"_s, false, 3));
     const QString state = TransferListModel::normalizedState(torrent);
     const bool showAvailability = !state.startsWith(u"stopped") && !state.startsWith(u"queued")
@@ -1061,7 +1069,7 @@ QStringList Remote::PropertiesWidget::selectedTrackerURLs() const
 
 bool Remote::PropertiesWidget::trackerContextAvailable() const
 {
-    return (m_connection->state() == Connection::State::Connected) && m_connection->profile()
+    return (m_connection->dataReady()) && m_connection->profile()
         && !m_torrentID.isEmpty() && m_connection->store()->torrents().contains(m_torrentID);
 }
 
@@ -1311,7 +1319,7 @@ void Remote::PropertiesWidget::editWebSeeds(const Operation operation)
         {
             const QString text = line.trimmed();
             const QUrl url(text, QUrl::StrictMode);
-            if (!url.isValid() || url.host().isEmpty() || text.contains(u'|')
+            if (!url.isValid() || url.host().isEmpty() || !url.userInfo().isEmpty() || text.contains(u'|')
                 || (url.scheme() != u"http" && url.scheme() != u"https"))
             { emit errorOccurred(tr("Enter valid HTTP or HTTPS source URLs.")); return; }
             if (!newURLs.contains(text)) newURLs.append(text);

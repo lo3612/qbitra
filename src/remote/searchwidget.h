@@ -19,6 +19,7 @@ class QJsonValue;
 class QLabel;
 class QLineEdit;
 class QPushButton;
+class QProgressBar;
 class QShowEvent;
 class QTableWidget;
 
@@ -35,6 +36,7 @@ namespace Remote
 
     public:
         explicit SearchWidget(Connection *connection, QWidget *parent = nullptr);
+        void refreshFormattedValues();
 
     signals:
         void locateRequested(const QStringList &ids);
@@ -68,6 +70,10 @@ namespace Remote
         void invalidateRequests();
         void resetSession();
         void updateControls();
+        void updatePluginFeedback();
+        void beginPluginWait(const QJsonArray &plugins);
+        void finishPluginWait(bool confirmed);
+        bool pluginChangeConfirmed() const;
         bool supports(Operation operation) const;
         int currentJobID() const;
         Job *currentJob();
@@ -84,6 +90,7 @@ namespace Remote
         QPushButton *m_stop;
         QPushButton *m_delete;
         QTableWidget *m_results;
+        QProgressBar *m_progress;
         QPushButton *m_add;
         QPushButton *m_previous;
         QPushButton *m_next;
@@ -91,6 +98,7 @@ namespace Remote
         QLabel *m_feedback;
         QDialog *m_pluginDialog;
         QTableWidget *m_pluginTable;
+        QProgressBar *m_pluginProgress;
         QLineEdit *m_pluginSource;
         QPushButton *m_installPlugin;
         QPushButton *m_enablePlugin;
@@ -104,6 +112,10 @@ namespace Remote
         int m_offset = 0;
         int m_preferredJobID = 0;
         int m_pluginRefreshes = 0;
+        int m_pluginWaitAttempts = 0;
+        int m_pluginWaitLimit = 0;
+        Operation m_pluginWaitCommand {};
+        QJsonArray m_pluginWaitSnapshot;
         bool m_statusLoaded = false;
         bool m_resultsLoaded = false;
         bool m_pluginsLoaded = false;

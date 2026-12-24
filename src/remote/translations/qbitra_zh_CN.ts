@@ -8,24 +8,20 @@ Original qBittorrent translations and attribution retained. -->
     <context>
         <name>AboutDialog</name>
         <message>
+            <source>Attribution categories</source>
+            <translation>署名与致谢分类</translation>
+        </message>
+        <message>
             <source>About Qbitra</source>
             <translation>关于 Qbitra</translation>
-        </message>
-        <message>
-            <source>Remote qBittorrent client</source>
-            <translation>qBittorrent 远程客户端</translation>
-        </message>
-        <message>
-            <source>About</source>
-            <translation>关于</translation>
         </message>
         <message>
             <source>Authors and Credits</source>
             <translation>作者与致谢</translation>
         </message>
         <message>
-            <source>Includes historical qBittorrent credits.</source>
-            <translation>包含 qBittorrent 历史致谢。</translation>
+            <source>Includes historical qBittorrent credits. For current artwork, see the artwork notices and per-file manifest.</source>
+            <translation>包含 qBittorrent 历史致谢。当前图像素材的署名与许可请参见图像声明及逐文件清单。</translation>
         </message>
         <message>
             <source>Licenses</source>
@@ -36,8 +32,44 @@ Original qBittorrent translations and attribution retained. -->
             <translation>构建信息</translation>
         </message>
         <message>
-            <source>Copy build information</source>
-            <translation>复制构建信息</translation>
+            <source>About categories</source>
+            <translation>关于窗口分类</translation>
+        </message>
+        <message>
+            <source>Overview</source>
+            <translation>概览</translation>
+        </message>
+        <message>
+            <source>Compatibility</source>
+            <translation>兼容性</translation>
+        </message>
+        <message>
+            <source>About content</source>
+            <translation>关于窗口内容</translation>
+        </message>
+        <message>
+            <source>Qbitra application icon</source>
+            <translation>Qbitra 应用图标</translation>
+        </message>
+        <message>
+            <source>Application overview and links</source>
+            <translation>应用概览与链接</translation>
+        </message>
+        <message>
+            <source>Attribution text and links</source>
+            <translation>署名文本与链接</translation>
+        </message>
+        <message>
+            <source>Complete build information</source>
+            <translation>完整构建信息</translation>
+        </message>
+        <message>
+            <source>Copy version information</source>
+            <translation>复制版本信息</translation>
+        </message>
+        <message>
+            <source>Copy all build information</source>
+            <translation>复制全部构建信息</translation>
         </message>
     </context>
     <context>
@@ -374,8 +406,16 @@ Original qBittorrent translations and attribution retained. -->
             <translation>行为</translation>
         </message>
         <message>
+            <source>Appearance</source>
+            <translation>外观</translation>
+        </message>
+        <message>
             <source>Downloads</source>
             <translation>下载</translation>
+        </message>
+        <message>
+            <source>Automation</source>
+            <translation>自动化</translation>
         </message>
         <message>
             <source>Connection</source>
@@ -406,12 +446,24 @@ Original qBittorrent translations and attribution retained. -->
             <translation>界面</translation>
         </message>
         <message>
-            <source>Changing Interface settings requires application restart</source>
-            <translation>改变界面设置需要重启应用程序</translation>
+            <source>Storage</source>
+            <translation>存储</translation>
+        </message>
+        <message>
+            <source>Torrent checking</source>
+            <translation>种子校验</translation>
+        </message>
+        <message>
+            <source>The language selection is saved immediately, but the interface and its number and date formats change only after Qbitra restarts.</source>
+            <translation>语言选择会立即保存，但界面及其数字和日期格式仅在 Qbitra 重启后更改。</translation>
         </message>
         <message>
             <source>Language:</source>
             <translation>语言</translation>
+        </message>
+        <message>
+            <source>Number and date format:</source>
+            <translation>数字与日期格式：</translation>
         </message>
         <message>
             <source>Style:</source>
@@ -810,7 +862,7 @@ Original qBittorrent translations and attribution retained. -->
             <translation>添加 .torrent 文件后是否要删除它</translation>
         </message>
         <message>
-            <source>De&amp;lete .torrent file afterwards </source>
+            <source>De&amp;lete .torrent file afterwards</source>
             <translation>随后删除 .torrent 文件(&amp;L) </translation>
         </message>
         <message>
@@ -1701,7 +1753,23 @@ Use ';' to split multiple entries. Can use wildcard '*'.</source>
             <source>Restore connection bar defaults</source>
             <translation>恢复连接栏默认设置</translation>
         </message>
-    </context>
+            <message>
+            <source>Only when connection or data is not ready</source>
+            <translation>仅在连接或数据未就绪时显示</translation>
+        </message>
+        <message>
+            <source>Show address in the summary</source>
+            <translation>在摘要中显示地址</translation>
+        </message>
+        <message>
+            <source>Show last synchronization in the summary</source>
+            <translation>在摘要中显示上次同步时间</translation>
+        </message>
+        <message>
+            <source>Show connection details in the window title</source>
+            <translation>在标题栏中显示连接详情</translation>
+        </message>
+</context>
     <context>
         <name>PeerListWidget</name>
         <message>
@@ -2059,6 +2127,138 @@ Use ';' to split multiple entries. Can use wildcard '*'.</source>
             <source>Disabled (-1)</source>
             <translation>未启用（-1）</translation>
         </message>
+        <message>
+            <source>Another theme transaction is in progress.</source>
+            <translation>另一个主题事务正在进行中。</translation>
+        </message>
+        <message>
+            <source>Could not access safe theme storage paths.</source>
+            <translation>无法访问安全的主题存储路径。</translation>
+        </message>
+        <message>
+            <source>Could not back up the default theme.</source>
+            <translation>无法备份默认主题。</translation>
+        </message>
+        <message>
+            <source>Could not create theme folder.</source>
+            <translation>无法创建主题文件夹。</translation>
+        </message>
+        <message>
+            <source>Could not create theme recovery journal.</source>
+            <translation>无法创建主题恢复日志。</translation>
+        </message>
+        <message>
+            <source>Could not create theme staging folder.</source>
+            <translation>无法创建主题暂存文件夹。</translation>
+        </message>
+        <message>
+            <source>Could not finalize the default theme transaction.</source>
+            <translation>无法完成默认主题事务。</translation>
+        </message>
+        <message>
+            <source>Could not install the staged default theme.</source>
+            <translation>无法安装暂存的默认主题。</translation>
+        </message>
+        <message>
+            <source>Could not remove theme recovery journal.</source>
+            <translation>无法删除主题恢复日志。</translation>
+        </message>
+        <message>
+            <source>Could not remove theme transaction folder.</source>
+            <translation>无法删除主题事务文件夹。</translation>
+        </message>
+        <message>
+            <source>Could not replace a staged theme icon.</source>
+            <translation>无法替换暂存的主题图标。</translation>
+        </message>
+        <message>
+            <source>Could not restore the previous theme; recovery data was retained.</source>
+            <translation>无法恢复先前的主题；已保留恢复数据。</translation>
+        </message>
+        <message>
+            <source>Could not stage theme configuration.</source>
+            <translation>无法暂存主题配置。</translation>
+        </message>
+        <message>
+            <source>Could not stage theme file: %1</source>
+            <translation>无法暂存主题文件：%1</translation>
+        </message>
+        <message>
+            <source>Could not stage theme icon.</source>
+            <translation>无法暂存主题图标。</translation>
+        </message>
+        <message>
+            <source>Injected rollback failure; recovery data was retained.</source>
+            <translation>已注入回滚失败；已保留恢复数据。</translation>
+        </message>
+        <message>
+            <source>Invalid default theme color configuration.</source>
+            <translation>默认主题颜色配置无效。</translation>
+        </message>
+        <message>
+            <source>Invalid default theme color ID or value.</source>
+            <translation>默认主题颜色 ID 或值无效。</translation>
+        </message>
+        <message>
+            <source>Invalid default theme color: %1</source>
+            <translation>默认主题颜色无效：%1</translation>
+        </message>
+        <message>
+            <source>Invalid default theme icon ID.</source>
+            <translation>默认主题图标 ID 无效。</translation>
+        </message>
+        <message>
+            <source>Invalid default theme JSON configuration.</source>
+            <translation>默认主题 JSON 配置无效。</translation>
+        </message>
+        <message>
+            <source>Invalid theme recovery journal; no files were changed.</source>
+            <translation>主题恢复日志无效；未更改任何文件。</translation>
+        </message>
+        <message>
+            <source>The default theme changed outside this dialog. Reload it before applying.</source>
+            <translation>默认主题已在此对话框之外更改。应用前请重新加载。</translation>
+        </message>
+        <message>
+            <source>The default theme changed while preparing the transaction.</source>
+            <translation>准备事务期间默认主题发生了更改。</translation>
+        </message>
+        <message>
+            <source>The theme folder is not a directory.</source>
+            <translation>主题路径不是文件夹。</translation>
+        </message>
+        <message>
+            <source>The theme recovery backup is missing.</source>
+            <translation>缺少主题恢复备份。</translation>
+        </message>
+        <message>
+            <source>The theme transaction has already finished.</source>
+            <translation>主题事务已经结束。</translation>
+        </message>
+        <message>
+            <source>Theme commit failed. Recovery required: %1</source>
+            <translation>主题提交失败。需要恢复：%1</translation>
+        </message>
+        <message>
+            <source>Theme icons must contain between 1 byte and 4 MiB.</source>
+            <translation>主题图标大小必须介于 1 字节和 4 MiB 之间。</translation>
+        </message>
+        <message>
+            <source>Theme storage cannot contain symbolic links or junctions.</source>
+            <translation>主题存储不能包含符号链接或目录联接。</translation>
+        </message>
+        <message>
+            <source>UI theme icons must be valid SVG or PNG images.</source>
+            <translation>界面主题图标必须是有效的 SVG 或 PNG 图像。</translation>
+        </message>
+        <message>
+            <source>Unrecognized theme transaction leftovers require attention.</source>
+            <translation>存在无法识别的主题事务残留，需要处理。</translation>
+        </message>
+        <message>
+            <source>Unsupported file in theme folder.</source>
+            <translation>主题文件夹中存在不支持的文件。</translation>
+        </message>
     </context>
     <context>
         <name>RSSFeedDialog</name>
@@ -2157,8 +2357,32 @@ Use ';' to split multiple entries. Can use wildcard '*'.</source>
     <context>
         <name>Remote::AboutDialog</name>
         <message>
-            <source>Document unavailable: %1</source>
-            <translation>文档不可用：%1</translation>
+            <source>Attribution categories</source>
+            <translation>署名与致谢分类</translation>
+        </message>
+        <message>
+            <source>Third-party artwork and components</source>
+            <translation>第三方美术资源与组件</translation>
+        </message>
+        <message>
+            <source>Contributors retain copyright in their contributions; see AUTHORS for the original records.</source>
+            <translation>贡献者保留各自贡献的版权；原始记录请参见 AUTHORS。</translation>
+        </message>
+        <message>
+            <source>Read original AUTHORS</source>
+            <translation>阅读原始 AUTHORS</translation>
+        </message>
+        <message>
+            <source>Component names and license expressions below come from the release SBOM. Follow a component link for its license and attribution notices.</source>
+            <translation>以下组件名称与许可表达式来自发行 SBOM。点击组件链接可查看其许可及署名声明。</translation>
+        </message>
+        <message>
+            <source>Release component information unavailable: %1</source>
+            <translation>发行组件信息不可用：%1</translation>
+        </message>
+        <message>
+            <source>Link feedback</source>
+            <translation>链接反馈</translation>
         </message>
         <message>
             <source>Unknown</source>
@@ -2169,24 +2393,8 @@ Use ';' to split multiple entries. Can use wildcard '*'.</source>
             <translation>关于 Qbitra</translation>
         </message>
         <message>
-            <source>Downloads and seeding run on your qBittorrent server.</source>
-            <translation>下载与做种在您的 qBittorrent 服务器上运行。</translation>
-        </message>
-        <message>
-            <source>Independent desktop client for the qBittorrent Web API.</source>
-            <translation>用于 qBittorrent Web API 的独立桌面客户端。</translation>
-        </message>
-        <message>
-            <source>Derived from qBittorrent %1. Independently maintained; not an official qBittorrent release.</source>
-            <translation>基于 qBittorrent %1 衍生，独立维护，非 qBittorrent 官方发行版。</translation>
-        </message>
-        <message>
-            <source>Qbitra additions: Copyright (C) 2026 lo3612; contributors retain copyright in their contributions. Upstream credits are preserved.</source>
-            <translation>Qbitra 新增与修改部分：Copyright (C) 2026 lo3612；贡献者保留各自贡献内容的版权。上游署名予以保留。</translation>
-        </message>
-        <message>
-            <source>Qbitra-authored code: GPL-3.0-or-later. Current distribution: GNU GPL version 3. Third-party components retain their own licenses. No warranty.</source>
-            <translation>Qbitra 自有代码：GPL-3.0-or-later。当前组合发行采用 GNU GPL 第 3 版。第三方组件保留各自的许可证。不提供担保。</translation>
+            <source>Independent desktop client for the qBittorrent WebAPI.</source>
+            <translation>用于 qBittorrent WebAPI 的独立桌面客户端。</translation>
         </message>
         <message>
             <source>Authors and Credits</source>
@@ -2195,10 +2403,6 @@ Use ';' to split multiple entries. Can use wildcard '*'.</source>
         <message>
             <source>Licenses</source>
             <translation>许可证</translation>
-        </message>
-        <message>
-            <source>Attribution document</source>
-            <translation>署名文档</translation>
         </message>
         <message>
             <source>Project authors</source>
@@ -2225,52 +2429,8 @@ Use ';' to split multiple entries. Can use wildcard '*'.</source>
             <translation>qBittorrent：Christophe Dumez 及贡献者。</translation>
         </message>
         <message>
-            <source>License document</source>
-            <translation>许可文档</translation>
-        </message>
-        <message>
-            <source>Qbitra licensing notice (COPYING)</source>
-            <translation>Qbitra 许可声明（COPYING）</translation>
-        </message>
-        <message>
-            <source>GNU GPL 3.0</source>
-            <translation>GNU GPL 3.0</translation>
-        </message>
-        <message>
-            <source>GNU GPL 2.0</source>
-            <translation>GNU GPL 2.0</translation>
-        </message>
-        <message>
-            <source>Third-party notices</source>
-            <translation>第三方声明</translation>
-        </message>
-        <message>
-            <source>Qt licenses</source>
-            <translation>Qt 许可证</translation>
-        </message>
-        <message>
-            <source>Qt translations</source>
-            <translation>Qt 翻译</translation>
-        </message>
-        <message>
-            <source>Artwork licenses</source>
-            <translation>图像许可证</translation>
-        </message>
-        <message>
-            <source>Windows runtime</source>
-            <translation>Windows 运行库</translation>
-        </message>
-        <message>
-            <source>Source code and distribution</source>
-            <translation>源码与分发</translation>
-        </message>
-        <message>
             <source>Qbitra</source>
             <translation>Qbitra</translation>
-        </message>
-        <message>
-            <source>Upstream baseline</source>
-            <translation>上游基线</translation>
         </message>
         <message>
             <source>Build configuration</source>
@@ -2309,60 +2469,898 @@ Use ';' to split multiple entries. Can use wildcard '*'.</source>
             <translation>Qt 模块</translation>
         </message>
         <message>
-            <source>Compatibility target: qBittorrent 4.0.0 to 5.3.0.</source>
-            <translation>兼容性目标：qBittorrent 4.0.0 至 5.3.0。</translation>
-        </message>
-        <message>
             <source>Unable to open link: %1</source>
             <translation>无法打开链接：%1</translation>
         </message>
         <message>
-            <source>Upstream project</source>
-            <translation>上游项目</translation>
+            <source>Build metadata is captured at CMake configuration time. A modified source tree includes changes beyond the source revision; unknown means the source state could not be determined. The version alone does not identify a release source snapshot.</source>
+            <translation>构建元数据记录于 CMake 配置时。源码树若有修改，实际内容还包含基准提交之外的变更；unknown 表示无法确定源码状态。单凭版本号不能确定发行版的源码快照。</translation>
         </message>
         <message>
-            <source>Copyright</source>
-            <translation>版权</translation>
+            <source>Stable adaptation reference</source>
+            <translation>稳定适配参考</translation>
         </message>
         <message>
-            <source>License</source>
-            <translation>许可</translation>
+            <source>Adapted feature by feature; this is not a full merge of the upstream release or a claim that every WebAPI endpoint is implemented.</source>
+            <translation>按功能逐项进行适配；这并不表示已完整合并上游发行版，也不表示已实现所有 WebAPI 端点。</translation>
         </message>
         <message>
-            <source>License overview</source>
-            <translation>许可概览</translation>
+            <source>Historical source import</source>
+            <translation>历史源码导入</translation>
         </message>
         <message>
-            <source>Current distribution</source>
-            <translation>当前组合发行</translation>
+            <source>qBittorrent %1. Retained upstream code, forms and credits keep their original provenance.</source>
+            <translation>qBittorrent %1。沿用的上游代码、界面表单和署名仍保留原有来源信息。</translation>
         </message>
         <message>
-            <source>GNU GPL version 3. The included Qt standard-control translations are licensed under GPL-3.0-only.</source>
-            <translation>采用 GNU GPL 第 3 版。内含的 Qt 标准控件翻译采用 GPL-3.0-only。</translation>
+            <source>Qbitra is independently maintained by lo3612 and contributors. It is not an official qBittorrent release and is not endorsed by the qBittorrent project.</source>
+            <translation>Qbitra 由 lo3612 和贡献者独立维护，并非 qBittorrent 官方发行版，也未获 qBittorrent 项目背书。</translation>
         </message>
         <message>
-            <source>Qbitra-authored code</source>
-            <translation>Qbitra 自有代码</translation>
+            <source>Project source</source>
+            <translation>项目源码</translation>
         </message>
         <message>
-            <source>GPL-3.0-or-later. This later-version permission does not change third-party license terms.</source>
-            <translation>采用 GPL-3.0-or-later。可选用后续版本的授权不改变第三方组件的许可条款。</translation>
+            <source>Report an issue</source>
+            <translation>报告问题</translation>
         </message>
         <message>
-            <source>Upstream and third-party components</source>
-            <translation>上游与第三方组件</translation>
+            <source>Upstream release tag</source>
+            <translation>上游发布标签</translation>
         </message>
         <message>
-            <source>Retained qBittorrent code: GPL-2.0-or-later, with its copyright notices and OpenSSL linking exception preserved. Qt libraries, translations and artwork retain their own terms.</source>
-            <translation>保留的 qBittorrent 代码采用 GPL-2.0-or-later，并保留其版权声明与 OpenSSL 链接例外。Qt 库、翻译及图像素材各自保留原有许可条款。</translation>
+            <source>Upstream tag object</source>
+            <translation>上游标签对象</translation>
         </message>
         <message>
-            <source>You may redistribute and modify this software under the applicable license terms. It is provided without warranty.</source>
-            <translation>您可以依照适用许可条款再分发和修改本软件。本软件不提供担保。</translation>
+            <source>Upstream source commit (peeled tag)</source>
+            <translation>上游源码提交（标签最终指向的提交）</translation>
         </message>
         <message>
-            <source>Licensing notice</source>
-            <translation>许可声明</translation>
+            <source>Upstream repository</source>
+            <translation>上游仓库</translation>
+        </message>
+        <message>
+            <source>Configured at (UTC)</source>
+            <translation>配置时间（UTC）</translation>
+        </message>
+        <message>
+            <source>Historical import and stable adaptation reference are distinct from this Qbitra build's source revision. No upstream merge is implied.</source>
+            <translation>历史源码导入与稳定适配参考均不同于此 Qbitra 构建的源码基准提交，并不表示已合并上游代码。</translation>
+        </message>
+        <message>
+            <source>Get corresponding source code</source>
+            <translation>获取对应源代码</translation>
+        </message>
+        <message>
+            <source>Release notes</source>
+            <translation>发行说明</translation>
+        </message>
+        <message>
+            <source>Compatibility</source>
+            <translation>兼容性</translation>
+        </message>
+        <message>
+            <source>WebAPI compatibility</source>
+            <translation>WebAPI 兼容性</translation>
+        </message>
+        <message>
+            <source>Release license information unavailable: %1</source>
+            <translation>发行许可信息不可用：%1</translation>
+        </message>
+        <message>
+            <source>Informal summary (not legal text)</source>
+            <translation>非正式摘要（非法律文本）</translation>
+        </message>
+        <message>
+            <source>Current distribution: GNU GPL version 3, without warranty.</source>
+            <translation>当前发行采用 GNU GPL 第 3 版，不提供担保。</translation>
+        </message>
+        <message>
+            <source>Current distribution: see the release SBOM for applicable license terms.</source>
+            <translation>当前发行的适用许可条款请参阅发行 SBOM。</translation>
+        </message>
+        <message>
+            <source>Qbitra-authored code: %1. Qt standard-control translations: %2. Other components retain their own terms.</source>
+            <translation>Qbitra 自有代码：%1。Qt 标准控件翻译：%2。其他组件保留各自条款。</translation>
+        </message>
+        <message>
+            <source>WebAPI support is operation- and parameter-specific. See the Compatibility page for implemented routes, version requirements and limits; accepting a connection is not full API compatibility or proof of live validation.</source>
+            <translation>WebAPI 的支持情况因操作和参数而异。请在“兼容性”页面查看已实现的路由、版本要求和限制。能够建立连接并不代表 API 完全兼容，也不证明已在实际服务端上验证。</translation>
+        </message>
+    </context>
+    <context>
+        <name>Remote::APICompatibilityCatalog</name>
+        <message>
+            <source>Legacy API %1+</source>
+            <translation>旧版 API %1+</translation>
+        </message>
+        <message>
+            <source>Legacy API %1+ or WebAPI 2.x</source>
+            <translation>旧版 API %1+ 或 WebAPI 2.x</translation>
+        </message>
+        <message>
+            <source>WebAPI %1+</source>
+            <translation>WebAPI %1+</translation>
+        </message>
+        <message>
+            <source>qBittorrent %1+ and WebAPI %2+</source>
+            <translation>qBittorrent %1+ 且 WebAPI %2+</translation>
+        </message>
+        <message>
+            <source>qBittorrent %1+ and WebAPI 2.x</source>
+            <translation>qBittorrent %1+ 且 WebAPI 2.x</translation>
+        </message>
+        <message>
+            <source>WebAPI 2.x; no additional version gate</source>
+            <translation>WebAPI 2.x；无额外版本要求</translation>
+        </message>
+        <message>
+            <source>Connection and synchronization</source>
+            <translation>连接与同步</translation>
+        </message>
+        <message>
+            <source>Transfers and files</source>
+            <translation>传输与文件</translation>
+        </message>
+        <message>
+            <source>Organization and sharing</source>
+            <translation>分类与分享</translation>
+        </message>
+        <message>
+            <source>Server administration</source>
+            <translation>服务端管理</translation>
+        </message>
+        <message>
+            <source>RSS</source>
+            <translation>RSS</translation>
+        </message>
+        <message>
+            <source>Search</source>
+            <translation>搜索</translation>
+        </message>
+        <message>
+            <source>Torrent creator</source>
+            <translation>种子制作</translation>
+        </message>
+        <message>
+            <source>Legacy API / WebAPI 2.x</source>
+            <translation>旧版 API / WebAPI 2.x</translation>
+        </message>
+        <message>
+            <source>Signs in with WebUI credentials when the connection handshake requires it. Not used for API-key authentication.</source>
+            <translation>在连接握手需要时使用 WebUI 凭据登录。API 密钥认证不使用此路由。</translation>
+        </message>
+        <message>
+            <source>The route is declared but not called. Disconnecting clears the local connection and its cookies.</source>
+            <translation>此路由已声明，但不会调用。断开连接会清除本机连接及其 Cookie。</translation>
+        </message>
+        <message>
+            <source>Reads the qBittorrent application version during the handshake.</source>
+            <translation>在握手时读取 qBittorrent 应用程序版本。</translation>
+        </message>
+        <message>
+            <source>Reads the WebAPI version or legacy integer API version during the handshake.</source>
+            <translation>在握手时读取 WebAPI 版本或以整数表示的旧版 API 版本。</translation>
+        </message>
+        <message>
+            <source>Synchronizes transfers, server state, categories and tags where returned.</source>
+            <translation>同步服务端返回的传输任务、服务端状态、分类和标签。</translation>
+        </message>
+        <message>
+            <source>Reads peer connection details for the selected torrent.</source>
+            <translation>读取选中种子的 Peer 连接详情。</translation>
+        </message>
+        <message>
+            <source>Adds peer addresses to selected torrents.</source>
+            <translation>为选中的种子添加 Peer 地址。</translation>
+        </message>
+        <message>
+            <source>Bans selected peer addresses on the server.</source>
+            <translation>在服务端封禁选中的 Peer 地址。</translation>
+        </message>
+        <message>
+            <source>Reads transfer totals, sizes, limits and other torrent properties.</source>
+            <translation>读取传输总量、大小、限制及其他种子属性。</translation>
+        </message>
+        <message>
+            <source>Reads tracker URLs, status and tier information.</source>
+            <translation>读取 Tracker 的 URL、状态和层级信息。</translation>
+        </message>
+        <message>
+            <source>Reads a torrent's HTTP web seeds.</source>
+            <translation>读取种子的 HTTP Web 种子。</translation>
+        </message>
+        <message>
+            <source>Reads the content tree, file priorities and completion progress.</source>
+            <translation>读取内容树、文件优先级及完成进度。</translation>
+        </message>
+        <message>
+            <source>Reads the completion state of each torrent piece.</source>
+            <translation>读取种子各分块的完成状态。</translation>
+        </message>
+        <message>
+            <source>Reads availability for individual torrent pieces.</source>
+            <translation>读取种子各分块的可用性。</translation>
+        </message>
+        <message>
+            <source>Changes file priorities; batch requests have a separate version gate.</source>
+            <translation>修改文件优先级；批量请求有单独的版本要求。</translation>
+        </message>
+        <message>
+            <source>Starts selected transfers. The client uses resume on qBittorrent 4.x and start on 5.x.</source>
+            <translation>启动选中的传输任务。客户端在 qBittorrent 4.x 上使用 resume，在 5.x 上使用 start。</translation>
+        </message>
+        <message>
+            <source>Stops selected transfers. The client uses pause on qBittorrent 4.x and stop on 5.x.</source>
+            <translation>停止选中的传输任务。客户端在 qBittorrent 4.x 上使用 pause，在 5.x 上使用 stop。</translation>
+        </message>
+        <message>
+            <source>%1 (keep files)</source>
+            <translation>%1（保留文件）</translation>
+        </message>
+        <message>
+            <source>Removes tasks without deleting their content.</source>
+            <translation>移除任务，但不删除其内容。</translation>
+        </message>
+        <message>
+            <source>%1 (delete files)</source>
+            <translation>%1（删除文件）</translation>
+        </message>
+        <message>
+            <source>Removes tasks and deletes their content; the legacy API uses deletePerm.</source>
+            <translation>移除任务并删除其内容；旧版 API 使用 deletePerm。</translation>
+        </message>
+        <message>
+            <source>Hash-checks content for existing torrents on the server.</source>
+            <translation>在服务端对现有种子的内容进行哈希校验。</translation>
+        </message>
+        <message>
+            <source>Force-starts existing transfers outside normal queue limits.</source>
+            <translation>强制启动现有的传输任务，不受常规队列限制。</translation>
+        </message>
+        <message>
+            <source>Requests a tracker reannounce. Targeting selected tracker URLs requires WebAPI 2.16.2 or later.</source>
+            <translation>请求向 Tracker 重新汇报。仅向选中的 Tracker URL 汇报需要 WebAPI 2.16.2 或更高版本。</translation>
+        </message>
+        <message>
+            <source>Changes a task's display name without renaming its content.</source>
+            <translation>修改任务的显示名称，但不重命名其内容。</translation>
+        </message>
+        <message>
+            <source>Toggles sequential downloading for existing transfers.</source>
+            <translation>切换现有传输任务的顺序下载设置。</translation>
+        </message>
+        <message>
+            <source>Toggles first and last piece priority for existing transfers.</source>
+            <translation>切换现有传输任务的首尾分块优先设置。</translation>
+        </message>
+        <message>
+            <source>Changes super-seeding mode for selected torrents.</source>
+            <translation>更改选中种子的超级做种模式。</translation>
+        </message>
+        <message>
+            <source>Changes automatic management for existing torrents.</source>
+            <translation>更改现有种子的自动任务管理设置。</translation>
+        </message>
+        <message>
+            <source>Sets per-torrent download speed limits.</source>
+            <translation>设置单个种子的下载限速。</translation>
+        </message>
+        <message>
+            <source>Sets per-torrent upload speed limits.</source>
+            <translation>设置单个种子的上传限速。</translation>
+        </message>
+        <message>
+            <source>Moves torrent content to a different location on the server.</source>
+            <translation>将种子内容移至服务端的其他位置。</translation>
+        </message>
+        <message>
+            <source>Sets an existing torrent's final save path.</source>
+            <translation>设置现有种子的最终保存路径。</translation>
+        </message>
+        <message>
+            <source>Sets an existing torrent's temporary download path.</source>
+            <translation>设置现有种子的临时下载路径。</translation>
+        </message>
+        <message>
+            <source>Adds HTTP web seeds to an existing torrent.</source>
+            <translation>为现有种子添加 HTTP Web 种子。</translation>
+        </message>
+        <message>
+            <source>Changes an existing HTTP web seed URL.</source>
+            <translation>修改现有 HTTP Web 种子的 URL。</translation>
+        </message>
+        <message>
+            <source>Removes selected HTTP web seeds.</source>
+            <translation>移除选中的 HTTP Web 种子。</translation>
+        </message>
+        <message>
+            <source>Reads the remote build and library versions.</source>
+            <translation>读取远程服务端的构建版本和库版本。</translation>
+        </message>
+        <message>
+            <source>Generates or replaces the remote API key after confirmation.</source>
+            <translation>确认后生成或更换远程服务端的 API 密钥。</translation>
+        </message>
+        <message>
+            <source>Revokes the remote API key after confirmation.</source>
+            <translation>确认后撤销远程服务端的 API 密钥。</translation>
+        </message>
+        <message>
+            <source>Reads cookies used by the remote qBittorrent instance, not this client's session cookies.</source>
+            <translation>读取远程 qBittorrent 实例使用的 Cookie，而非本客户端的会话 Cookie。</translation>
+        </message>
+        <message>
+            <source>Updates cookies used by the remote qBittorrent instance.</source>
+            <translation>更新远程 qBittorrent 实例使用的 Cookie。</translation>
+        </message>
+        <message>
+            <source>Requests a test email from the server's configured mail service.</source>
+            <translation>请求通过服务端配置的邮件服务发送测试邮件。</translation>
+        </message>
+        <message>
+            <source>Reads the server's network interfaces for the preferences editor.</source>
+            <translation>读取服务端的网卡列表，供设置编辑器使用。</translation>
+        </message>
+        <message>
+            <source>Reads addresses on the selected server network interface.</source>
+            <translation>读取服务端所选网卡上的地址。</translation>
+        </message>
+        <message>
+            <source>Stops the qBittorrent process after confirmation; does not shut down its operating system.</source>
+            <translation>确认后停止 qBittorrent 进程，不会关闭其所在的操作系统。</translation>
+        </message>
+        <message>
+            <source>Moves selected transfers to the top of the queue.</source>
+            <translation>将选中的传输任务移至队首。</translation>
+        </message>
+        <message>
+            <source>Moves selected transfers up in the queue.</source>
+            <translation>将选中的传输任务在队列中上移。</translation>
+        </message>
+        <message>
+            <source>Moves selected transfers down in the queue.</source>
+            <translation>将选中的传输任务在队列中下移。</translation>
+        </message>
+        <message>
+            <source>Moves selected transfers to the bottom of the queue.</source>
+            <translation>将选中的传输任务移至队尾。</translation>
+        </message>
+        <message>
+            <source>Switches the server between normal and alternative speed limits.</source>
+            <translation>在常规限速与备用限速之间切换服务端设置。</translation>
+        </message>
+        <message>
+            <source>Reads server preferences; older servers remain read-only in the client.</source>
+            <translation>读取服务端设置；旧版服务端的设置在本客户端中为只读。</translation>
+        </message>
+        <message>
+            <source>WebAPI 2.6.1+ for writes</source>
+            <translation>写入需要 WebAPI 2.6.1+</translation>
+        </message>
+        <message>
+            <source>The route is mapped for both API families, but the client blocks sparse writes before WebAPI 2.6.1. Only exposed, compatible settings can be changed.</source>
+            <translation>两类 API 均有此路由，但在 WebAPI 2.6.1 之前，本客户端禁止只写入变更项的局部更新。只能修改接口开放且兼容的设置。</translation>
+        </message>
+        <message>
+            <source>Pauses the remote BitTorrent session without changing individual task states.</source>
+            <translation>暂停远程 BitTorrent 会话，不改变各任务的状态。</translation>
+        </message>
+        <message>
+            <source>Resumes the remote BitTorrent session.</source>
+            <translation>恢复远程 BitTorrent 会话。</translation>
+        </message>
+        <message>
+            <source>Adds tracker URLs to an existing torrent.</source>
+            <translation>为现有种子添加 Tracker URL。</translation>
+        </message>
+        <message>
+            <source>Changes a selected tracker's URL; changing its tier has a separate version gate.</source>
+            <translation>修改选中的 Tracker 的 URL；修改其层级有单独的版本要求。</translation>
+        </message>
+        <message>
+            <source>Removes selected trackers. The URL encoding depends on the server application version.</source>
+            <translation>移除选中的 Tracker。URL 编码方式取决于服务端应用程序的版本。</translation>
+        </message>
+        <message>
+            <source>%1 (URLs)</source>
+            <translation>%1（URL）</translation>
+        </message>
+        <message>
+            <source>Submits magnet links or torrent URLs; the legacy API uses download. HTTP acceptance reporting has a separate version gate.</source>
+            <translation>提交磁力链接或种子 URL；旧版 API 使用 download。可靠地报告 HTTP 请求是否已受理有单独的版本要求。</translation>
+        </message>
+        <message>
+            <source>%1 (torrent files)</source>
+            <translation>%1（种子文件）</translation>
+        </message>
+        <message>
+            <source>Uploads local .torrent metadata; the legacy API uses upload. Does not upload the torrent's content.</source>
+            <translation>上传本机 .torrent 文件的元数据；旧版 API 使用 upload。不会上传种子的内容。</translation>
+        </message>
+        <message>
+            <source>Assigns or clears the category for selected torrents.</source>
+            <translation>设置或清除选中种子的分类。</translation>
+        </message>
+        <message>
+            <source>Assigns tags to existing torrents.</source>
+            <translation>为现有种子添加标签。</translation>
+        </message>
+        <message>
+            <source>Unassigns tags from selected torrents without deleting the tags globally.</source>
+            <translation>解除选中种子与标签的关联，不会在整个服务端删除这些标签。</translation>
+        </message>
+        <message>
+            <source>Creates a category; setting its save path has a separate version gate.</source>
+            <translation>创建分类；指定保存路径有单独的版本要求。</translation>
+        </message>
+        <message>
+            <source>Edits a category's options. Older servers rebuild options instead of preserving omitted fields.</source>
+            <translation>编辑分类选项。旧版服务端会重新生成选项，不会保留未提交的字段。</translation>
+        </message>
+        <message>
+            <source>Removes selected categories.</source>
+            <translation>移除选中的分类。</translation>
+        </message>
+        <message>
+            <source>Creates server tags.</source>
+            <translation>创建服务端标签。</translation>
+        </message>
+        <message>
+            <source>Deletes server tags.</source>
+            <translation>删除服务端标签。</translation>
+        </message>
+        <message>
+            <source>Reads current torrent data for the sharing-limit editor and verifies tasks during staged content renaming.</source>
+            <translation>为分享限制编辑器读取当前种子数据，并在分阶段重命名内容时核验任务。</translation>
+        </message>
+        <message>
+            <source>Reads current category data for the category sharing-limit editor. Older compatible versions can still provide categories through sync/maindata.</source>
+            <translation>为分类分享限制编辑器读取当前的分类数据。旧的兼容版本仍可通过 sync/maindata 提供分类数据。</translation>
+        </message>
+        <message>
+            <source>Edits per-torrent sharing limits. Inactive time, actions and matching modes have additional version gates.</source>
+            <translation>编辑单个种子的分享限制。非活跃时间、限制动作和匹配模式另有版本要求。</translation>
+        </message>
+        <message>
+            <source>%1 (sharing limits)</source>
+            <translation>%1（分享限制）</translation>
+        </message>
+        <message>
+            <source>Edits category sharing limits using the category edit route.</source>
+            <translation>通过分类编辑路由修改分类分享限制。</translation>
+        </message>
+        <message>
+            <source>Renames a torrent file. Depending on the profile, the client sends an index or old and new paths.</source>
+            <translation>重命名种子中的文件。客户端根据 API 兼容配置发送文件索引，或发送原路径和新路径。</translation>
+        </message>
+        <message>
+            <source>WebAPI 2.8.0+; also qBittorrent 4.3.3 with WebAPI 2.7.0</source>
+            <translation>WebAPI 2.8.0+；也支持使用 WebAPI 2.7.0 的 qBittorrent 4.3.3</translation>
+        </message>
+        <message>
+            <source>Renames a directory in a torrent's content tree.</source>
+            <translation>重命名种子内容树中的目录。</translation>
+        </message>
+        <message>
+            <source>Lists server directories for the remote path picker.</source>
+            <translation>列出服务端目录，供远程路径选择器使用。</translation>
+        </message>
+        <message>
+            <source>Exports metadata from an existing torrent as a .torrent file.</source>
+            <translation>将现有种子的元数据导出为 .torrent 文件。</translation>
+        </message>
+        <message>
+            <source>Reads execution log entries returned by the server.</source>
+            <translation>读取服务端返回的执行日志条目。</translation>
+        </message>
+        <message>
+            <source>Reads peer log entries returned by the server.</source>
+            <translation>读取服务端返回的用户日志条目。</translation>
+        </message>
+        <message>
+            <source>Fetches magnet or URL metadata on the server for the add preview.</source>
+            <translation>在服务端获取磁力链接或 URL 的元数据，供添加前预览。</translation>
+        </message>
+        <message>
+            <source>Parses uploaded .torrent metadata for the add preview.</source>
+            <translation>解析上传的 .torrent 元数据，供添加前预览。</translation>
+        </message>
+        <message>
+            <source>Saves previously fetched or parsed metadata as a .torrent file.</source>
+            <translation>将已获取或解析的元数据保存为 .torrent 文件。</translation>
+        </message>
+        <message>
+            <source>Downloads selected completed torrent files to this computer.</source>
+            <translation>将种子中选中且已在服务端下载完成的文件下载到本机。</translation>
+        </message>
+        <message>
+            <source>Checks space at a path on the server.</source>
+            <translation>检查服务端指定路径的可用空间。</translation>
+        </message>
+        <message>
+            <source>Reads the RSS feed tree and articles.</source>
+            <translation>读取 RSS 订阅树及文章。</translation>
+        </message>
+        <message>
+            <source>Reads automatic-download rules.</source>
+            <translation>读取自动下载规则。</translation>
+        </message>
+        <message>
+            <source>Subscribes to an RSS feed.</source>
+            <translation>订阅 RSS 源。</translation>
+        </message>
+        <message>
+            <source>Creates a folder in the RSS tree.</source>
+            <translation>在 RSS 订阅树中创建文件夹。</translation>
+        </message>
+        <message>
+            <source>Removes a feed or folder from the RSS tree.</source>
+            <translation>从 RSS 订阅树中移除订阅或文件夹。</translation>
+        </message>
+        <message>
+            <source>Moves a feed or folder in the RSS tree.</source>
+            <translation>在 RSS 订阅树中移动订阅或文件夹。</translation>
+        </message>
+        <message>
+            <source>Replaces a subscribed RSS feed's URL.</source>
+            <translation>替换已订阅的 RSS 源的 URL。</translation>
+        </message>
+        <message>
+            <source>Requests a refresh of the selected RSS feed.</source>
+            <translation>请求刷新选中的 RSS 订阅。</translation>
+        </message>
+        <message>
+            <source>Marks RSS articles as read on the server.</source>
+            <translation>在服务端将 RSS 文章标为已读。</translation>
+        </message>
+        <message>
+            <source>Creates or updates an RSS automatic-download rule.</source>
+            <translation>创建或更新 RSS 自动下载规则。</translation>
+        </message>
+        <message>
+            <source>Renames an RSS automatic-download rule.</source>
+            <translation>重命名 RSS 自动下载规则。</translation>
+        </message>
+        <message>
+            <source>Removes an RSS automatic-download rule.</source>
+            <translation>移除 RSS 自动下载规则。</translation>
+        </message>
+        <message>
+            <source>Sets a refresh interval for an individual feed.</source>
+            <translation>为单个 RSS 订阅设置刷新间隔。</translation>
+        </message>
+        <message>
+            <source>Copies an RSS rule under a new name.</source>
+            <translation>以新名称复制 RSS 规则。</translation>
+        </message>
+        <message>
+            <source>Imports RSS rules from a local file.</source>
+            <translation>从本机文件导入 RSS 规则。</translation>
+        </message>
+        <message>
+            <source>Exports RSS rules to a local file.</source>
+            <translation>将 RSS 规则导出到本机文件。</translation>
+        </message>
+        <message>
+            <source>Previews articles that match an RSS rule.</source>
+            <translation>预览与 RSS 规则匹配的文章。</translation>
+        </message>
+        <message>
+            <source>Starts a search job using server-side plugins.</source>
+            <translation>使用服务端插件启动搜索任务。</translation>
+        </message>
+        <message>
+            <source>Reads the job list and polls the progress of server searches.</source>
+            <translation>读取任务列表并轮询服务端搜索的进度。</translation>
+        </message>
+        <message>
+            <source>Reads a page of search results.</source>
+            <translation>读取一页搜索结果。</translation>
+        </message>
+        <message>
+            <source>Lists the search plugins installed on the server.</source>
+            <translation>列出服务端已安装的搜索插件。</translation>
+        </message>
+        <message>
+            <source>Stops a search job without removing its results.</source>
+            <translation>停止搜索任务，但保留其结果。</translation>
+        </message>
+        <message>
+            <source>Removes a search job and its results.</source>
+            <translation>移除搜索任务及其结果。</translation>
+        </message>
+        <message>
+            <source>The route is checked but not called. A selected result opens the add dialog; confirmation sends torrents/add with the downloader parameter.</source>
+            <translation>客户端检查此路由，但不会调用。选中的搜索结果会在添加窗口中打开；确认后将调用 torrents/add，并传入 downloader 参数。</translation>
+        </message>
+        <message>
+            <source>Installs a search plugin on the server.</source>
+            <translation>在服务端安装搜索插件。</translation>
+        </message>
+        <message>
+            <source>Removes a search plugin from the server.</source>
+            <translation>从服务端移除搜索插件。</translation>
+        </message>
+        <message>
+            <source>Enables or disables a search plugin.</source>
+            <translation>启用或禁用搜索插件。</translation>
+        </message>
+        <message>
+            <source>Requests updates to installed search plugins.</source>
+            <translation>请求更新已安装的搜索插件。</translation>
+        </message>
+        <message>
+            <source>Starts creating a .torrent file from server-side content.</source>
+            <translation>根据服务端已有内容启动 .torrent 文件制作任务。</translation>
+        </message>
+        <message>
+            <source>Reads the list and progress of torrent creation tasks.</source>
+            <translation>读取种子制作任务的列表及进度。</translation>
+        </message>
+        <message>
+            <source>Retrieves a .torrent file from a completed creation task.</source>
+            <translation>获取已完成的制作任务所生成的 .torrent 文件。</translation>
+        </message>
+        <message>
+            <source>Removes a torrent creation task.</source>
+            <translation>移除种子制作任务。</translation>
+        </message>
+        <message>
+            <source>Advanced add options</source>
+            <translation>高级添加选项</translation>
+        </message>
+        <message>
+            <source>The forced, stopCondition and rename parameters can force-start a new task, stop it after metadata retrieval or file checking, or override its display name. Stop conditions are unavailable during staged content renaming.</source>
+            <translation>forced、stopCondition 和 rename 参数可分别用于强制启动新任务、在获取元数据或校验文件后停止任务，以及覆盖任务显示名称。分阶段重命名内容时不能使用停止条件。</translation>
+        </message>
+        <message>
+            <source>For local .torrent inputs, seed existing remote content without uploading it. The client uses seedMode from WebAPI 2.16.0 and skip_checking before it. Seed mode is disabled during staged content renaming.</source>
+            <translation>添加本机 .torrent 文件时，可对远端已有内容做种，无需上传内容。从 WebAPI 2.16.0 起使用 seedMode，此前使用 skip_checking。分阶段重命名内容时禁用做种模式。</translation>
+        </message>
+        <message>
+            <source>Tags when adding torrents</source>
+            <translation>添加种子时设置标签</translation>
+        </message>
+        <message>
+            <source>The tags parameter assigns tags during submission. Existing torrents can be tagged separately from WebAPI 2.3.0.</source>
+            <translation>tags 参数会在提交时分配标签。从 WebAPI 2.3.0 起，可以单独为已有种子添加标签。</translation>
+        </message>
+        <message>
+            <source>Path-based file and folder renaming</source>
+            <translation>按路径重命名文件和文件夹</translation>
+        </message>
+        <message>
+            <source>Use oldPath and newPath for files and folders. Without path-based renaming, only files can be renamed, using their index from WebAPI 2.4.0.</source>
+            <translation>通过 oldPath 和 newPath 重命名文件或文件夹。如果不支持按路径重命名，则只能从 WebAPI 2.4.0 起使用文件索引重命名文件。</translation>
+        </message>
+        <message>
+            <source>Edit a tracker URL</source>
+            <translation>编辑 Tracker URL</translation>
+        </message>
+        <message>
+            <source>The client sends both origUrl and url for the original tracker URL. WebAPI 2.13.0 renamed the parameter and added tier; the server ignores the unused key.</source>
+            <translation>客户端同时通过 origUrl 和 url 发送原 Tracker URL。WebAPI 2.13.0 重命名了该参数并新增 tier；服务端会忽略不使用的参数键。</translation>
+        </message>
+        <message>
+            <source>Remove selected tracker URLs</source>
+            <translation>移除选中的 Tracker URL</translation>
+        </message>
+        <message>
+            <source>Removal applies to selected announce URLs, not DHT, PeX or LSD rows. The urls parameter joins entries with a vertical bar; per-URL encoding changes at qBittorrent 5.0.4.</source>
+            <translation>只移除选中的汇报 URL，不适用于 DHT、PeX 或 LSD 条目。urls 参数用竖线拼接各项；单个 URL 的编码方式自 qBittorrent 5.0.4 起发生变化。</translation>
+        </message>
+        <message>
+            <source>Save path when creating a category</source>
+            <translation>创建分类时指定保存路径</translation>
+        </message>
+        <message>
+            <source>Creating a category by name needs no extra route gate, but including a custom save path requires WebAPI 2.1.0 or later.</source>
+            <translation>仅按名称创建分类没有额外版本要求；若指定自定义保存路径，则需要 WebAPI 2.1.0 或更高版本。</translation>
+        </message>
+        <message>
+            <source>Reannounce to selected tracker URLs</source>
+            <translation>向选中的 Tracker URL 重新汇报</translation>
+        </message>
+        <message>
+            <source>The optional urls parameter targets selected trackers. The client percent-encodes each URL before joining them. Reannouncing to all trackers does not require this parameter.</source>
+            <translation>可选参数 urls 用于指定选中的 Tracker。客户端会先对每个 URL 进行百分号编码，再将其拼接。向所有 Tracker 重新汇报时无需此参数。</translation>
+        </message>
+        <message>
+            <source>Start and stop routes and add state</source>
+            <translation>启动、停止路由及添加状态</translation>
+        </message>
+        <message>
+            <source>qBittorrent 4.x and 5.x use different names</source>
+            <translation>qBittorrent 4.x 和 5.x 使用不同的名称</translation>
+        </message>
+        <message>
+            <source>qBittorrent 4.x uses resume and pause for existing torrents and paused when adding. Version 5.x uses start and stop for existing torrents and stopped when adding. Inheriting the server's add default omits the parameter.</source>
+            <translation>qBittorrent 4.x 对现有种子使用 resume 和 pause，添加时使用 paused。5.x 对现有种子使用 start 和 stop，添加时使用 stopped。沿用服务端的默认添加状态时不发送该参数。</translation>
+        </message>
+        <message>
+            <source>Category or label when adding</source>
+            <translation>添加时设置分类或标签</translation>
+        </message>
+        <message>
+            <source>The add request sends label on legacy API 6–9 and category on legacy API 10 or later and WebAPI 2.x.</source>
+            <translation>添加请求在旧版 API 6–9 上发送 label，在旧版 API 10 或更高版本及 WebAPI 2.x 上发送 category。</translation>
+        </message>
+        <message>
+            <source>Piece order when adding</source>
+            <translation>添加时设置分块顺序</translation>
+        </message>
+        <message>
+            <source>Sequential download and first and last piece priority during submission require WebAPI 2.x. Existing torrents have separate controls, including on the legacy API.</source>
+            <translation>提交时设置顺序下载和首尾分块优先需要 WebAPI 2.x。现有任务有单独的控制，旧版 API 也支持。</translation>
+        </message>
+        <message>
+            <source>Search plugin when adding a result</source>
+            <translation>添加搜索结果时指定搜索插件</translation>
+        </message>
+        <message>
+            <source>The confirmed search result add uses the downloader parameter on torrents/add. Qbitra does not call search/downloadTorrent.</source>
+            <translation>确认添加搜索结果后，客户端会向 torrents/add 传入 downloader 参数。Qbitra 不会调用 search/downloadTorrent。</translation>
+        </message>
+        <message>
+            <source>Metadata source encoding</source>
+            <translation>元数据来源编码</translation>
+        </message>
+        <message>
+            <source>Encoding changes at qBittorrent 5.3.1</source>
+            <translation>编码方式自 qBittorrent 5.3.1 起发生变化</translation>
+        </message>
+        <message>
+            <source>The client pre-encodes the source parameter on qBittorrent 5.3.0 and earlier because the server decodes it again. From 5.3.1 it sends the source without this extra encoding. The metadata route requirement remains WebAPI 2.11.9 or later.</source>
+            <translation>在 qBittorrent 5.3.0 及更早版本中，服务端会再次解码，因此客户端会预先对 source 参数编码。从 5.3.1 起，发送 source 时不再额外编码。元数据路由仍需要 WebAPI 2.11.9 或更高版本。</translation>
+        </message>
+        <message>
+            <source>API-key authentication</source>
+            <translation>API 密钥认证</translation>
+        </message>
+        <message>
+            <source>Server must accept Bearer API keys</source>
+            <translation>服务端必须接受 Bearer API 密钥</translation>
+        </message>
+        <message>
+            <source>An API-key connection sends the key in the Authorization: Bearer header, without credential login or a legacy fallback. Generating, rotating and revoking keys are separate administration actions gated at WebAPI 2.16.2.</source>
+            <translation>使用 API 密钥连接时，通过 Authorization: Bearer 请求头发送密钥，不使用凭据登录，也不会回退到旧版 API。生成、更换和撤销密钥是独立的管理操作，需要 WebAPI 2.16.2 或更高版本。</translation>
+        </message>
+        <message>
+            <source>Optional engineFullName search-result field</source>
+            <translation>搜索结果中的可选字段 engineFullName</translation>
+        </message>
+        <message>
+            <source>Optional response field; no API gate</source>
+            <translation>可选响应字段，无 API 版本要求</translation>
+        </message>
+        <message>
+            <source>When present, engineFullName is displayed; otherwise engineName is used. The original engineName remains the identifier for adding a search result. This display fallback is not WebAPI 2.17 support.</source>
+            <translation>有 engineFullName 字段时显示其值，否则显示 engineName。添加搜索结果时仍使用原始的 engineName 作为标识符。此显示回退不代表支持 WebAPI 2.17。</translation>
+        </message>
+        <message>
+            <source>WebAPI 2.17 compatibility</source>
+            <translation>WebAPI 2.17 兼容性</translation>
+        </message>
+        <message>
+            <source>The client accepts WebAPI 2.x profiles, including 2.17, but declares no operation or parameter specific to 2.17. Accepting the version does not guarantee support for changes on the server.</source>
+            <translation>客户端接受 WebAPI 2.x（包括 2.17）的兼容配置，但未声明 2.17 专有的操作或参数。接受该版本并不保证支持服务端的改动。</translation>
+        </message>
+    </context>
+    <context>
+        <name>Remote::WebAPISupportWidget</name>
+        <message>
+            <source>Stable reference: qBittorrent %1 / WebAPI %2.</source>
+            <translation>稳定参考版本：qBittorrent %1 / WebAPI %2。</translation>
+        </message>
+        <message>
+            <source>Legacy: 3.2.x–3.3.x (integer API 2–15) and 4.0.0–4.0.4 (15–17) offer basic management. Modern: 4.1+ / WebAPI 2.x, with per-operation requirements.</source>
+            <translation>旧版：3.2.x–3.3.x（整数 API 2–15）及 4.0.0–4.0.4（15–17）支持基础管理。新版：4.1+ / WebAPI 2.x 按操作设定版本要求。</translation>
+        </message>
+        <message>
+            <source>WebAPI 2.17.0 is not validated. Reading optional engineFullName does not imply support for new endpoints or authentication.</source>
+            <translation>尚未验证 WebAPI 2.17.0。读取可选字段 engineFullName 不代表支持新版端点或认证方式。</translation>
+        </message>
+        <message>
+            <source>&amp;Filter:</source>
+            <translation>筛选(&amp;F)：</translation>
+        </message>
+        <message>
+            <source>Endpoint, feature, or version</source>
+            <translation>端点、功能或版本</translation>
+        </message>
+        <message>
+            <source>WebAPI support list</source>
+            <translation>WebAPI 支持列表</translation>
+        </message>
+        <message>
+            <source>Function</source>
+            <translation>功能</translation>
+        </message>
+        <message>
+            <source>Reference route</source>
+            <translation>参考路由</translation>
+        </message>
+        <message>
+            <source>Client requirement</source>
+            <translation>客户端要求</translation>
+        </message>
+        <message>
+            <source>Client use</source>
+            <translation>客户端用途</translation>
+        </message>
+        <message>
+            <source>Selected WebAPI entry and compatibility notes</source>
+            <translation>选中的 WebAPI 条目及兼容性说明</translation>
+        </message>
+        <message>
+            <source>For your connection, see Help &gt; Server capabilities.</source>
+            <translation>要查看当前连接的支持情况，请前往“帮助 &gt; 服务端能力”。</translation>
+        </message>
+        <message>
+            <source>%1 · Requirement: %2</source>
+            <translation>%1 · 要求：%2</translation>
+        </message>
+        <message>
+            <source>No route</source>
+            <translation>无对应路由</translation>
+        </message>
+        <message>
+            <source>%1 (feature not enabled)</source>
+            <translation>%1（功能未启用）</translation>
+        </message>
+        <message>
+            <source>Reference route: %1</source>
+            <translation>参考路由：%1</translation>
+        </message>
+        <message>
+            <source>Legacy API 16/17: %1</source>
+            <translation>旧版 API 16/17：%1</translation>
+        </message>
+        <message>
+            <source>Legacy API %1: %2</source>
+            <translation>旧版 API %1：%2</translation>
+        </message>
+        <message>
+            <source>Legacy API 16/17</source>
+            <translation>旧版 API 16/17</translation>
+        </message>
+        <message>
+            <source>qBittorrent 4.x WebAPI alias: %1</source>
+            <translation>qBittorrent 4.x WebAPI 路由别名：%1</translation>
+        </message>
+        <message>
+            <source>Parameter / response</source>
+            <translation>参数／响应</translation>
+        </message>
+        <message>
+            <source>GUI</source>
+            <translation>图形界面</translation>
+        </message>
+        <message>
+            <source>Internal</source>
+            <translation>内部使用</translation>
+        </message>
+        <message>
+            <source>Not used</source>
+            <translation>未使用</translation>
+        </message>
+        <message>
+            <source>%L1 of %L2 entries shown</source>
+            <translation>共 %L2 个条目，显示 %L1 个</translation>
+        </message>
+        <message>
+            <source>No matching entries. Clear or change the filter.</source>
+            <translation>没有匹配的条目。请清除或更改筛选条件。</translation>
+        </message>
+        <message>
+            <source>This offline guide makes no requests. Version gates are not test results; permissions, server settings and installed plugins can limit availability.</source>
+            <translation>本离线指南不会发送请求。版本门槛并非测试结果；权限、服务端设置和已安装的插件可能限制功能的可用性。</translation>
+        </message>
+        <message>
+            <source>Automated fixtures cover selected protocol boundaries, not every real release. The 5.3.1 live smoke was partial: 11 checks passed, 2 did not pass and 2 groups were unverified. See the upstream reference notes for details; do not interpret these results as full compatibility.</source>
+            <translation>自动化测试用例仅覆盖部分协议边界，并非逐一验证实际发行版。5.3.1 的联机冒烟测试仅完成了部分验证：11 项检查通过，2 项未通过，另有 2 组检查尚未验证。详情请参阅上游参考说明；这些结果并不代表完全兼容。</translation>
         </message>
     </context>
     <context>
@@ -3062,9 +4060,45 @@ The inputs have been kept. Check the remote task list before submitting again; s
         <source>The partial file does not match the server. Retry to download it again.</source>
         <translation>部分文件与服务端不匹配，重试将重新下载。</translation>
     </message>
+    <message>
+        <source>%1 The command result is unconfirmed; verify it after the connection recovers.</source>
+        <translation>%1 命令结果未确认，连接恢复后请核对。</translation>
+    </message>
+    <message>
+        <source>%1 The result is unconfirmed; verify it after the connection recovers.</source>
+        <translation>%1 结果未确认，连接恢复后请核对。</translation>
+    </message>
 </context>
     <context>
         <name>Remote::ConnectionBar</name>
+        <message><source>Configuration abnormal</source><translation>配置异常</translation></message>
+        <message><source>Retry reading</source><translation>重试读取</translation></message>
+        <message><source>Choose connection...</source><translation>选择连接…</translation></message>
+        <message><source>No saved connections.</source><translation>没有已保存的连接档案。</translation></message>
+        <message><source>Switch...</source><translation>切换…</translation></message>
+        <message><source>(Current)</source><translation>（当前）</translation></message>
+        <message><source>Unable to read connection profiles.</source><translation>无法读取连接档案。</translation></message>
+        <message>
+            <source>Connected · Synchronizing</source>
+            <translation>已连接 · 正在同步</translation>
+        </message>
+        <message><source>Not connected · Reconnection stopped</source><translation>未连接 · 重连已停止</translation></message>
+        <message><source>Stop reconnecting</source><translation>停止重连</translation></message>
+        <message><source>Connect</source><translation>连接</translation></message>
+        <message><source>Retry</source><translation>重试</translation></message>
+        <message><source>Cancel connection</source><translation>取消连接</translation></message>
+        <message>
+            <source>Not configured</source>
+            <translation>未配置</translation>
+        </message>
+        <message>
+            <source>Connecting</source>
+            <translation>连接中</translation>
+        </message>
+        <message>
+            <source>Not connected</source>
+            <translation>未连接</translation>
+        </message>
         <message>
             <source>More...</source>
             <translation>更多…</translation>
@@ -3305,9 +4339,306 @@ The inputs have been kept. Check the remote task list before submitting again; s
             <source>Server connectivity: %1</source>
             <translation>服务器连接状态：%1</translation>
         </message>
+        <message>
+            <source>Re-authenticate…</source>
+            <translation>重新认证…</translation>
+        </message>
+        <message>
+            <source>View certificate problem</source>
+            <translation>查看证书问题</translation>
+        </message>
+        <message>
+            <source>View details</source>
+            <translation>查看详情</translation>
+        </message>
+        <message>
+            <source>Server unreachable</source>
+            <translation>服务器不可达</translation>
+        </message>
+        <message>
+            <source>Credentials rejected</source>
+            <translation>凭据被拒</translation>
+        </message>
+        <message>
+            <source>Session expired</source>
+            <translation>会话已失效</translation>
+        </message>
+        <message>
+            <source>Certificate problem</source>
+            <translation>证书问题</translation>
+        </message>
+        <message>
+            <source>Access denied</source>
+            <translation>访问被拒</translation>
+        </message>
+        <message>
+            <source>Server error</source>
+            <translation>服务器错误</translation>
+        </message>
+        <message>
+            <source>Unexpected server response</source>
+            <translation>服务器响应异常</translation>
+        </message>
+        <message>
+            <source>Unsupported server</source>
+            <translation>不支持的服务器</translation>
+        </message>
     </context>
     <context>
+        <name>Remote::ConnectionPanel</name>
+        <message><source>Copying to clipboard…</source><translation>正在复制到剪贴板…</translation></message>
+        <message><source>Copied to clipboard.</source><translation>已复制到剪贴板。</translation></message>
+        <message><source>Copy failed — clipboard was not updated. Try again.</source><translation>复制失败 — 剪贴板未更新，请重试。</translation></message>
+        <message><source>Not configured</source><translation>未配置</translation></message>
+        <message><source>Connecting</source><translation>连接中</translation></message>
+        <message><source>Connected</source><translation>已连接</translation></message>
+        <message><source>Not connected</source><translation>未连接</translation></message>
+        <message><source>Switching server</source><translation>正在切换服务器</translation></message>
+        <message><source>Retrying</source><translation>正在重试</translation></message>
+        <message><source>Establishing connection</source><translation>正在建立连接</translation></message>
+        <message><source>Reconnecting — attempt %1 of %2</source><translation>正在重连 — 第 %1 次，共 %2 次</translation></message>
+        <message><source>Reconnection stopped</source><translation>重连已停止</translation></message>
+        <message><source>Next connection: choose a profile</source><translation>下一次连接：选择连接档案</translation></message>
+        <message><source>Configuration abnormal</source><translation>配置异常</translation></message>
+        <message><source>Check the saved profiles in Manage connections.</source><translation>请通过“管理连接”检查已保存的连接档案。</translation></message>
+        <message>
+            <source>Connection panel: %1, %2</source>
+            <translation>连接面板：%1，%2</translation>
+        </message>
+        <message>
+            <source>Data status: %1. %2</source>
+            <translation>数据状态：%1。%2</translation>
+        </message>
+        <message>
+            <source>Connection status: %1. %2</source>
+            <translation>连接状态：%1。%2</translation>
+        </message>
+        <message><source> · Next connection: choose a profile</source><translation> · 下一次连接：选择连接档案</translation></message>
+        <message><source>Retry reading</source><translation>重试读取</translation></message>
+        <message><source>Unable to read connection profiles.</source><translation>无法读取连接档案。</translation></message>
+        <message>
+            <source>Restoring data</source>
+            <translation>正在恢复数据</translation>
+        </message>
+        <message><source> · Switching server</source><translation> · 正在切换服务器</translation></message>
+        <message><source> · Retrying</source><translation> · 正在重试</translation></message>
+        <message>
+            <source>Connection</source>
+            <translation>连接</translation>
+        </message>
+        <message>
+            <source>Manage connections...</source>
+            <translation>管理连接…</translation>
+        </message>
+        <message>
+            <source>Copy address</source>
+            <translation>复制地址</translation>
+        </message>
+        <message>
+            <source>Copy diagnostic info</source>
+            <translation>复制诊断信息</translation>
+        </message>
+        <message>
+            <source>Disconnect</source>
+            <translation>断开连接</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>关闭</translation>
+        </message>
+        <message>
+            <source>Connection status:</source>
+            <translation>连接状态：</translation>
+        </message>
+        <message>
+            <source>Data status:</source>
+            <translation>数据状态：</translation>
+        </message>
+        <message>
+            <source>Last synchronized:</source>
+            <translation>上次同步：</translation>
+        </message>
+        <message>
+            <source>Technical details</source>
+            <translation>技术详情</translation>
+        </message>
+        <message>
+            <source>Transport:</source>
+            <translation>传输协议：</translation>
+        </message>
+        <message>
+            <source>qBittorrent version:</source>
+            <translation>qBittorrent 版本：</translation>
+        </message>
+        <message>
+            <source>WebAPI version:</source>
+            <translation>WebAPI 版本：</translation>
+        </message>
+        <message>
+            <source>Remote incoming connectivity:</source>
+            <translation>远端入站状态：</translation>
+        </message>
+        <message>
+            <source>Refresh interval:</source>
+            <translation>刷新间隔：</translation>
+        </message>
+        <message>
+            <source>Problem:</source>
+            <translation>问题：</translation>
+        </message>
+        <message>
+            <source>No connection</source>
+            <translation>没有连接</translation>
+        </message>
+        <message>
+            <source>No address available</source>
+            <translation>暂无可用地址</translation>
+        </message>
+        <message>
+            <source>Data ready</source>
+            <translation>数据就绪</translation>
+        </message>
+        <message>
+            <source>Synchronizing data</source>
+            <translation>正在同步数据</translation>
+        </message>
+        <message>
+            <source>Waiting for data — showing cached tasks</source>
+            <translation>等待数据 — 显示缓存任务</translation>
+        </message>
+        <message>
+            <source>Waiting for data</source>
+            <translation>等待数据</translation>
+        </message>
+        <message>
+            <source>Not updated — showing cached tasks</source>
+            <translation>暂未更新 — 显示缓存任务</translation>
+        </message>
+        <message>
+            <source>Data unavailable</source>
+            <translation>数据不可用</translation>
+        </message>
+        <message>
+            <source>Not synchronized</source>
+            <translation>尚未同步</translation>
+        </message>
+        <message>
+            <source>Unknown</source>
+            <translation>未知</translation>
+        </message>
+        <message>
+            <source>Normal</source>
+            <translation>正常</translation>
+        </message>
+        <message>
+            <source>Restricted — no direct incoming connections</source>
+            <translation>受限 — 无直接传入连接</translation>
+        </message>
+        <message>
+            <source>Not listening for incoming connections</source>
+            <translation>未监听传入连接</translation>
+        </message>
+        <message>
+            <source>N/A</source>
+            <translation>不可用</translation>
+        </message>
+        <message>
+            <source>HTTPS (TLS)</source>
+            <translation>HTTPS（TLS）</translation>
+        </message>
+        <message>
+            <source>HTTP (unencrypted)</source>
+            <translation>HTTP（未加密）</translation>
+        </message>
+        <message>
+            <source>%1 ms</source>
+            <translation>%1 毫秒</translation>
+        </message>
+        <message>
+            <source>Connection: %1</source>
+            <translation>连接：%1</translation>
+        </message>
+        <message>
+            <source>Server address: %1</source>
+            <translation>服务器地址：%1</translation>
+        </message>
+        <message>
+            <source>Not available</source>
+            <translation>不可用</translation>
+        </message>
+        <message>
+            <source>Connection status: %1</source>
+            <translation>连接状态：%1</translation>
+        </message>
+        <message>
+            <source>Data status: %1</source>
+            <translation>数据状态：%1</translation>
+        </message>
+        <message>
+            <source>Transport: %1</source>
+            <translation>传输协议：%1</translation>
+        </message>
+        <message>
+            <source>qBittorrent version: %1</source>
+            <translation>qBittorrent 版本：%1</translation>
+        </message>
+        <message>
+            <source>WebAPI version: %1</source>
+            <translation>WebAPI 版本：%1</translation>
+        </message>
+        <message>
+            <source>Remote incoming connectivity: %1</source>
+            <translation>远端入站状态：%1</translation>
+        </message>
+        <message>
+            <source>Refresh interval: %1</source>
+            <translation>刷新间隔：%1</translation>
+        </message>
+        <message>
+            <source>Last synchronized: %1</source>
+            <translation>上次同步：%1</translation>
+        </message>
+        <message>
+            <source>Problem: %1</source>
+            <translation>问题：%1</translation>
+        </message>
+            <message>
+            <source>Connection bar settings...</source>
+            <translation>连接栏设置…</translation>
+        </message>
+        <message>
+            <source>Operation result unconfirmed — check it after the connection recovers.</source>
+            <translation>操作结果未确认，连接恢复后请核对。</translation>
+        </message>
+        <message>
+            <source>Dismiss</source>
+            <translation>关闭提示</translation>
+        </message>
+        <message>
+            <source>Check the host name, server certificate chain and your system's certificate trust settings.</source>
+            <translation>请检查主机名、服务器证书链和系统的证书信任设置。</translation>
+        </message>
+        <message>
+            <source>Re-authenticate to enter updated credentials for this connection.</source>
+            <translation>请重新认证，为该连接输入新的凭据。</translation>
+        </message>
+        <message>
+            <source>Check the server address and network before retrying.</source>
+            <translation>重试前请检查服务器地址和网络。</translation>
+        </message>
+        <message>
+            <source>Check the connection settings in Manage connections or select another server.</source>
+            <translation>请在“管理连接”中检查连接设置，或选择另一台服务器。</translation>
+        </message>
+</context>
+    <context>
         <name>Remote::ConnectionManagerDialog</name>
+        <message><source>Configuration abnormal</source><translation>配置异常</translation></message>
+        <message>
+            <source>Connected · Synchronizing…</source>
+            <translation>已连接 · 正在同步…</translation>
+        </message>
+        <message><source>Stop reconnecting</source><translation>停止重连</translation></message>
         <message>
             <source>Switching server</source>
             <translation>切换服务端</translation>
@@ -3519,8 +4850,8 @@ Choose Add to set up your qBittorrent WebAPI server.</source>
             <translation>设为默认</translation>
         </message>
         <message>
-            <source>More...</source>
-            <translation>更多…</translation>
+            <source>More actions</source>
+            <translation>更多操作</translation>
         </message>
         <message>
             <source>Connect</source>
@@ -3535,12 +4866,28 @@ Choose Add to set up your qBittorrent WebAPI server.</source>
             <translation>%1 正在重新连接…</translation>
         </message>
         <message>
-            <source>Saved connections could not be loaded. Close this window and retry after fixing the storage error.</source>
-            <translation>无法加载已保存的连接。请关闭此窗口，修复存储错误后重试。</translation>
+            <source>Unable to read connection profiles.</source>
+            <translation>无法读取连接档案。</translation>
+        </message>
+        <message>
+            <source>Retry reading</source>
+            <translation>重试读取</translation>
+        </message>
+        <message>
+            <source>No connections match the filter.</source>
+            <translation>没有符合筛选条件的连接。</translation>
         </message>
         <message>
             <source>Cancel connection</source>
             <translation>取消连接</translation>
+        </message>
+        <message>
+            <source>Re-authenticate</source>
+            <translation>重新认证</translation>
+        </message>
+        <message>
+            <source>Authentication failed.</source>
+            <translation>认证失败。</translation>
         </message>
         <message>
             <source>Reconnect</source>
@@ -3591,8 +4938,32 @@ Choose Add to set up your qBittorrent WebAPI server.</source>
             <translation>远程连接</translation>
         </message>
         <message>
-            <source>Connecting to %1…</source>
-            <translation>正在连接到 %1…</translation>
+            <source>Connection profile: %1</source>
+            <translation>连接档案：%1</translation>
+        </message>
+        <message>
+            <source>TLS certificate verification failed.</source>
+            <translation>TLS 证书校验失败。</translation>
+        </message>
+        <message>
+            <source>Show certificate details</source>
+            <translation>显示证书详情</translation>
+        </message>
+        <message>
+            <source>Hide certificate details</source>
+            <translation>隐藏证书详情</translation>
+        </message>
+        <message>
+            <source>Certificate error details</source>
+            <translation>证书错误详情</translation>
+        </message>
+        <message>
+            <source>Check the server certificate chain and your system's certificate trust settings.</source>
+            <translation>请检查服务器证书链以及系统的证书信任设置。</translation>
+        </message>
+        <message>
+            <source>Switching to %1…</source>
+            <translation>正在切换到 %1…</translation>
         </message>
         <message>
             <source>Connected, but the credential could not be saved. %1</source>
@@ -3999,6 +5370,34 @@ Check the synchronized server state before submitting again. No automatic retry 
     </context>
     <context>
         <name>Remote::MainWindow</name>
+        <message>
+            <source>Not updated · Last synchronized %1</source>
+            <translation>暂未更新 · 上次同步 %1</translation>
+        </message>
+        <message>
+            <source> · Restoring data</source>
+            <translation> · 正在恢复数据</translation>
+        </message>
+        <message>
+            <source>Synchronizing data</source>
+            <translation>正在同步数据</translation>
+        </message>
+        <message>
+            <source>Data unavailable — not synchronized</source>
+            <translation>数据不可用 — 尚未同步</translation>
+        </message>
+        <message>
+            <source>Retry connection</source>
+            <translation>重试连接</translation>
+        </message>
+        <message>
+            <source>View reason</source>
+            <translation>查看原因</translation>
+        </message>
+        <message>
+            <source>Connection</source>
+            <translation>连接</translation>
+        </message>
         <message>
             <source>Restart Qbitra</source>
             <translation>重启 Qbitra</translation>
@@ -4778,9 +6177,97 @@ The server may also remove its subcategories. All affected torrents are reassign
         <source>Session pause and resume</source>
         <translation>会话暂停和恢复</translation>
     </message>
+        <message>
+            <source>Qbitra — %1 — %2</source>
+            <translation>Qbitra — %1 — %2</translation>
+        </message>
+    <message>
+        <source>Operation result unconfirmed — check it after the connection recovers.</source>
+        <translation>操作结果未确认，连接恢复后请核对。</translation>
+    </message>
+    <message>
+        <source>Always visible</source>
+        <translation>始终显示</translation>
+    </message>
+    <message>
+        <source>Only when connection or data is not ready</source>
+        <translation>仅在连接或数据未就绪时显示</translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation>隐藏</translation>
+    </message>
+    <message>
+        <source>Connection bar (status bar is hidden)</source>
+        <translation>连接栏（状态栏已隐藏）</translation>
+    </message>
 </context>
     <context>
         <name>Remote::OptionsDialog</name>
+        <message>
+            <source>Review display setting conflict</source>
+            <translation>确认显示设置冲突</translation>
+        </message>
+        <message>
+            <source>Visibility was changed outside this form.
+Draft: %1
+Saved: %2</source>
+            <translation>可见性已在此表单以外更改。
+草稿：%1
+已保存：%2</translation>
+        </message>
+        <message><source>Use draft</source><translation>使用草稿</translation></message>
+        <message><source>Keep saved value</source><translation>保留已保存值</translation></message>
+        <message>
+            <source>Number and date format:</source>
+            <translation>数字与日期格式：</translation>
+        </message>
+        <message>
+            <source>System locale</source>
+            <translation>系统区域</translation>
+        </message>
+        <message>
+            <source>Interface language</source>
+            <translation>界面语言</translation>
+        </message>
+        <message>
+            <source>System locale uses your operating system's number and date formats. Interface language follows the language currently in use; a pending language change applies after restart.</source>
+            <translation>系统区域使用操作系统的数字和日期格式。界面语言模式跟随当前正在使用的语言；待重启的语言更改将在重启后生效。</translation>
+        </message>
+        <message>
+            <source>The language selection is saved immediately, but the interface and its number and date formats change only after Qbitra restarts.</source>
+            <translation>语言选择会立即保存，但界面及其数字和日期格式仅在 Qbitra 重启后更改。</translation>
+        </message>
+        <message>
+            <source>The default UI theme could not be read: %1
+No theme files were changed.</source>
+            <translation>无法读取默认界面主题：%1
+未更改任何主题文件。</translation>
+        </message>
+        <message>
+            <source>Your default UI theme edits are kept and Apply or OK saves them. They take effect when the custom UI theme is disabled.</source>
+            <translation>已保留默认界面主题的修改，选择“应用”或“确定”即可保存。关闭自定义界面主题后生效。</translation>
+        </message>
+        <message>
+            <source>Default UI theme edits are not saved until you choose Apply or OK.</source>
+            <translation>在您选择“应用”或“确定”之前，默认界面主题的修改不会保存。</translation>
+        </message>
+        <message>
+            <source>The default UI theme could not be saved: %1
+Your theme edits and other input are preserved.</source>
+            <translation>无法保存默认界面主题：%1
+已保留您的主题修改和其他输入。</translation>
+        </message>
+        <message>
+            <source>%1
+The previous client settings could not be fully restored. Review the values before trying again.</source>
+            <translation>%1
+无法完全恢复先前的客户端设置。重试前请检查相关数值。</translation>
+        </message>
+        <message>
+            <source>The server settings were saved and verified.</source>
+            <translation>服务器设置已保存并验证。</translation>
+        </message>
         <message>
             <source>Select qBittorrent UI Theme file</source>
             <translation>选择 qBittorrent 界面主题文件</translation>
@@ -4860,6 +6347,46 @@ The server may also remove its subcategories. All affected torrents are reassign
         <message>
             <source>Interface settings are stored on this computer.</source>
             <translation>界面设置保存在此计算机上。</translation>
+        </message>
+        <message>
+            <source>This client</source>
+            <translation>本机客户端</translation>
+        </message>
+        <message>
+            <source>Connected server</source>
+            <translation>已连接服务器</translation>
+        </message>
+        <message>
+            <source>Appearance, connection bar, and status bar settings are stored on this computer.</source>
+            <translation>外观、连接栏和状态栏设置保存在此计算机上。</translation>
+        </message>
+        <message>
+            <source>Behavior settings are stored on this computer.</source>
+            <translation>行为设置保存在此计算机上。</translation>
+        </message>
+        <message>
+            <source>Download and storage settings apply to the connected server.</source>
+            <translation>下载与存储设置应用于当前连接的服务器。</translation>
+        </message>
+        <message>
+            <source>Watched folders, external programs, and notifications are configured on the connected server.</source>
+            <translation>监视文件夹、外部程序和通知在已连接的服务器上配置。</translation>
+        </message>
+        <message>
+            <source>Privacy, queueing, sharing, and tracker settings apply to the connected server.</source>
+            <translation>隐私、队列、分享限制和 Tracker 设置应用于当前连接的服务器。</translation>
+        </message>
+        <message>
+            <source>RSS settings apply to the connected server.</source>
+            <translation>RSS 设置应用于当前连接的服务器。</translation>
+        </message>
+        <message>
+            <source>Web UI settings apply to the connected server.</source>
+            <translation>Web 界面设置应用于当前连接的服务器。</translation>
+        </message>
+        <message>
+            <source>Advanced settings apply to the connected server.</source>
+            <translation>高级设置应用于当前连接的服务器。</translation>
         </message>
         <message>
             <source>Connection and upload-slot limits apply to the connected server. Uncheck a limit for unlimited.</source>
@@ -6490,6 +8017,10 @@ The request may have changed server settings. Your input is preserved. Reload be
 </context>
     <context>
         <name>Remote::ServerProfile</name>
+        <message><source>The saved connection has no valid identity and cannot be used until it is repaired.</source><translation>已保存的连接缺少有效身份标识，修复前无法使用。</translation></message>
+        <message><source>The settings path is not a regular file.</source><translation>设置路径不是普通文件。</translation></message>
+        <message><source>The saved connection identity is duplicated. Check the saved profiles before connecting.</source><translation>已保存的连接身份标识重复，请在连接前检查已保存的档案。</translation></message>
+        <message><source>The saved connection port must be a number from 1 to 65535.</source><translation>已保存连接的端口必须是 1 到 65535 之间的数字。</translation></message>
         <message>
             <source>Cannot write to the settings file %1. Check that Qbitra can write to the file and its folder.</source>
             <translation>无法写入设置文件 %1。请检查 Qbitra 是否有权限写入该文件及其所在文件夹。</translation>
@@ -6565,6 +8096,10 @@ The request may have changed server settings. Your input is preserved. Reload be
     </context>
     <context>
         <name>Remote::ServerProfileModel</name>
+        <message>
+            <source>Configuration abnormal</source>
+            <translation>配置异常</translation>
+        </message>
         <message>
             <source>[Default]</source>
             <translation>[默认]</translation>
@@ -6775,12 +8310,44 @@ The request may have changed server settings. Your input is preserved. Reload be
     <context>
         <name>Remote::StatsDialog</name>
         <message>
+            <source>Server statistics</source>
+            <translation>服务器统计</translation>
+        </message>
+        <message>
+            <source>External IP (IPv4)</source>
+            <translation>外部 IP（IPv4）</translation>
+        </message>
+        <message>
+            <source>External IP (IPv6)</source>
+            <translation>外部 IP（IPv6）</translation>
+        </message>
+        <message>
+            <source>Remote free disk space</source>
+            <translation>远程可用磁盘空间</translation>
+        </message>
+        <message>
+            <source>DHT nodes</source>
+            <translation>DHT 节点数</translation>
+        </message>
+        <message>
+            <source>Session traffic</source>
+            <translation>会话流量</translation>
+        </message>
+        <message>
+            <source>Session download</source>
+            <translation>会话下载量</translation>
+        </message>
+        <message>
+            <source>Session upload</source>
+            <translation>会话上传量</translation>
+        </message>
+        <message>
             <source>Not reported</source>
             <translation>未报告</translation>
         </message>
         <message>
-            <source>%1 ms</source>
-            <translation>%1 毫秒</translation>
+            <source>%1 μs</source>
+            <translation>%1 微秒</translation>
         </message>
         <message>
             <source>Statistics reported by the remote server. Missing fields are not reported by this server.</source>
@@ -9296,6 +10863,10 @@ The request may have changed server settings. Your input is preserved. Reload be
             <translation>界面主题配置</translation>
         </message>
         <message>
+            <source>Could not load the default theme. Close this dialog and repair its storage before editing.</source>
+            <translation>无法加载默认主题。请关闭此对话框，修复其存储后再编辑。</translation>
+        </message>
+        <message>
             <source>Colors</source>
             <translation>颜色</translation>
         </message>
@@ -9487,6 +11058,58 @@ The request may have changed server settings. Your input is preserved. Reload be
     <message>
         <source>Close</source>
         <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Search activity</source>
+        <translation>搜索活动</translation>
+    </message>
+    <message>
+        <source>Search plugin activity</source>
+        <translation>搜索插件活动</translation>
+    </message>
+    <message>
+        <source>Starting search on the server…</source>
+        <translation>正在服务器上启动搜索…</translation>
+    </message>
+    <message>
+        <source>Reading search history…</source>
+        <translation>正在读取搜索历史…</translation>
+    </message>
+    <message>
+        <source>Reading search results…</source>
+        <translation>正在读取搜索结果…</translation>
+    </message>
+    <message>
+        <source>Reading the server plugin list…</source>
+        <translation>正在读取服务器插件列表…</translation>
+    </message>
+    <message>
+        <source>Refreshing the server plugin list…</source>
+        <translation>正在刷新服务器插件列表…</translation>
+    </message>
+    <message>
+        <source>Submitting plugin installation…</source>
+        <translation>正在提交插件安装…</translation>
+    </message>
+    <message>
+        <source>Submitting plugin update…</source>
+        <translation>正在提交插件更新…</translation>
+    </message>
+    <message>
+        <source>Submitting plugin change…</source>
+        <translation>正在提交插件变更…</translation>
+    </message>
+    <message>
+        <source>Waiting for the server to refresh the plugin list (%1/%2)…</source>
+        <translation>正在等待服务器刷新插件列表（%1/%2）…</translation>
+    </message>
+    <message>
+        <source>The server refreshed the plugin list and confirmed the change.</source>
+        <translation>服务器已刷新插件列表并确认变更。</translation>
+    </message>
+    <message>
+        <source>The server accepted the plugin request, but the change could not be confirmed after %1 refreshes.</source>
+        <translation>服务器已接受插件请求，但刷新 %1 次后仍无法确认变更。</translation>
     </message>
     <message>
         <source>Search started on the server.</source>
@@ -9820,8 +11443,8 @@ The request may have changed server settings. Your input is preserved. Reload be
         <translation>搜索结果添加选项</translation>
     </message>
     <message>
-        <source>Open a search result in the add dialog with its search plugin, category, tags and save-path options. Nothing is submitted until Download is selected. Older add responses may not identify the resulting task.</source>
-        <translation>将搜索结果及其搜索插件带入添加窗口，并设置分类、标签和保存路径。点击“下载”后才会提交。旧版添加接口的响应可能无法提供新任务的标识。</translation>
+        <source>Open the add dialog with the result and its search plugin. The client uses this version gate for the workflow but sends the confirmed add through torrents/add, not search/downloadTorrent. Older add responses may not identify the resulting task.</source>
+        <translation>在添加窗口中打开搜索结果并带入其搜索插件。本流程遵循此版本要求，但确认后会通过 torrents/add 提交，而不会调用 search/downloadTorrent。旧版接口的响应可能无法提供新任务的标识。</translation>
     </message>
     <message>
         <source>Separate save and temporary paths</source>
@@ -9946,10 +11569,6 @@ The request may have changed server settings. Your input is preserved. Reload be
     <message>
         <source>Rename files after adding</source>
         <translation>添加后重命名文件</translation>
-    </message>
-    <message>
-        <source>Rename files in an existing torrent's Content view. Older servers use file indexes; newer ones use paths. Renaming before adding a torrent is a separate client limitation.</source>
-        <translation>在已有种子的“内容”视图中重命名文件。旧版服务端使用文件索引，新版使用路径。添加前重命名属于另一项客户端限制。</translation>
     </message>
     <message>
         <source>Rename folders after adding</source>
@@ -10100,8 +11719,8 @@ The request may have changed server settings. Your input is preserved. Reload be
         <translation>服务端设置</translation>
     </message>
     <message>
-        <source>Read and change exposed server settings. Changes affect the remote qBittorrent instance and its other clients. Newer settings are shown or enabled only when the server reports or supports them.</source>
-        <translation>读取和修改接口开放的服务端设置。变更影响远程 qBittorrent 实例及其其他客户端。新设置仅在服务端上报或支持时显示或启用。</translation>
+        <source>Read exposed server settings. Changes require WebAPI 2.6.1 or later; older servers remain read-only in this client. Newer settings are shown or enabled only when the server reports or supports them.</source>
+        <translation>读取接口开放的服务端设置。修改需要 WebAPI 2.6.1 或更高版本；在本客户端中，旧版服务端的设置为只读。较新的设置仅在服务端上报或支持时显示或启用。</translation>
     </message>
     <message>
         <source>Execution and peer logs</source>
@@ -10134,10 +11753,6 @@ The request may have changed server settings. Your input is preserved. Reload be
     <message>
         <source>Rename content before adding</source>
         <translation>添加前重命名内容</translation>
-    </message>
-    <message>
-        <source>This client does not rename individual torrent files or folders before adding. Add the torrent first, then rename in Content when the connected server supports it. The torrent's display name is a separate add option.</source>
-        <translation>本客户端不支持在添加前重命名单个种子文件或文件夹。可先添加，再在服务端支持时通过“内容”重命名。种子的显示名称属于另一项添加选项。</translation>
     </message>
     <message>
         <source>%1 — qBittorrent %2 / WebAPI %3</source>
@@ -10491,8 +12106,24 @@ The request may have changed server settings. Your input is preserved. Reload be
             <translation>批量上传种子文件</translation>
         </message>
         <message>
-            <source>Choose the initial stopped state or inherit the server default. qBittorrent 4.x uses the paused parameter and 5.x uses stopped; the client selects the compatible parameter. Queue rules still apply to started tasks.</source>
-            <translation>选择初始停止状态或沿用服务端默认值。qBittorrent 4.x 使用 paused 参数，5.x 使用 stopped 参数，客户端自动选择兼容参数。已启动任务仍受队列规则约束。</translation>
+            <source>Choose the initial stopped state or inherit the server default. Legacy and WebAPI 2.x servers before qBittorrent 5.0 use paused; 5.x uses stopped. Queue rules still apply to started tasks.</source>
+            <translation>选择初始停止状态或沿用服务端默认值。旧版及 5.0 之前使用 WebAPI 2.x 的服务端采用 paused 参数，5.x 采用 stopped。已启动任务仍受队列规则约束。</translation>
+        </message>
+        <message>
+            <source>Force-start when adding</source>
+            <translation>添加时强制启动</translation>
+        </message>
+        <message>
+            <source>Use the forced parameter to start a new task outside normal queue limits.</source>
+            <translation>使用 forced 参数启动新任务，不受普通队列限制。</translation>
+        </message>
+        <message>
+            <source>Stop condition when adding</source>
+            <translation>添加时的停止条件</translation>
+        </message>
+        <message>
+            <source>Use stopCondition to stop after metadata retrieval or file checking. The staged content-rename workflow disables stop conditions until verification finishes.</source>
+            <translation>使用 stopCondition 在获取元数据或校验文件后停止。分阶段重命名内容时，验证完成前禁用停止条件。</translation>
         </message>
         <message>
             <source>Configure DHT, PeX, local peer discovery, encryption policy and anonymous mode when the server reports them. Private torrents and server libraries may impose further restrictions; anonymous mode is not a guarantee of anonymity.</source>
@@ -10527,8 +12158,8 @@ The request may have changed server settings. Your input is preserved. Reload be
             <translation>配置服务端返回的监听端口、UPnP／NAT-PMP 和 TCP／µTP 传输设置。实际连通性仍受路由规则和网络环境影响；这些选项不会配置本机防火墙。</translation>
         </message>
         <message>
-            <source>Connect to qBittorrent 4.0.0–4.0.4 through its legacy integer API or to supported 4.1+ and 5.x servers through WebAPI 2.x. Unknown API families are rejected. A successful connection does not grant permission for every operation.</source>
-            <translation>通过 Legacy 整数 API 连接 qBittorrent 4.0.0–4.0.4，或通过 WebAPI 2.x 连接受支持的 4.1+ 和 5.x 服务端。拒绝未知 API 系列；连接成功不代表有权执行全部操作。</translation>
+            <source>The legacy integer API provides basic management for qBittorrent 3.2.x–3.3.x and 4.0.0–4.0.4. Newer servers use WebAPI 2.x. The 3.1.x Digest/JSON API is not implemented. A successful connection does not grant permission for every operation.</source>
+            <translation>旧版整数 API 支持 qBittorrent 3.2.x–3.3.x 和 4.0.0–4.0.4 的基础管理。较新的服务端使用 WebAPI 2.x。尚未实现 3.1.x 的 Digest/JSON API。连接成功不代表有权执行全部操作。</translation>
         </message>
         <message>
             <source>Content layout when adding</source>
@@ -10635,8 +12266,8 @@ The request may have changed server settings. Your input is preserved. Reload be
             <translation>监听端口与传输协议</translation>
         </message>
         <message>
-            <source>Override the new task's display name in the add options. This is distinct from renaming individual files and folders. The client uses a conservative version gate for this add parameter.</source>
-            <translation>在添加选项中覆盖新任务的显示名称。这与重命名单个文件或文件夹不同。客户端对此添加参数采用保守的版本门槛。</translation>
+            <source>Use rename to override the new task's display name, without renaming its files or folders.</source>
+            <translation>使用 rename 覆盖新任务的显示名称，不会重命名其文件或文件夹。</translation>
         </message>
         <message>
             <source>Peer connection and upload-slot limits</source>
@@ -10900,6 +12531,310 @@ The request may have changed server settings. Your input is preserved. Reload be
         <message>
             <source>Change the search or turn off Selected only.</source>
             <translation>更改搜索条件，或取消勾选“仅显示已选”。</translation>
+        </message>
+    </context>
+    <context>
+        <name>Remote::LicensePage</name>
+        <message>
+            <source>Authors and Credits</source>
+            <translation>作者与致谢</translation>
+        </message>
+        <message>
+            <source>qBittorrent acknowledgments</source>
+            <translation>qBittorrent 致谢</translation>
+        </message>
+        <message>
+            <source>qBittorrent translators</source>
+            <translation>qBittorrent 翻译者</translation>
+        </message>
+        <message>
+            <source>Third-party artwork and components</source>
+            <translation>第三方美术资源与组件</translation>
+        </message>
+        <message>
+            <source>No mapped document or extracted license text is available.</source>
+            <translation>没有可用的映射文档或提取的许可文本。</translation>
+        </message>
+        <message>
+            <source>Document availability</source>
+            <translation>文档可用性</translation>
+        </message>
+        <message>
+            <source>Qbitra</source>
+            <translation>Qbitra</translation>
+        </message>
+        <message>
+            <source>Independently maintained desktop client.</source>
+            <translation>独立维护的桌面客户端。</translation>
+        </message>
+        <message>
+            <source>Retained qBittorrent code and forms</source>
+            <translation>保留的 qBittorrent 代码与界面表单</translation>
+        </message>
+        <message>
+            <source>Original notices and the OpenSSL linking exception are retained.</source>
+            <translation>保留原始声明与 OpenSSL 链接例外。</translation>
+        </message>
+        <message>
+            <source>Retained qBittorrent</source>
+            <translation>保留的 qBittorrent</translation>
+        </message>
+        <message>
+            <source>Qt Base modules and plugins</source>
+            <translation>Qt Base 模块与插件</translation>
+        </message>
+        <message>
+            <source>Dynamically linked modules and deployed plugins.</source>
+            <translation>动态链接的模块与已部署的插件。</translation>
+        </message>
+        <message>
+            <source>Qt modules and plugins</source>
+            <translation>Qt 模块与插件</translation>
+        </message>
+        <message>
+            <source>Qt SVG module and plugin</source>
+            <translation>Qt SVG 模块与插件</translation>
+        </message>
+        <message>
+            <source>Qt standard-control translations</source>
+            <translation>Qt 标准控件翻译</translation>
+        </message>
+        <message>
+            <source>Original Qt community translations.</source>
+            <translation>原始 Qt 社区翻译。</translation>
+        </message>
+        <message>
+            <source>Qt translations</source>
+            <translation>Qt 翻译</translation>
+        </message>
+        <message>
+            <source>Qbitra branding</source>
+            <translation>Qbitra 品牌标识</translation>
+        </message>
+        <message>
+            <source>Artwork provenance and per-file notices are retained.</source>
+            <translation>保留图像素材来源与各文件的声明。</translation>
+        </message>
+        <message>
+            <source>Artwork</source>
+            <translation>图像素材</translation>
+        </message>
+        <message>
+            <source>qBittorrent application logo</source>
+            <translation>qBittorrent 应用标志</translation>
+        </message>
+        <message>
+            <source>Country flags</source>
+            <translation>国旗</translation>
+        </message>
+        <message>
+            <source>La-Capitaine artwork</source>
+            <translation>La-Capitaine 图像素材</translation>
+        </message>
+        <message>
+            <source>Ionicons-derived artwork</source>
+            <translation>基于 Ionicons 的衍生图像素材</translation>
+        </message>
+        <message>
+            <source>Font Awesome-derived artwork</source>
+            <translation>基于 Font Awesome 的衍生图像素材</translation>
+        </message>
+        <message>
+            <source>flow-icon artwork</source>
+            <translation>flow-icon 图像素材</translation>
+        </message>
+        <message>
+            <source>Qbitra original artwork</source>
+            <translation>Qbitra 原创图像素材</translation>
+        </message>
+        <message>
+            <source>Windows external prerequisite</source>
+            <translation>Windows 外部必备组件</translation>
+        </message>
+        <message>
+            <source>Installed separately; not bundled with Qbitra.</source>
+            <translation>单独安装；不随 Qbitra 捆绑分发。</translation>
+        </message>
+        <message>
+            <source>Windows external dependencies</source>
+            <translation>Windows 外部依赖项</translation>
+        </message>
+        <message>
+            <source>Permissive license with attribution and disclaimer requirements.</source>
+            <translation>宽松许可证，要求署名并保留免责声明。</translation>
+        </message>
+        <message>
+            <source>Creative Commons Attribution 4.0; attribution is required.</source>
+            <translation>知识共享署名 4.0；要求署名。</translation>
+        </message>
+        <message>
+            <source>GNU GPL version 2 or any later version.</source>
+            <translation>GNU GPL 第 2 版或任何后续版本。</translation>
+        </message>
+        <message>
+            <source>GNU GPL version 3 only.</source>
+            <translation>仅限 GNU GPL 第 3 版。</translation>
+        </message>
+        <message>
+            <source>GNU GPL version 3 or any later version.</source>
+            <translation>GNU GPL 第 3 版或任何后续版本。</translation>
+        </message>
+        <message>
+            <source>GNU Lesser GPL version 3 only.</source>
+            <translation>仅限 GNU LGPL 第 3 版。</translation>
+        </message>
+        <message>
+            <source>GNU Lesser GPL version 3 or any later version.</source>
+            <translation>GNU LGPL 第 3 版或任何后续版本。</translation>
+        </message>
+        <message>
+            <source>Custom reference to the original artwork notices.</source>
+            <translation>对原始图像素材声明的自定义引用。</translation>
+        </message>
+        <message>
+            <source>Terms for copying GNU license documents; not a code license.</source>
+            <translation>GNU 许可证文档的复制条款；不是代码许可证。</translation>
+        </message>
+        <message>
+            <source>Upstream LGPL notice without a specified version; see the original text.</source>
+            <translation>未指定版本的上游 LGPL 声明；请参阅原文。</translation>
+        </message>
+        <message>
+            <source>Upstream commercial option, not selected for the Qt components in this release.</source>
+            <translation>上游提供的商业许可选项；本发行版中的 Qt 组件未选用此选项。</translation>
+        </message>
+        <message>
+            <source>Custom reference to the original Qt third-party notices.</source>
+            <translation>对原始 Qt 第三方声明的自定义引用。</translation>
+        </message>
+        <message>
+            <source>Permissive license requiring the copyright and permission notice.</source>
+            <translation>宽松许可证，要求保留版权声明与许可声明。</translation>
+        </message>
+        <message>
+            <source>Release components</source>
+            <translation>发行版组件</translation>
+        </message>
+        <message>
+            <source>Component</source>
+            <translation>组件</translation>
+        </message>
+        <message>
+            <source>SPDX ID</source>
+            <translation>SPDX 标识符</translation>
+        </message>
+        <message>
+            <source>Applicable license</source>
+            <translation>适用许可证</translation>
+        </message>
+        <message>
+            <source>License full text</source>
+            <translation>许可证全文</translation>
+        </message>
+        <message>
+            <source>Other components</source>
+            <translation>其他组件</translation>
+        </message>
+        <message>
+            <source>Filter components by SPDX ID or license ID</source>
+            <translation>按 SPDX 标识符或许可证标识符筛选组件</translation>
+        </message>
+        <message>
+            <source>Filter by SPDX ID or license ID</source>
+            <translation>按 SPDX 标识符或许可证标识符筛选</translation>
+        </message>
+        <message>
+            <source>Release license summary and source code</source>
+            <translation>发行版许可摘要与源代码</translation>
+        </message>
+        <message>
+            <source>Component details and license links</source>
+            <translation>组件详情与许可证链接</translation>
+        </message>
+        <message>
+            <source>Get corresponding source code</source>
+            <translation>获取对应源代码</translation>
+        </message>
+        <message>
+            <source>No matching components.</source>
+            <translation>没有匹配的组件。</translation>
+        </message>
+        <message>
+            <source>Select a component to read its license.</source>
+            <translation>请选择一个组件以阅读其许可证。</translation>
+        </message>
+        <message>
+            <source>Informal explanation (not legal text)</source>
+            <translation>非正式说明（非法律文本）</translation>
+        </message>
+        <message>
+            <source>AND requires all listed terms; OR offers alternatives. The original expression and English texts take precedence.</source>
+            <translation>AND 要求遵守全部列出的条款；OR 表示可选方案。以原始表达式和英文法律文本为准。</translation>
+        </message>
+        <message>
+            <source>Applicable license (licenseConcluded)</source>
+            <translation>实际适用许可证（licenseConcluded）</translation>
+        </message>
+        <message>
+            <source>Upstream declaration (licenseDeclared)</source>
+            <translation>上游原始声明（licenseDeclared）</translation>
+        </message>
+        <message>
+            <source>Version</source>
+            <translation>版本</translation>
+        </message>
+        <message>
+            <source>Copyright</source>
+            <translation>版权</translation>
+        </message>
+        <message>
+            <source>Source</source>
+            <translation>来源</translation>
+        </message>
+        <message>
+            <source>Source information</source>
+            <translation>来源信息</translation>
+        </message>
+        <message>
+            <source>Full text: %1</source>
+            <translation>全文：%1</translation>
+        </message>
+        <message>
+            <source>No license assertion is made; consult the source information.</source>
+            <translation>未作出任何许可断言；请参阅来源信息。</translation>
+        </message>
+        <message>
+            <source>License explanation unavailable: %1</source>
+            <translation>许可证说明不可用：%1</translation>
+        </message>
+        <message>
+            <source>No component information available: %1</source>
+            <translation>没有可用的组件信息：%1</translation>
+        </message>
+        <message>
+            <source>Source and attribution notices</source>
+            <translation>来源与署名声明</translation>
+        </message>
+        <message>
+            <source>All license documents</source>
+            <translation>全部许可证文档</translation>
+        </message>
+    </context>
+    <context>
+        <name>Remote::LegalContent</name>
+        <message>
+            <source>Copy link</source>
+            <translation>复制链接</translation>
+        </message>
+        <message>
+            <source>Copy resource path</source>
+            <translation>复制资源路径</translation>
+        </message>
+        <message>
+            <source>Document unavailable: %1
+Reason: %2</source>
+            <translation>文档不可用：%1
+原因：%2</translation>
         </message>
     </context>
 </TS>

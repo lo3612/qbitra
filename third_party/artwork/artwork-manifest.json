@@ -3186,7 +3186,7 @@
     },
     {
       "path": "src/remote/qbitra.svg",
-      "sha256": "4f3e3a1236171cf381f6522a006f9833935d975bc338a5e7eb1b51dd22a892c5",
+      "sha256": "65a95658465b766aed3e7490c20992ead749560f2779ede684946f3dbc1c544b",
       "family": "qbitra-branding",
       "resources": [
         ":/qbitra/branding/qbitra.svg"
@@ -3196,7 +3196,7 @@
   "evidence_files": [
     {
       "path": "AUTHORS",
-      "sha256": "34c2f86dc39938066e55a08db40c1f0402d412c964ac4ddea0c66fd3f7467425"
+      "sha256": "84e54fd6a1cffa0761605ad2f9c91edf4d778af59b34cf57e957a41111d626a1"
     },
     {
       "path": "COPYING.GPLv2",

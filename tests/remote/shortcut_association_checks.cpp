@@ -7,9 +7,11 @@
 #include <QDir>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSettings>
+#include <QStackedWidget>
 #include <QTabWidget>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -184,9 +186,27 @@ void Checks::associations()
     const auto button = options.findChild<QPushButton *>(u"buttonOpenDefaultApps"_s);
     const auto legacy = options.findChild<QCheckBox *>(u"checkAssociateMagnetLinks"_s);
     const auto label = options.findChild<QLabel *>(u"labelSetAssoc"_s);
-    QVERIFY(button && button->isVisible() && button->isEnabled());
-    QVERIFY(legacy && !legacy->isVisible());
-    QVERIFY(label && label->isVisible() && label->text().contains(u"Qbitra"));
+    QVERIFY(button && legacy && label);
+    // Associations live on the local Behavior page, which is not the dialog's
+    // initial Appearance page; select its navigation row before checking visibility.
+    auto *stack = options.findChild<QStackedWidget *>(u"tabOption"_s);
+    auto *navigation = options.findChild<QListWidget *>(u"tabSelection"_s);
+    QVERIFY(stack && navigation);
+    QWidget *page = button;
+    while (page && (stack->indexOf(page) < 0))
+        page = page->parentWidget();
+    QVERIFY(page);
+    for (int row = 0; row < navigation->count(); ++row)
+    {
+        if (navigation->item(row)->data(Qt::UserRole).toInt() == stack->indexOf(page))
+        {
+            navigation->setCurrentRow(row);
+            break;
+        }
+    }
+    QTRY_VERIFY(button->isVisible() && button->isEnabled());
+    QVERIFY(!legacy->isVisible());
+    QVERIFY(label->isVisible() && label->text().contains(u"Qbitra"));
 
     const auto path = (u"Software\\QbitraAssociationCheck-"_s + QString::number(GetCurrentProcessId())).toStdWString();
     HKEY hive = nullptr;

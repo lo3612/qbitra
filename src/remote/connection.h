@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 
+#include <QDateTime>
 #include <QList>
 #include <QMap>
 #include <QJsonValue>
@@ -32,6 +33,7 @@ namespace Remote
     {
         QUrl baseUrl;
         QString profileName;
+        QString profileId;
         QString username;
         QString password;
         QString apiKey;
@@ -59,6 +61,7 @@ namespace Remote
         bool sequentialDownload = false;
         bool firstLastPiecePriority = false;
         bool seedMode = false;
+        std::optional<bool> rootFolder;
         bool addToTopOfQueue = false;
         bool forced = false;
         QList<int> filePriorities;
@@ -96,13 +99,64 @@ namespace Remote
         };
         Q_ENUM(Failure)
 
+        enum class AttemptKind { Initial, Retry, Switch };
+
+        // Authentication failures recover through the existing credential flow.
+        static bool isAuthenticationFailure(Failure failure);
+
+        struct RuntimeState
+        {
+            QString targetProfileId;
+            QString errorMessage;
+            std::optional<bool> hasProfiles;
+            QString profileLoadError;
+            QString profileConfigurationError;
+            AttemptKind attemptKind = AttemptKind::Initial;
+            bool retriesExhausted = false;
+            bool preparingProfile = false;
+            bool dataReady = false;
+            QDateTime lastSynchronized;
+            // Shared failure classification for the summary and the panel; the
+            // complete technical text stays in errorMessage.
+            std::optional<Failure> lastFailure;
+            // Writes that were sent without any definitive server reply. They
+            // may or may not have executed; this memory fact survives recovery.
+            int unconfirmedOperations = 0;
+        };
+
+        const RuntimeState &runtimeState() const;
+        void updateProfileAvailability(std::optional<bool> hasProfiles, const QString &error = {},
+            const QString &configurationError = {});
+        // Forget a deleted next target without disturbing the current session or cache.
+        void clearTargetProfile();
+
         explicit Connection(QObject *parent = nullptr);
-        void connectToServer(ConnectionOptions options);
+        void connectToServer(ConnectionOptions options, AttemptKind kind = AttemptKind::Initial);
         void disconnectFromServer();
         State state() const;
+        bool dataReady() const;
+        // Shared presentation fact: a confirmed session is still awaiting data.
+        bool synchronizingData() const;
+        // Cache ownership includes profile, endpoint and authentication identity.
+        bool canResumeSession(const ConnectionOptions &options) const;
+        bool attemptingConnection() const;
+        // A direct Qt slot can replace the session before other slots receive
+        // the same notification. Ignore the rest of that old delivery.
+        bool currentNotification() const;
+        bool reserveProfile();
+        void releaseProfile();
+        // Publish a sanitized error for all shared runtime-state consumers.
+        void setErrorMessage(const QString &message);
+        // User confirmed the unconfirmed write results against the server state.
+        void dismissUnconfirmedOperations();
         int reconnectAttempts() const;
         int maxReconnectAttempts() const;
         QString serverDisplayName() const;
+        // Saved presentation metadata only; never apply endpoint or credentials
+        // from an edited profile to the running session.
+        void updateProfileDisplayName(const QString &id, const QString &name);
+        // Profile identity of the usable session, never the retained target.
+        QString connectedProfileId() const;
         QUrl serverUrl() const;
         const SyncStore *store() const;
         QString applicationVersion() const;
@@ -138,8 +192,13 @@ namespace Remote
         void cancelFileDownload(quint64 requestID);
 
     signals:
+        void runtimeStateChanged();
+        void profileDisplayNameChanged(const QString &id, const QString &name);
         void stateChanged(Remote::Connection::State state);
+        void dataReadyChanged(bool ready);
         void errorOccurred(Remote::Connection::Failure failure, const QString &message);
+        // Sent before requesting the first sync of a handshake, not for steady-state polling.
+        void initialSyncStarted();
         void synchronized();
         // Explicit disconnect or a different server; automatic and same-server reconnects retain history.
         void sessionReset();
@@ -173,7 +232,9 @@ namespace Remote
             QString failureMessage(const QString &fallback) const;
         };
 
-        void setState(State state);
+        // False when a direct signal handler canceled or replaced this generation.
+        bool setState(State state);
+        bool setDataReady(bool ready);
         void cancelRequests();
         void beginHandshake();
         void readApplicationVersion();
@@ -186,6 +247,7 @@ namespace Remote
         void sendTorrentAdd(quint64 requestID, const QString &endpoint, std::unique_ptr<QHttpMultiPart> multipart,
                             bool structured, bool legacyUpload, bool unreliableHTTP,
                             std::shared_ptr<TorrentUploads> remainingUploads = {});
+        void sendLegacyURLAdd(quint64 requestID, const QString &endpoint, const QMap<QString, QString> &parameters);
         quint64 rejectResource(const QString &message);
         quint64 dispatchResource(Operation operation, const QMap<QString, QString> &parameters,
                                  bool post, bool binary, std::unique_ptr<QHttpMultiPart> multipart = {});
@@ -193,9 +255,10 @@ namespace Remote
         quint64 changeGlobalTags(const QStringList &tags, bool create);
         QNetworkReply *request(const QString &endpoint, bool post, const QMap<QString, QString> &parameters,
                                std::function<void(Response)> callback, std::unique_ptr<QHttpMultiPart> multipart = {},
-                               std::function<bool(QNetworkReply *)> stream = {});
+                               std::function<bool(QNetworkReply *)> stream = {}, quint64 writeRequestID = 0);
         QString path(const QString &v2, const QString &legacy) const;
 
+        RuntimeState m_runtime;
         ConnectionOptions m_options;
         SyncStore m_store;
         QTimer m_pollTimer;
@@ -208,11 +271,15 @@ namespace Remote
         State m_state = State::Disconnected;
         APIFamily m_family = APIFamily::V2;
         quint64 m_generation = 0;
+        std::optional<quint64> m_notificationGeneration;
         quint64 m_nextCommandID = 0;
         int m_retryDelayMs = 1000;
         int m_reconnectAttempts = 0;
         bool m_authenticatedAttempt = false;
         bool m_syncInFlight = false;
+        // Write commands with a request that has been dispatched but has no
+        // definitive reply yet. They become unconfirmed when the attempt ends.
+        QSet<quint64> m_inFlightWrites;
         // Destroy replies while their callbacks can still access the connection state.
         QNetworkAccessManager m_network;
     };

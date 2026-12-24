@@ -132,7 +132,8 @@ namespace Remote
         CreatorAddTask,
         CreatorStatus,
         CreatorTorrentFile,
-        CreatorDeleteTask
+        CreatorDeleteTask,
+        Count
     };
 
     enum class Feature
@@ -172,8 +173,27 @@ namespace Remote
         PreAddContentRename,
         AddContentLayout,
         AddQueueTop,
+        AddCategory,
+        AddRename,
+        AddStopCondition,
+        AddForced,
         AdvancedAddOptions,
-        AddSeedMode
+        AddSeedMode,
+        Count
+    };
+
+    enum class LegacyFeature
+    {
+        DownloadMultipart,
+        AddPaused,
+        AddSkipChecking,
+        AddRootFolder,
+        SetLabel,
+        SetCategory,
+        TorrentPeers,
+        PieceStates,
+        RefererRequired,
+        Count
     };
 
     class APIProfile final
@@ -187,6 +207,7 @@ namespace Remote
         QVersionNumber apiVersion() const;
         QVersionNumber applicationVersion() const;
         bool supports(Feature feature) const;
+        bool supportsLegacy(LegacyFeature feature) const;
         std::optional<QString> endpoint(Operation operation) const;
         QString stoppedParameter() const;
 

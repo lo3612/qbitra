@@ -107,9 +107,9 @@ Remote::SpeedLimitDialog::SpeedLimitDialog(Connection *connection, QWidget *pare
         m_loaded = false;
         setEditable(false);
     });
-    connect(connection, &Connection::stateChanged, this, [this](const Connection::State state)
+    connect(connection, &Connection::dataReadyChanged, this, [this](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
         {
             m_loaded = false;
             setEditable(false);
@@ -130,7 +130,7 @@ void Remote::SpeedLimitDialog::setEditable(const bool editable)
 
 void Remote::SpeedLimitDialog::accept()
 {
-    if (!m_loaded || m_writeID || (m_connection->state() != Connection::State::Connected)
+    if (!m_loaded || m_writeID || (!m_connection->dataReady())
         || !m_connection->profile() || !m_connection->profile()->supports(Feature::SparsePreferences))
         return;
     QJsonObject patch;

@@ -243,9 +243,9 @@ Remote::ExecutionLogWidget::ExecutionLogWidget(Connection *connection, QWidget *
         }
     });
     connect(connection, &Connection::sessionReset, this, &ExecutionLogWidget::reset);
-    connect(connection, &Connection::stateChanged, this, [this](const Connection::State state)
+    connect(connection, &Connection::dataReadyChanged, this, [this](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
         {
             m_requests = {};
             m_lastRefresh.invalidate();
@@ -265,7 +265,7 @@ Remote::ExecutionLogWidget::~ExecutionLogWidget() = default;
 void Remote::ExecutionLogWidget::refresh()
 {
     const auto &profile = m_connection->profile();
-    if ((m_connection->state() != Connection::State::Connected) || !profile
+    if ((!m_connection->dataReady()) || !profile
         || !profile->endpoint(Operation::LogMain) || !profile->endpoint(Operation::LogPeers)
         || m_requests[0] || m_requests[1])
     {
@@ -298,7 +298,7 @@ void Remote::ExecutionLogWidget::reset()
 void Remote::ExecutionLogWidget::updateStatus()
 {
     const auto &profile = m_connection->profile();
-    const bool connected = (m_connection->state() == Connection::State::Connected);
+    const bool connected = (m_connection->dataReady());
     const bool supported = profile && profile->endpoint(Operation::LogMain) && profile->endpoint(Operation::LogPeers);
     const bool pending = m_requests[0] || m_requests[1];
     m_refresh->setEnabled(connected && supported && !pending);

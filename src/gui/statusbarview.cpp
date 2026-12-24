@@ -35,7 +35,6 @@ namespace
     QPushButton *createSpeedButton(QWidget *parent)
     {
         auto *button = createButton(parent);
-        button->setMinimumWidth(200);
         button->setStyleSheet(u"text-align: left;"_s);
         return button;
     }
@@ -73,7 +72,7 @@ StatusBarView::StatusBarView(QWidget *parent)
     connect(m_altSpeedsBtn, &QAbstractButton::clicked, this, &StatusBarView::alternativeSpeedsButtonClicked);
     setTransferIconSizes({16, 16}, {22, 16});
 
-    // Preserve the remaining permanent-widget order, separators and speed-button widths.
+    // Preserve the permanent-widget order; widths are measured from the content.
     addPermanentWidget(m_freeDiskSpaceLbl);
     addPermanentWidget(m_freeDiskSpaceSeparator);
     addPermanentWidget(m_lastExternalIPsLbl);

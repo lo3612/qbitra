@@ -36,6 +36,7 @@
 #include <QVersionNumber>
 #include "connection.h"
 #include "optionspathplaceholder.h"
+#include "sensitiveinfo.h"
 #include "serverpreferences.h"
 #include "torrentoptionlabels.h"
 using namespace Qt::Literals::StringLiterals;
@@ -180,6 +181,7 @@ Remote::ServerPreferencesEditor::ServerPreferencesEditor(QWidget *owner, Connect
         m_watchedModel = new QStandardItemModel(this);
         m_watchedModel->setHorizontalHeaderLabels({tr("Watched folder on server"), tr("Save destination")});
         m_watchedView->setModel(m_watchedModel);
+        m_watchedView->header()->setSectionResizeMode(QHeaderView::Stretch);
         m_watchedView->setEditTriggers(QAbstractItemView::NoEditTriggers);
         for (const auto &name : {u"addWatchedFolderButton"_s, u"editWatchedFolderButton"_s, u"removeWatchedFolderButton"_s})
             m_watchButtons.append(m_owner->findChild<QPushButton *>(name));
@@ -263,9 +265,9 @@ Remote::ServerPreferencesEditor::ServerPreferencesEditor(QWidget *owner, Connect
         m_changed();
         QMessageBox::warning(m_owner, tr("Send test email"), tr("Could not request a test email from the server."));
     });
-    connect(connection, &Connection::stateChanged, this, [this](const Connection::State state)
+    connect(connection, &Connection::dataReadyChanged, this, [this](const bool ready)
     {
-        if (state == Connection::State::Connected)
+        if (ready)
             return;
         m_emailRequest = m_interfaceRequest = m_addressRequest = 0;
     });
@@ -336,7 +338,12 @@ Remote::ServerPreferencesEditor::ServerPreferencesEditor(QWidget *owner, Connect
         u"spinUploadLimit"_s, u"spinDownloadLimit"_s, u"spinUploadLimitAlt"_s, u"spinDownloadLimitAlt"_s,
         u"checkWebUI"_s};
     if (auto *pages = m_owner->findChild<QStackedWidget *>(u"tabOption"_s))
-        for (int page = 1; page < pages->count(); ++page)
+        for (int page = 0; page < pages->count(); ++page)
+        {
+            const QString pageName = pages->widget(page)->objectName();
+            // Local client pages own no server preference bindings.
+            if ((pageName == u"tabAppearancePage"_s) || (pageName == u"tabBehaviorPage"_s))
+                continue;
             for (auto *widget : pages->widget(page)->findChildren<QWidget *>())
             {
                 if (managed.contains(widget) || existingControls.contains(widget->objectName()) || widget->objectName().startsWith(u"sharing")) continue;
@@ -355,6 +362,7 @@ Remote::ServerPreferencesEditor::ServerPreferencesEditor(QWidget *owner, Connect
                     widget->setToolTip(tr("This setting is unavailable on this server."));
                 }
             }
+        }
 }
 
 void Remote::ServerPreferencesEditor::rebuildWatchedFolders()
@@ -481,7 +489,7 @@ void Remote::ServerPreferencesEditor::requestInterfaceAddresses()
         const bool isSaved = selected == m_baseline.value(u"current_network_interface"_s).toString();
         selectInterfaceValue(*m_networkAddress, isSaved ? m_baseline.value(u"current_interface_address"_s).toString() : QString());
     }
-    if ((m_connection->state() == Connection::State::Connected)
+    if ((m_connection->dataReady())
         && m_connection->profile() && m_connection->profile()->endpoint(Operation::NetworkInterfaceAddressList))
         m_addressRequest = m_connection->readResource(Operation::NetworkInterfaceAddressList, {{u"iface"_s, selected}});
     m_changed();
@@ -748,7 +756,8 @@ void Remote::ServerPreferencesEditor::display(const QJsonObject &preferences)
         {
             const QString hint = m_initial.contains(binding.key) ? QString()
                 : !preferences.contains(binding.key)
-                    ? tr("qBittorrent %1 does not provide this option.").arg(m_connection->applicationVersion())
+                    ? tr("qBittorrent %1 does not provide this option.").arg(
+                        redactSensitiveInfo(m_connection->applicationVersion()))
                     : tr("The server did not return a usable value.");
             binding.control->setToolTip(hint);
             for (QLabel *label : m_owner->findChildren<QLabel *>())
@@ -782,7 +791,7 @@ void Remote::ServerPreferencesEditor::display(const QJsonObject &preferences)
     }
     m_loading = false;
     m_requestedInterface = preferences.value(u"current_network_interface"_s).toString();
-    if ((m_connection->state() == Connection::State::Connected) && m_connection->profile())
+    if ((m_connection->dataReady()) && m_connection->profile())
     {
         if (m_networkInterface && m_connection->profile()->endpoint(Operation::NetworkInterfaceList))
             m_interfaceRequest = m_connection->readResource(Operation::NetworkInterfaceList);

@@ -387,6 +387,8 @@ private slots:
         auto *browser = widget.findChild<QTextBrowser *>();
         auto *download = widget.findChild<QAction *>("actionDownloadTorrent");
         QTRY_COMPARE(list->count(), 2);
+        QTRY_VERIFY(browser->toPlainText().contains(u"<a href='../detail'>Detail</a>"_s));
+        QVERIFY(!browser->toHtml().contains(u"<a href='../detail'>"_s));
         QTRY_VERIFY(download->isEnabled());
         download->trigger();
         QCOMPARE(downloads.size(), 1);

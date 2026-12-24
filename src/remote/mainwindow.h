@@ -21,6 +21,7 @@ class QLineEdit;
 class QListWidget;
 class QMenu;
 class QComboBox;
+class QPushButton;
 class QTreeView;
 class QTreeWidget;
 class QSettings;
@@ -152,6 +153,10 @@ namespace Remote
         QTreeView *m_view;
         QStackedWidget *m_transferPages = nullptr;
         QLabel *m_disconnectedMessage = nullptr;
+        QWidget *m_dataNotice = nullptr;
+        QLabel *m_dataNoticeText = nullptr;
+        QPushButton *m_retryConnection = nullptr;
+        QPushButton *m_connectionReason = nullptr;
         QWidget *m_sidebar = nullptr;
         QListWidget *m_statusFilter = nullptr;
         QTreeWidget *m_categoryFilter = nullptr;
@@ -179,7 +184,8 @@ namespace Remote
         PropertiesWidget *m_propertiesWidget = nullptr;
         HidableTabWidget *m_tabs = nullptr;
         ConnectionBar *m_connectionBar = nullptr;
-        QAction *m_connectionBarToggle = nullptr;
+        QMenu *m_connectionBarMenu = nullptr;
+        QAction *m_connectionAction = nullptr;
         QAction *m_searchAction = nullptr;
         QAction *m_shutdownServerAction = nullptr;
         QString m_lastServerIdentity;

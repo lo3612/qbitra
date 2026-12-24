@@ -5,6 +5,7 @@
 
 #include "serverprofiledelegate.h"
 
+#include <QAbstractItemView>
 #include <QStyleOptionViewItem>
 
 #include "serverprofiles.h"
@@ -16,6 +17,15 @@ Remote::ServerProfileDelegate::ServerProfileDelegate(QObject *parent)
 {
 }
 
+QSize Remote::ServerProfileDelegate::sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const
+{
+    QSize hint = QStyledItemDelegate::sizeHint(option, index);
+    // Give the style the viewport width for elision, not an offscreen item width.
+    if (const auto *view = qobject_cast<const QAbstractItemView *>(option.widget))
+        hint.setWidth(qMin(hint.width(), view->viewport()->width()));
+    return hint;
+}
+
 void Remote::ServerProfileDelegate::initStyleOption(QStyleOptionViewItem *option, const QModelIndex &index) const
 {
     QStyledItemDelegate::initStyleOption(option, index);
@@ -24,9 +34,16 @@ void Remote::ServerProfileDelegate::initStyleOption(QStyleOptionViewItem *option
     if (!name.isValid() || !endpoint.isValid())
         return;
 
-    QString title = name.toString();
+    QString title = name.toString() + index.data(ServerProfileModel::IdentityHintRole).toString();
     if (index.data(ServerProfileModel::DefaultRole).toBool())
         title += u"  "_s + ServerProfileModel::tr("[Default]");
+
+    // Keep the selection distinguishable when the list loses its focus outline.
+    if (option->state.testFlag(QStyle::State_Selected))
+    {
+        option->font.setBold(true);
+        option->fontMetrics = QFontMetrics(option->font);
+    }
 
     // Native painting and sizeHint() measure both lines using the active style.
     // The model's DisplayRole remains available to accessibility and other views.

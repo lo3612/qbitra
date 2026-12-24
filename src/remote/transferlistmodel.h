@@ -43,6 +43,7 @@ namespace Remote
         QJsonObject torrent(const QString &id) const;
         void setHideZeroMode(int mode);
         void setStateColorsEnabled(bool enabled);
+        void refreshFormattedValues();
 
         static QString normalizedState(const QJsonObject &torrent);
         static QString friendlyUnit(double bytes, bool speed = false);

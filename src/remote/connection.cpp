@@ -5,6 +5,8 @@
 
 #include "connection.h"
 
+#include <QScopedValueRollback>
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -26,6 +28,7 @@
 #include "queuepreferences.h"
 #include "requestbuilder.h"
 #include "resourceoperations.h"
+#include "sensitiveinfo.h"
 #include "sharingpreferences.h"
 #include "serverpreferences.h"
 
@@ -229,6 +232,18 @@ Remote::Connection::Connection(QObject *parent)
     m_retryTimer.setSingleShot(true);
     connect(&m_pollTimer, &QTimer::timeout, this, &Connection::refresh);
     connect(&m_retryTimer, &QTimer::timeout, this, &Connection::beginHandshake);
+    connect(this, &Connection::errorOccurred, this, [this](const Failure, const QString &message)
+    {
+        // Keep one sanitized copy for every consumer: the panel, the
+        // connection manager and any later diagnostic export.
+        setErrorMessage(message);
+    });
+}
+
+bool Remote::Connection::isAuthenticationFailure(const Failure failure)
+{
+    return (failure == Failure::Authentication) || (failure == Failure::InvalidCredentials)
+        || (failure == Failure::SessionExpired);
 }
 
 Remote::Connection::Failure Remote::Connection::Response::failure() const
@@ -291,23 +306,32 @@ QString Remote::Connection::Response::failureMessage(const QString &fallback) co
     return fallback;
 }
 
-void Remote::Connection::connectToServer(ConnectionOptions options)
+void Remote::Connection::connectToServer(ConnectionOptions options, const AttemptKind kind)
 {
-    if ((m_options.baseUrl == options.baseUrl) && !options.baseUrl.isEmpty()
-        && (m_options.username == options.username) && (m_options.password == options.password)
-        && (m_options.apiKey == options.apiKey))
+    if (canResumeSession(options))
     {
         cancelRequests();
         m_profile.reset();
         m_network.setCookieJar(new QNetworkCookieJar(&m_network));
         m_store.invalidateCursor();
-        setState(State::Disconnected);
     }
     else
     {
+        const quint64 resetGeneration = m_generation + 1;
         disconnectFromServer();
+        if (m_generation != resetGeneration)
+            return;
     }
+    m_runtime.retriesExhausted = false;
+    m_runtime.attemptKind = kind;
+    m_runtime.targetProfileId = options.profileId;
+    m_runtime.errorMessage.clear();
+    m_runtime.lastFailure.reset();
     m_options = std::move(options);
+    const quint64 generation = m_generation;
+    emit runtimeStateChanged();
+    if (generation != m_generation)
+        return;
     m_options.requestTimeoutMs = std::max(1, m_options.requestTimeoutMs);
     m_options.maxReconnectAttempts = std::max(0, m_options.maxReconnectAttempts);
     m_retryDelayMs = std::clamp(m_options.retryDelayMs, 1, 30000);
@@ -326,6 +350,14 @@ void Remote::Connection::cancelRequests()
     m_pollTimer.stop();
     m_retryTimer.stop();
     m_syncInFlight = false;
+    if (!m_inFlightWrites.isEmpty())
+    {
+        // The session ended while these writes awaited a reply. The server may
+        // or may not have executed them; keep that fact instead of claiming an
+        // outcome, and never resend them automatically.
+        m_runtime.unconfirmedOperations += m_inFlightWrites.size();
+        m_inFlightWrites.clear();
+    }
     const auto replies = m_replies;
     for (QNetworkReply *reply : replies)
         reply->abort();
@@ -335,18 +367,118 @@ void Remote::Connection::disconnectFromServer()
 {
     cancelRequests();
     m_options = {};
+    m_reconnectAttempts = 0;
+    m_runtime.retriesExhausted = false;
     m_profile.reset();
     m_applicationVersion.clear();
     m_apiVersion.clear();
     m_network.setCookieJar(new QNetworkCookieJar(&m_network));
+    m_runtime.lastSynchronized = {};
+    if (!setDataReady(false))
+        return;
     m_store.reset();
-    setState(State::Disconnected);
-    emit sessionReset();
+    if (setState(State::Disconnected))
+    {
+        const QScopedValueRollback notification(m_notificationGeneration, std::optional {m_generation});
+        emit sessionReset();
+    }
+}
+
+const Remote::Connection::RuntimeState &Remote::Connection::runtimeState() const
+{
+    return m_runtime;
+}
+
+void Remote::Connection::updateProfileAvailability(const std::optional<bool> hasProfiles, const QString &error,
+    const QString &configurationError)
+{
+    if (m_runtime.hasProfiles == hasProfiles && m_runtime.profileLoadError == error
+        && m_runtime.profileConfigurationError == configurationError)
+        return;
+    m_runtime.hasProfiles = hasProfiles;
+    m_runtime.profileLoadError = error;
+    m_runtime.profileConfigurationError = configurationError;
+    emit runtimeStateChanged();
+}
+
+void Remote::Connection::clearTargetProfile()
+{
+    if (m_runtime.targetProfileId.isEmpty())
+        return;
+    m_runtime.targetProfileId.clear();
+    // A deleted target cannot own a failed or still-pending session. Reset its
+    // obsolete endpoint and failure facts, but preserve an actually usable
+    // session until the user disconnects. ID-less direct connections never
+    // enter this path, and an unreadable repository never proves deletion.
+    if (m_state != State::Connected)
+        disconnectFromServer();
+    emit runtimeStateChanged();
 }
 
 Remote::Connection::State Remote::Connection::state() const
 {
     return m_state;
+}
+
+bool Remote::Connection::currentNotification() const
+{
+    return !m_notificationGeneration || *m_notificationGeneration == m_generation;
+}
+
+bool Remote::Connection::reserveProfile()
+{
+    if (m_runtime.preparingProfile || attemptingConnection())
+        return false;
+    m_runtime.preparingProfile = true;
+    emit runtimeStateChanged();
+    return true;
+}
+
+void Remote::Connection::releaseProfile()
+{
+    if (!m_runtime.preparingProfile)
+        return;
+    m_runtime.preparingProfile = false;
+    emit runtimeStateChanged();
+}
+
+bool Remote::Connection::canResumeSession(const ConnectionOptions &options) const
+{
+    return !options.baseUrl.isEmpty() && m_options.profileId == options.profileId
+        && m_options.baseUrl == options.baseUrl && m_options.username == options.username
+        && m_options.password == options.password && m_options.apiKey == options.apiKey;
+}
+
+bool Remote::Connection::dataReady() const
+{
+    return m_runtime.dataReady;
+}
+
+bool Remote::Connection::synchronizingData() const
+{
+    return m_state == State::Connected && !dataReady();
+}
+
+bool Remote::Connection::attemptingConnection() const
+{
+    // A connection attempt ends once the session is confirmed. First-sync
+    // progress is a separate milestone (synchronizingData()) and must not keep
+    // the user locked out of choosing another profile.
+    return m_state == State::Connecting || m_state == State::Authenticating || m_state == State::Reconnecting;
+}
+
+void Remote::Connection::setErrorMessage(const QString &message)
+{
+    m_runtime.errorMessage = Remote::redactSensitiveInfo(message);
+    emit runtimeStateChanged();
+}
+
+void Remote::Connection::dismissUnconfirmedOperations()
+{
+    if (m_runtime.unconfirmedOperations == 0)
+        return;
+    m_runtime.unconfirmedOperations = 0;
+    emit runtimeStateChanged();
 }
 
 int Remote::Connection::reconnectAttempts() const
@@ -363,6 +495,25 @@ QString Remote::Connection::serverDisplayName() const
 {
     const QString name = m_options.profileName.trimmed();
     return name.isEmpty() ? serverUrl().toDisplayString() : name;
+}
+
+void Remote::Connection::updateProfileDisplayName(const QString &id, const QString &name)
+{
+    if (id.isEmpty() || name.trimmed().isEmpty())
+        return;
+    const bool changed = m_options.profileId == id && m_options.profileName != name;
+    if (changed)
+        m_options.profileName = name;
+    // Retained targets also need the saved name, even after disconnect cleared
+    // the live options. Publish before runtime consumers refresh their titles.
+    emit profileDisplayNameChanged(id, name);
+    if (changed)
+        emit runtimeStateChanged();
+}
+
+QString Remote::Connection::connectedProfileId() const
+{
+    return m_state == State::Connected ? m_options.profileId : QString();
 }
 
 QUrl Remote::Connection::serverUrl() const
@@ -395,12 +546,43 @@ int Remote::Connection::synchronizationIntervalMs() const
     return m_pollTimer.interval();
 }
 
-void Remote::Connection::setState(const State state)
+bool Remote::Connection::setState(const State state)
 {
     if (m_state == state)
-        return;
+        return true;
+    const quint64 generation = m_generation;
     m_state = state;
+    // Hand off exclusivity before notifying listeners: canceling this handshake
+    // must immediately allow another profile to start in the same event loop.
+    if (state == State::Connecting)
+        m_runtime.preparingProfile = false;
+    if (state != State::Connected && !setDataReady(false))
+        return false;
+    if (state == State::Connected || state == State::Disconnected)
+    {
+        m_runtime.errorMessage.clear();
+        m_runtime.lastFailure.reset();
+    }
+    const QScopedValueRollback notification(m_notificationGeneration, std::optional {generation});
     emit stateChanged(state);
+    if (generation != m_generation)
+        return false;
+    emit runtimeStateChanged();
+    return generation == m_generation;
+}
+
+bool Remote::Connection::setDataReady(const bool ready)
+{
+    if (m_runtime.dataReady == ready)
+        return true;
+    const quint64 generation = m_generation;
+    m_runtime.dataReady = ready;
+    const QScopedValueRollback notification(m_notificationGeneration, std::optional {generation});
+    emit dataReadyChanged(ready);
+    if (generation != m_generation)
+        return false;
+    emit runtimeStateChanged();
+    return generation == m_generation;
 }
 
 QString Remote::Connection::path(const QString &v2, const QString &legacy) const
@@ -416,13 +598,14 @@ void Remote::Connection::beginHandshake()
     m_profile.reset();
     // Keep the last known view visible during an outage, but request a new full view.
     m_store.invalidateCursor();
-    setState(State::Connecting);
-    readApplicationVersion();
+    if (setState(State::Connecting))
+        readApplicationVersion();
 }
 
 QNetworkReply *Remote::Connection::request(const QString &endpoint, const bool post,
         const QMap<QString, QString> &parameters, std::function<void(Response)> callback,
-        std::unique_ptr<QHttpMultiPart> multipart, std::function<bool(QNetworkReply *)> stream)
+        std::unique_ptr<QHttpMultiPart> multipart, std::function<bool(QNetworkReply *)> stream,
+        const quint64 writeRequestID)
 {
     auto networkRequest = buildRequest(m_options.baseUrl, endpoint);
     if (!networkRequest)
@@ -456,6 +639,8 @@ QNetworkReply *Remote::Connection::request(const QString &endpoint, const bool p
     }
     const quint64 generation = m_generation;
     m_replies.insert(reply);
+    if (writeRequestID)
+        m_inFlightWrites.insert(writeRequestID);
     const auto certificateErrors = std::make_shared<QStringList>();
     connect(reply, &QNetworkReply::sslErrors, reply, [certificateErrors](const QList<QSslError> &errors)
     {
@@ -495,7 +680,7 @@ QNetworkReply *Remote::Connection::request(const QString &endpoint, const bool p
         });
     }
     connect(reply, &QNetworkReply::finished, this, [this, reply, generation, certificateErrors, timedOut,
-        timeout, callback = std::move(callback), stream = std::move(stream)]
+        timeout, callback = std::move(callback), stream = std::move(stream), writeRequestID]
     {
         timeout->stop();
         int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
@@ -513,6 +698,13 @@ QNetworkReply *Remote::Connection::request(const QString &endpoint, const bool p
             reply->errorString(), *timedOut, m_state == State::Connected};
         m_replies.remove(reply);
         reply->deleteLater();
+        const bool writeUnsettled = writeRequestID && m_inFlightWrites.remove(writeRequestID)
+            && (status == 0) && certificateError.isEmpty();
+        if (writeUnsettled && (generation == m_generation))
+        {
+            ++m_runtime.unconfirmedOperations;
+            emit runtimeStateChanged();
+        }
         if (generation == m_generation)
             callback(response);
     });
@@ -534,6 +726,8 @@ void Remote::Connection::readApplicationVersion()
         {
             if (!m_authenticatedAttempt && m_options.apiKey.isEmpty())
                 authenticate();
+            else if ((response.status == 401) && !m_options.apiKey.isEmpty())
+                fail(Failure::InvalidCredentials, tr("The server rejected the credentials. Enter updated credentials to reconnect."));
             else
                 fail(Failure::AccessDenied, response.failureMessage(tr("The server rejected the request.")));
             return;
@@ -543,6 +737,8 @@ void Remote::Connection::readApplicationVersion()
             fail(response.failure(), response.failureMessage(tr("Cannot read the server version.")));
             return;
         }
+        // Keep the raw value: it drives API capability decisions. Display
+        // layers filter it before showing.
         m_applicationVersion = QString::fromUtf8(response.data).trimmed();
         readAPIVersion();
     });
@@ -556,7 +752,8 @@ void Remote::Connection::authenticate()
         return;
     }
     m_authenticatedAttempt = true;
-    setState(State::Authenticating);
+    if (!setState(State::Authenticating))
+        return;
     request(path(u"/api/v2/auth/login"_s, u"/login"_s), true,
             {{u"username"_s, m_options.username}, {u"password"_s, m_options.password}}, [this](const Response &response)
     {
@@ -590,7 +787,13 @@ void Remote::Connection::authenticate()
             fail(Failure::InvalidCredentials, tr("The server rejected the credentials. Enter updated credentials to reconnect."));
             return;
         }
-        // Cookie names are deliberately left to Qt. Verify protected data even after 204.
+        // Only the protocol's explicit login acknowledgement proves a session.
+        // Public version routes (including Bearer requests) and ambiguous 204
+        // replies are not evidence. Both API families use the same literal, so
+        // a legacy /login "Ok." confirms the session before the first sync.
+        // Keep the existing protected-sync validation either way.
+        if (response.data.trimmed() == "Ok." && !setState(State::Connected))
+            return;
         readApplicationVersion();
     });
 }
@@ -620,20 +823,23 @@ void Remote::Connection::fail(const Failure failure, const QString &message)
     cancelRequests();
     const Failure reportedFailure = (failure == Failure::Authentication && (m_state == State::Connected))
         ? Failure::SessionExpired : failure;
+    m_runtime.lastFailure = reportedFailure;
     const bool autoReconnect = (reportedFailure == Failure::Transport) && m_options.autoReconnect;
     if (autoReconnect && (m_reconnectAttempts < m_options.maxReconnectAttempts))
     {
         ++m_reconnectAttempts;
-        setState(State::Reconnecting);
+        if (!setState(State::Reconnecting))
+            return;
         m_retryTimer.start(m_retryDelayMs);
         m_retryDelayMs = std::min(m_retryDelayMs * 2, 30000);
     }
     else
     {
-        const bool authenticationRequired = (reportedFailure == Failure::Authentication)
-            || (reportedFailure == Failure::InvalidCredentials) || (reportedFailure == Failure::SessionExpired);
-        setState(authenticationRequired ? State::AuthenticationRequired : State::Failed);
+        m_runtime.retriesExhausted = autoReconnect && m_reconnectAttempts > 0;
+        if (!setState(isAuthenticationFailure(reportedFailure) ? State::AuthenticationRequired : State::Failed))
+            return;
     }
+    const QScopedValueRollback notification(m_notificationGeneration, std::optional {m_generation});
     if (autoReconnect && (m_state == State::Reconnecting))
     {
         emit errorOccurred(reportedFailure, tr("Retrying (%1/%2)… %3")
@@ -655,6 +861,14 @@ void Remote::Connection::refresh()
     }
     m_pollTimer.stop();
     m_syncInFlight = true;
+    if (!dataReady())
+    {
+        const quint64 generation = m_generation;
+        const QScopedValueRollback notification(m_notificationGeneration, std::optional {generation});
+        emit initialSyncStarted();
+        if (generation != m_generation)
+            return;
+    }
     request(m_profile->endpoint(Operation::MainData).value(), false,
             {{u"rid"_s, QString::number(m_store.responseId())}}, [this](const Response &response)
     {
@@ -689,6 +903,10 @@ void Remote::Connection::refresh()
         const int interval = (m_options.pollIntervalMs > 0) ? m_options.pollIntervalMs
             : m_store.serverState().value(u"refresh_interval"_s).toInt(1500);
         m_pollTimer.start(std::clamp(interval, (m_options.pollIntervalMs > 0) ? 10 : 250, 60000));
+        m_runtime.lastSynchronized = QDateTime::currentDateTimeUtc();
+        if (!setDataReady(true))
+            return;
+        const QScopedValueRollback notification(m_notificationGeneration, std::optional {generation});
         emit synchronized();
     });
 }
@@ -699,7 +917,7 @@ quint64 Remote::Connection::submit(const Operation operation, const QMap<QString
     if (resourceKind(operation) == ResourceKind::Command)
     {
         const auto endpoint = m_profile ? m_profile->endpoint(operation) : std::nullopt;
-        if ((m_state != State::Connected) || !endpoint || !validResourceParameters(operation, parameters, *m_profile))
+        if ((!dataReady()) || !endpoint || !validResourceParameters(operation, parameters, *m_profile))
         {
             const quint64 generation = m_generation;
             QTimer::singleShot(0, this, [this, requestID, generation]
@@ -722,7 +940,7 @@ quint64 Remote::Connection::submit(const Operation operation, const QMap<QString
         || (operation == Operation::AddTrackers) || (operation == Operation::EditTracker)
         || (operation == Operation::RemoveTrackers);
     const auto endpoint = m_profile ? m_profile->endpoint(operation) : std::nullopt;
-    if ((m_state != State::Connected) || !write || !endpoint)
+    if ((!dataReady()) || !write || !endpoint)
     {
         emit commandFailed(requestID, Failure::Unsupported, tr("This operation is unavailable for the current connection."));
         return requestID;
@@ -777,19 +995,22 @@ void Remote::Connection::sendCommand(const quint64 requestID, const QString &end
         else
         {
             const Failure failure = response.failure();
-            emit commandFailed(requestID, failure, response.failureMessage(
-                tr("The command failed; it was not retried. Refresh the server state before repeating it.")));
+            const QString message = response.failureMessage(
+                tr("The command failed; it was not retried. Refresh the server state before repeating it."));
+            const bool unconfirmed = (response.status == 0) && response.certificateError.isEmpty();
+            emit commandFailed(requestID, failure, unconfirmed
+                ? tr("%1 The command result is unconfirmed; verify it after the connection recovers.").arg(message)
+                : message);
             if (generation != m_generation)
                 return;
             if (failure == Failure::TLSCertificate)
-                fail(failure, response.failureMessage(
-                    tr("The command failed; it was not retried. Refresh the server state before repeating it.")));
+                fail(failure, message);
             else if (failure == Failure::Authentication)
                 fail(failure, tr("The session has expired. Reconnect to authenticate."));
             else
                 refresh();
         }
-    }, std::move(multipart));
+    }, std::move(multipart), {}, requestID);
 }
 
 std::optional<QString> Remote::Connection::normalizedPeerEndpoint(const QString &endpoint)
@@ -820,7 +1041,7 @@ quint64 Remote::Connection::addPeers(const QString &torrentID, const QStringList
     const auto endpoint = m_profile ? m_profile->endpoint(Operation::AddPeers) : std::nullopt;
     const auto ids = explicitTorrentIDs({torrentID});
     const auto peers = normalizedPeerEndpoints(endpoints);
-    if ((m_state != State::Connected) || !endpoint || !ids || !peers)
+    if ((!dataReady()) || !endpoint || !ids || !peers)
     {
         emit commandFailed(requestID, Failure::Unsupported, tr("Select a torrent and enter valid IP:port peers on a supported connection."));
         return requestID;
@@ -849,14 +1070,17 @@ quint64 Remote::Connection::addPeers(const QString &torrentID, const QStringList
         else
         {
             const Failure failure = response.failure();
-            emit commandFailed(requestID, failure, response.failureMessage(
-                tr("The command failed; it was not retried. Refresh the server state before repeating it.")));
+            const QString message = response.failureMessage(
+                tr("The command failed; it was not retried. Refresh the server state before repeating it."));
+            const bool unconfirmed = (response.status == 0) && response.certificateError.isEmpty();
+            emit commandFailed(requestID, failure, unconfirmed
+                ? tr("%1 The command result is unconfirmed; verify it after the connection recovers.").arg(message)
+                : message);
             if (generation != m_generation)
                 return;
             if (failure == Failure::TLSCertificate)
             {
-                fail(failure, response.failureMessage(
-                    tr("The command failed; it was not retried. Refresh the server state before repeating it.")));
+                fail(failure, message);
                 return;
             }
             if (failure == Failure::Authentication)
@@ -867,7 +1091,7 @@ quint64 Remote::Connection::addPeers(const QString &torrentID, const QStringList
         }
         if (generation == m_generation)
             refresh();
-    });
+    }, {}, {}, requestID);
     return requestID;
 }
 
@@ -876,7 +1100,7 @@ quint64 Remote::Connection::banPeers(const QStringList &endpoints)
     const quint64 requestID = ++m_nextCommandID;
     const auto endpoint = m_profile ? m_profile->endpoint(Operation::BanPeers) : std::nullopt;
     const auto peers = normalizedPeerEndpoints(endpoints);
-    if ((m_state != State::Connected) || !endpoint || !peers)
+    if ((!dataReady()) || !endpoint || !peers)
     {
         emit commandFailed(requestID, Failure::Unsupported, tr("Select valid IP:port peers on a supported connection before banning."));
         return requestID;
@@ -889,7 +1113,7 @@ quint64 Remote::Connection::setTorrentCategory(const QStringList &ids, const QSt
 {
     const quint64 requestID = ++m_nextCommandID;
     const auto endpoint = m_profile ? m_profile->endpoint(Operation::SetCategory) : std::nullopt;
-    if ((m_state != State::Connected) || !endpoint)
+    if ((!dataReady()) || !endpoint)
     {
         emit commandFailed(requestID, Failure::Unsupported, tr("Category assignment is unavailable for the current connection."));
         return requestID;
@@ -906,7 +1130,8 @@ quint64 Remote::Connection::setTorrentCategory(const QStringList &ids, const QSt
         emit commandFailed(requestID, Failure::Unsupported, tr("Choose an existing category, or clear the category."));
         return requestID;
     }
-    sendCommand(requestID, *endpoint, {{u"hashes"_s, uniqueIDs->join(u'|')}, {u"category"_s, category}});
+    const QString categoryParameter = m_profile->supportsLegacy(LegacyFeature::SetLabel) ? u"label"_s : u"category"_s;
+    sendCommand(requestID, *endpoint, {{u"hashes"_s, uniqueIDs->join(u'|')}, {categoryParameter, category}});
     return requestID;
 }
 
@@ -915,7 +1140,7 @@ quint64 Remote::Connection::changeTorrentTags(const QStringList &ids, const QStr
     const quint64 requestID = ++m_nextCommandID;
     const Operation operation = add ? Operation::AddTags : Operation::RemoveTags;
     const auto endpoint = m_profile ? m_profile->endpoint(operation) : std::nullopt;
-    if ((m_state != State::Connected) || !endpoint)
+    if ((!dataReady()) || !endpoint)
     {
         emit commandFailed(requestID, Failure::Unsupported, tr("Tag assignment is unavailable for the current connection."));
         return requestID;
@@ -944,7 +1169,7 @@ quint64 Remote::Connection::createCategory(const QString &name, const std::optio
 {
     const quint64 requestID = ++m_nextCommandID;
     const auto endpoint = m_profile ? m_profile->endpoint(Operation::CreateCategory) : std::nullopt;
-    if ((m_state != State::Connected) || !endpoint)
+    if ((!dataReady()) || !endpoint)
     {
         emit commandFailed(requestID, Failure::Unsupported, tr("Category creation is unavailable for the current connection."));
         return requestID;
@@ -968,7 +1193,7 @@ quint64 Remote::Connection::createCategory(const QString &name, const std::optio
 
 bool Remote::Connection::canEditCategory(const QString &name) const
 {
-    if ((m_state != State::Connected) || !m_profile || !m_profile->supports(Feature::EditCategory)
+    if ((!dataReady()) || !m_profile || !m_profile->supports(Feature::EditCategory)
         || !validCategoryName(name) || !m_store.categories().contains(name))
     {
         return false;
@@ -1035,7 +1260,7 @@ quint64 Remote::Connection::removeCategories(const QStringList &names)
 {
     const quint64 requestID = ++m_nextCommandID;
     const auto endpoint = m_profile ? m_profile->endpoint(Operation::RemoveCategories) : std::nullopt;
-    if ((m_state != State::Connected) || !endpoint)
+    if ((!dataReady()) || !endpoint)
     {
         emit commandFailed(requestID, Failure::Unsupported, tr("Category deletion is unavailable for the current connection."));
         return requestID;
@@ -1068,7 +1293,7 @@ quint64 Remote::Connection::changeGlobalTags(const QStringList &tags, const bool
 {
     const quint64 requestID = ++m_nextCommandID;
     const auto endpoint = m_profile ? m_profile->endpoint(create ? Operation::CreateTags : Operation::DeleteTags) : std::nullopt;
-    if ((m_state != State::Connected) || !endpoint)
+    if ((!dataReady()) || !endpoint)
     {
         emit commandFailed(requestID, Failure::Unsupported, tr("Global tag management is unavailable for the current connection."));
         return requestID;
@@ -1093,7 +1318,7 @@ quint64 Remote::Connection::addTorrents(const QStringList &urls, const QStringLi
         const QString &remoteSavePath, const AddTorrentOptions &options)
 {
     const quint64 requestID = ++m_nextCommandID;
-    if ((m_state != State::Connected) || !m_profile)
+    if ((!dataReady()) || !m_profile)
     {
         emit torrentAddFailed(requestID, Failure::Unsupported, tr("Connect before adding torrents."));
         return requestID;
@@ -1160,17 +1385,25 @@ quint64 Remote::Connection::addTorrents(const QStringList &urls, const QStringLi
 
     const bool v2 = m_profile->family() == APIFamily::V2;
     const auto api = m_profile->apiVersion();
-    const bool latestOptions = v2 && api >= QVersionNumber(2, 16, 2);
-    const bool unsupportedOptions = ((!options.category.isEmpty() || options.sequentialDownload || options.firstLastPiecePriority) && !v2)
+    const bool legacy = !v2;
+    const bool legacyPaused = legacy && m_profile->supportsLegacy(LegacyFeature::AddPaused);
+    const bool legacySkipChecking = legacy && m_profile->supportsLegacy(LegacyFeature::AddSkipChecking);
+    const bool legacyCategory = legacy && m_profile->supports(Feature::AddCategory);
+    const bool unsupportedOptions = ((!options.category.isEmpty() && !m_profile->supports(Feature::AddCategory))
+        || ((!v2) && (options.sequentialDownload || options.firstLastPiecePriority))
         || (!options.tags.isEmpty() && !m_profile->supports(Feature::AddTorrentTags))
         || (options.automaticManagement.has_value() && !m_profile->supports(Feature::ExplicitAddSavePath))
-        || ((!options.rename.isEmpty() || !options.stopCondition.isEmpty() || options.forced) && !latestOptions)
+        || ((!options.rename.isEmpty() && !m_profile->supports(Feature::AddRename))
+            || (!options.stopCondition.isEmpty() && !m_profile->supports(Feature::AddStopCondition))
+            || (options.forced && !m_profile->supports(Feature::AddForced)))
         || (!options.contentLayout.isEmpty() && (!v2 || api < QVersionNumber(2, 7, 0)))
         || (options.addToTopOfQueue && (!v2 || m_profile->applicationVersion() < QVersionNumber(4, 6, 0)))
-        || (options.seedMode && !v2)
+        || (options.seedMode && !(v2 || legacySkipChecking))
+        || (options.rootFolder.has_value() && !m_profile->supportsLegacy(LegacyFeature::AddRootFolder))
         || (!options.downloader.isEmpty() && (!v2 || api < QVersionNumber(2, 16, 0)))
         || ((options.useDownloadPath.has_value() || !options.downloadPath.isEmpty())
-            && !m_profile->supports(Feature::ExplicitTorrentDownloadPath));
+            && !m_profile->supports(Feature::ExplicitTorrentDownloadPath))
+        || (options.stopped.has_value() && legacy && !legacyPaused));
     const bool invalidOptions = (!options.contentLayout.isEmpty() && !QStringList {u"Original"_s, u"Subfolder"_s, u"NoSubfolder"_s}.contains(options.contentLayout))
         || (!options.stopCondition.isEmpty() && !QStringList {u"None"_s, u"MetadataReceived"_s, u"FilesChecked"_s}.contains(options.stopCondition))
         || options.rename.contains(QChar::Null) || options.category.contains(QChar::Null)
@@ -1180,6 +1413,20 @@ quint64 Remote::Connection::addTorrents(const QStringList &urls, const QStringLi
     if (unsupportedOptions || invalidOptions)
     {
         emit torrentAddFailed(requestID, Failure::Unsupported, tr("The selected add options are invalid or unavailable for this server."));
+        return requestID;
+    }
+    if (legacy && !files && !m_profile->supportsLegacy(LegacyFeature::DownloadMultipart))
+    {
+        QMap<QString, QString> parameters {{u"urls"_s, sources.join(u'\n')}};
+        if (options.stopped && legacyPaused)
+            parameters.insert(u"paused"_s, *options.stopped ? u"true"_s : u"false"_s);
+        if (!options.category.isEmpty() && legacyCategory)
+            parameters.insert(m_profile->supportsLegacy(LegacyFeature::SetLabel) ? u"label"_s : u"category"_s, options.category);
+        if (options.seedMode && legacySkipChecking)
+            parameters.insert(u"skip_checking"_s, u"true"_s);
+        if (options.rootFolder && m_profile->supportsLegacy(LegacyFeature::AddRootFolder))
+            parameters.insert(u"root_folder"_s, *options.rootFolder ? u"true"_s : u"false"_s);
+        sendLegacyURLAdd(requestID, *endpoint, parameters);
         return requestID;
     }
     auto multipart = std::make_unique<QHttpMultiPart>(QHttpMultiPart::FormDataType);
@@ -1202,7 +1449,7 @@ quint64 Remote::Connection::addTorrents(const QStringList &urls, const QStringLi
 
     if (options.stopped)
         textPart(m_profile->stoppedParameter().toLatin1(), *options.stopped ? u"true"_s : u"false"_s);
-    if (!options.category.isEmpty()) textPart("category", options.category);
+    if (!options.category.isEmpty()) textPart(m_profile->supportsLegacy(LegacyFeature::SetLabel) ? "label" : "category", options.category);
     if (!options.tags.isEmpty()) textPart("tags", options.tags.join(u','));
     if (options.automaticManagement) textPart("autoTMM", *options.automaticManagement ? u"true"_s : u"false"_s);
     if (options.useDownloadPath.has_value())
@@ -1219,7 +1466,8 @@ quint64 Remote::Connection::addTorrents(const QStringList &urls, const QStringLi
     if (!options.stopCondition.isEmpty()) textPart("stopCondition", options.stopCondition);
     if (options.sequentialDownload) textPart("sequentialDownload", u"true"_s);
     if (options.firstLastPiecePriority) textPart("firstLastPiecePrio", u"true"_s);
-    if (options.seedMode) textPart(api >= QVersionNumber(2, 16, 0) ? "seedMode" : "skip_checking", u"true"_s);
+    if (options.seedMode) textPart(v2 ? (api >= QVersionNumber(2, 16, 0) ? "seedMode" : "skip_checking") : "skip_checking", u"true"_s);
+    if (options.rootFolder && m_profile->supportsLegacy(LegacyFeature::AddRootFolder)) textPart("root_folder", *options.rootFolder ? u"true"_s : u"false"_s);
     if (options.addToTopOfQueue) textPart("addToTopOfQueue", u"true"_s);
     if (options.forced) textPart("forced", u"true"_s);
     if (!options.filePriorities.isEmpty())
@@ -1281,6 +1529,34 @@ quint64 Remote::Connection::addTorrents(const QStringList &urls, const QStringLi
     return requestID;
 }
 
+void Remote::Connection::sendLegacyURLAdd(const quint64 requestID, const QString &endpoint,
+                                            const QMap<QString, QString> &parameters)
+{
+    const QStringList sources = parameters.value(u"urls"_s).split(u'\n');
+    const bool unreliableHTTP = std::any_of(sources.cbegin(), sources.cend(), [](const QString &source)
+        {
+            return source.startsWith(u"http://", Qt::CaseInsensitive)
+                || source.startsWith(u"https://", Qt::CaseInsensitive);
+        });
+    request(endpoint, true, parameters, [this, requestID, unreliableHTTP](const Response &response)
+    {
+        const quint64 generation = m_generation;
+        const QByteArray text = response.data.trimmed();
+        if ((response.status == 200) && (text == "Ok."))
+            emit torrentAddFinished(requestID, AddTorrentResult {});
+        else if ((response.status == 200) && (text == "Fails.") && unreliableHTTP)
+            emit torrentAddFinished(requestID, AddTorrentResult {.disposition = AddTorrentResult::Disposition::Unconfirmed});
+        else if ((response.status == 200) && (text == "Fails."))
+            emit torrentAddFailed(requestID, Failure::HTTP,
+                tr("The server did not accept the torrent sources."));
+        else
+            emit torrentAddFailed(requestID, response.failure(), response.failureMessage(
+                tr("The add request failed and was not retried. Check the remote task list before submitting again.")));
+        if (generation == m_generation)
+            refresh();
+    }, {}, {}, requestID);
+}
+
 void Remote::Connection::sendTorrentAdd(const quint64 requestID, const QString &endpoint, std::unique_ptr<QHttpMultiPart> multipart,
                                        const bool structured, const bool legacyUpload, const bool unreliableHTTP,
                                        std::shared_ptr<TorrentUploads> remainingUploads)
@@ -1296,7 +1572,7 @@ void Remote::Connection::sendTorrentAdd(const quint64 requestID, const QString &
             {
                 result = structuredAddResult(response.data, response.status);
             }
-            else if ((response.status == 200) && (legacyUpload ? response.data.isEmpty() : (text == "Ok.")))
+            else if ((response.status == 200) && ((text == "Ok.") || (legacyUpload && response.data.isEmpty())))
             {
                 result = AddTorrentResult {};
             }
@@ -1350,13 +1626,13 @@ void Remote::Connection::sendTorrentAdd(const quint64 requestID, const QString &
         // Reconcile accepted, asynchronous and possibly partial outcomes without replaying a write.
         if (generation == m_generation)
             refresh();
-    }, std::move(multipart));
+    }, std::move(multipart), {}, requestID);
 }
 
 quint64 Remote::Connection::readPreferences()
 {
     const quint64 requestID = ++m_nextCommandID;
-    if ((m_state != State::Connected) || !m_profile)
+    if ((!dataReady()) || !m_profile)
     {
         emit preferencesFailed(requestID, tr("Connect before reading server settings."));
         return requestID;
@@ -1396,7 +1672,7 @@ quint64 Remote::Connection::readTorrentDetails(const Operation operation, const 
         || (operation == Operation::TorrentWebSeeds) || (operation == Operation::TorrentFiles)
         || (operation == Operation::TorrentPieceStates) || (operation == Operation::TorrentPieceAvailability);
     const std::optional<QString> endpointPath = m_profile ? m_profile->endpoint(operation) : std::nullopt;
-    if ((m_state != State::Connected) || !m_profile || !readable || !endpointPath || torrentID.isEmpty())
+    if ((!dataReady()) || !m_profile || !readable || !endpointPath || torrentID.isEmpty())
     {
         emit torrentDetailsFailed(requestID, Failure::Unsupported, tr("Torrent details are unavailable for the current connection."));
         return requestID;

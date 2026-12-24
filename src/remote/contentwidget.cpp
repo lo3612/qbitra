@@ -136,9 +136,9 @@ Remote::ContentWidget::ContentWidget(QWidget *parent)
 void Remote::ContentWidget::bindConnection(Connection *connection)
 {
     m_connection = connection;
-    connect(connection, &Connection::stateChanged, this, [this](const Connection::State state)
+    connect(connection, &Connection::dataReadyChanged, this, [this](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
         {
             ++m_contextGeneration;
             stopCommands();
@@ -232,6 +232,11 @@ void Remote::ContentWidget::setTorrentID(const QString &id)
     updateWritable();
 }
 
+void Remote::ContentWidget::refreshFormattedValues()
+{
+    m_model->refreshFormattedValues();
+}
+
 bool Remote::ContentWidget::applySnapshot(const QJsonArray &files)
 {
     const bool indexed = m_connection && m_connection->profile() && m_connection->profile()->supports(Feature::FileIndexes);
@@ -264,7 +269,7 @@ bool Remote::ContentWidget::applySnapshot(const QJsonArray &files)
 
 bool Remote::ContentWidget::canWrite() const
 {
-    return m_connection && (m_connection->state() == Connection::State::Connected) && m_snapshotReady
+    return m_connection && (m_connection->dataReady()) && m_snapshotReady
         && !m_torrentID.isEmpty() && (m_model->rowCount() > 0) && !m_commandID && m_queuedPriorities.isEmpty()
         && m_queuedRenames.isEmpty()
         && !m_renameDialogOpen && !m_verifyRename;
@@ -281,7 +286,7 @@ bool Remote::ContentWidget::canRenameIndex(const QModelIndex &index) const
 
 bool Remote::ContentWidget::canDownloadFile(const QModelIndex &index) const
 {
-    if (!m_connection || (m_connection->state() != Connection::State::Connected)
+    if (!m_connection || (!m_connection->dataReady())
         || !m_snapshotReady || m_torrentID.isEmpty() || !m_downloadQueue.isEmpty()
         || !index.isValid() || (index.model() != m_model) || index.data(ContentModel::FolderRole).toBool())
         return false;
@@ -314,9 +319,9 @@ void Remote::ContentWidget::downloadFile(const QModelIndex &index)
     dialog.setAcceptMode(QFileDialog::AcceptSave);
     dialog.setFileMode(QFileDialog::AnyFile);
     connect(m_connection, &Connection::sessionReset, &dialog, &QDialog::reject);
-    connect(m_connection, &Connection::stateChanged, &dialog, [&dialog](const Connection::State state)
+    connect(m_connection, &Connection::dataReadyChanged, &dialog, [&dialog](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
             dialog.reject();
     });
     connect(m_model, &QAbstractItemModel::rowsAboutToBeRemoved, &dialog, &QDialog::reject);
@@ -383,7 +388,7 @@ void Remote::ContentWidget::startNextDownload()
         closeFileDownload();
         return;
     }
-    if (m_fileDownloadRequestID || m_connection->state() != Connection::State::Connected)
+    if (m_fileDownloadRequestID || !m_connection->dataReady())
         return;
     const Download &item = m_downloadQueue.first();
     if (!m_fileDownloadProgress)
@@ -488,9 +493,9 @@ void Remote::ContentWidget::renameIndex(const QModelIndex &index)
     dialog.setTextEchoMode(QLineEdit::Normal);
     dialog.setTextValue(oldPath.section(u'/', -1));
     connect(m_connection, &Connection::sessionReset, &dialog, &QDialog::reject);
-    connect(m_connection, &Connection::stateChanged, &dialog, [&dialog](const Connection::State state)
+    connect(m_connection, &Connection::dataReadyChanged, &dialog, [&dialog](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
             dialog.reject();
     });
     connect(m_model, &QAbstractItemModel::rowsAboutToBeRemoved, &dialog, &QDialog::reject);
@@ -558,7 +563,7 @@ void Remote::ContentWidget::setPriority(const QList<int> &indexes, const int pri
 
 void Remote::ContentWidget::sendNextPriority()
 {
-    if (m_queuedPriorities.isEmpty() || (m_connection->state() != Connection::State::Connected)) return;
+    if (m_queuedPriorities.isEmpty() || (!m_connection->dataReady())) return;
     const auto [ids, priority] = m_queuedPriorities.takeFirst();
     m_commandID = m_connection->submit(Operation::FilePriority, {{u"hash"_s, m_torrentID}, {u"id"_s, ids}, {u"priority"_s, QString::number(priority)}});
     updateWritable();
@@ -707,7 +712,7 @@ void Remote::ContentWidget::batchRenameSelected()
     connect(buttons->button(QDialogButtonBox::Apply), &QPushButton::clicked, &dialog, [valid, &dialog] { if (valid()) dialog.accept(); });
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     connect(m_connection, &Connection::sessionReset, &dialog, &QDialog::reject);
-    connect(m_connection, &Connection::stateChanged, &dialog, [&dialog](const Connection::State state) { if (state != Connection::State::Connected) dialog.reject(); });
+    connect(m_connection, &Connection::dataReadyChanged, &dialog, [&dialog](const bool ready) { if (!ready) dialog.reject(); });
     connect(m_model, &QAbstractItemModel::rowsAboutToBeRemoved, &dialog, &QDialog::reject);
     update();
     dialog.resize(760, 430);
@@ -734,7 +739,7 @@ void Remote::ContentWidget::batchRenameSelected()
 
 void Remote::ContentWidget::sendNextRename()
 {
-    if (m_queuedRenames.isEmpty() || (m_connection->state() != Connection::State::Connected))
+    if (m_queuedRenames.isEmpty() || (!m_connection->dataReady()))
         return;
     const auto command = m_queuedRenames.takeFirst();
     if (m_model->indexForFile(command.index).data(ContentModel::PathRole).toString() != command.oldPath)

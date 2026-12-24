@@ -53,6 +53,7 @@ namespace Remote
         void setTorrentID(const QString &id);
         void setExpanded(bool expanded);
         void refresh();
+        void refreshFormattedValues();
         // Tracker writes (also used by the tests): they only collect input, the API call follows.
         void addTrackers();
         void editSelectedTracker();

@@ -8,6 +8,7 @@
 #include <QTest>
 
 #include "remote/contentmodel.h"
+#include "remote/localization.h"
 
 using namespace Qt::Literals::StringLiterals;
 using Remote::ContentModel;
@@ -133,7 +134,7 @@ private slots:
         {
             const QModelIndex cell = index.siblingAtColumn(ContentModel::COL_AVAILABILITY);
             QCOMPARE(cell.data(ContentModel::UnderlyingDataRole).toDouble(), availability);
-            QCOMPARE(cell.data().toString(), QLocale().toString(availability, 'f', 3));
+            QCOMPARE(cell.data().toString(), Remote::numberDateLocale().toString(availability, 'f', 3));
             QVERIFY(!cell.data().toString().contains(u'%'));
             QCOMPARE(value(index, ContentModel::COL_PROGRESS).toDouble(), 50.0);
         }

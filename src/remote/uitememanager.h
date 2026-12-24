@@ -12,6 +12,8 @@
 #include <QString>
 #include <QHash>
 
+#include "defaultthemestore.h"
+
 class QSettings;
 class QAction;
 class QLabel;
@@ -55,6 +57,12 @@ namespace Remote
         QString builtinThemeIconPath(const QString &id, ThemeColorMode mode) const;
         QIcon icon(const QString &id) const;
 
+        bool loadDefaultThemeDraft(DefaultThemeDraft *draft, QString *error = nullptr) const;
+        DefaultThemeSnapshot defaultThemeSnapshot() const;
+        std::unique_ptr<DefaultThemeTransaction> prepareDefaultTheme(const DefaultThemeDraft &draft,
+            const DefaultThemeSnapshot &baseline, QString *error = nullptr);
+        bool commitDefaultTheme(DefaultThemeTransaction &transaction, QString *error = nullptr);
+
         bool storeDefaultTheme(const QHash<QString, QColor> &lightColors,
             const QHash<QString, QColor> &darkColors,
             const QHash<QString, QString> &lightIcons,
@@ -70,6 +78,9 @@ namespace Remote
 
         class ThemeSource;
         std::unique_ptr<ThemeSource> m_customTheme;
+        mutable DefaultThemeSnapshot m_defaultSnapshot;
+        QHash<QString, QIcon> m_defaultLightIcons;
+        QHash<QString, QIcon> m_defaultDarkIcons;
         QHash<QString, QColor> m_defaultLightColors;
         QHash<QString, QColor> m_defaultDarkColors;
         ThemeColorMode m_colorMode = ThemeColorMode::Light;

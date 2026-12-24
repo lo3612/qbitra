@@ -89,9 +89,14 @@ Images Authors:
   copyright: Provided by HVS <hvs linuxmail org> (raster first proposal) and Atif Afzal(@atfzl github) <atif5801@gmail.com> (vectorized and modified)
   license: GPLv2+
 
-* files: src/qbittorrent_file.ico src/icons/fileicon.svg
+* Historical upstream record (retained; artwork replaced in Qbitra):
+  files: src/qbittorrent_file.ico src/icons/fileicon.svg
   copyright: 'unknown.svg' (LGPLv3+) from Oxygen Icon Theme was used as base which was slightly modified and 'qbittorrent-tray.svg' (GPLv2+) was overlaid above it.
   license: GPLv3+
+  Qbitra status: current src/icons/fileicon.svg and src/icons/qbittorrent_file.ico
+  use the Ionicons document reference instead; they do not contain the historical
+  Oxygen base or qBittorrent logo overlay. See third_party/artwork/geometry-audit.json
+  and ARTWORK_NOTICES.txt for current attribution, terms and replacement evidence.
 
 * files: src/icons/flags/*.svg
   copyright: lipis/flag-icons

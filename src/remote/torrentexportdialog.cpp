@@ -148,9 +148,9 @@ Remote::TorrentExportDialog::TorrentExportDialog(Connection *connection, const Q
             reject();
     };
     connect(m_connection, &Connection::sessionReset, this, disconnected);
-    connect(m_connection, &Connection::stateChanged, this, [disconnected](const Connection::State state)
+    connect(m_connection, &Connection::dataReadyChanged, this, [disconnected](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
             disconnected();
     });
     updateControls();
@@ -158,7 +158,7 @@ Remote::TorrentExportDialog::TorrentExportDialog(Connection *connection, const Q
 
 bool Remote::TorrentExportDialog::isSupported(const Connection *connection)
 {
-    return connection && (connection->state() == Connection::State::Connected) && connection->profile()
+    return connection && (connection->dataReady()) && connection->profile()
         && connection->profile()->endpoint(Operation::ExportTorrent).has_value();
 }
 

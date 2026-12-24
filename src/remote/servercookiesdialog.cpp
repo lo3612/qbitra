@@ -22,6 +22,7 @@
 #include <QVBoxLayout>
 
 #include "connection.h"
+#include "localization.h"
 
 using namespace Qt::Literals::StringLiterals;
 
@@ -108,9 +109,9 @@ Remote::ServerCookiesDialog::ServerCookiesDialog(Connection *connection, QWidget
     });
     connect(m_reload, &QPushButton::clicked, this, &ServerCookiesDialog::load);
     connect(connection, &Connection::sessionReset, this, &ServerCookiesDialog::reject);
-    connect(connection, &Connection::stateChanged, this, [this](const Connection::State state)
+    connect(connection, &Connection::dataReadyChanged, this, [this](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
             reject();
     });
     connect(connection, &Connection::resourceReceived, this, [this](const quint64 id, const QJsonValue &value, int)
@@ -177,7 +178,7 @@ void Remote::ServerCookiesDialog::load()
     const auto &profile = m_connection->profile();
     if (m_loadRequest || m_loaded)
         return;
-    if ((m_connection->state() == Connection::State::Connected) && profile && profile->endpoint(Operation::ServerCookies))
+    if ((m_connection->dataReady()) && profile && profile->endpoint(Operation::ServerCookies))
     {
         m_status->setText(tr("Loading server cookies…"));
         m_loadRequest = m_connection->readResource(Operation::ServerCookies);
@@ -197,7 +198,7 @@ void Remote::ServerCookiesDialog::rebuild(const int selectedRow)
         const auto cookie = m_cookies.at(row).toObject();
         const auto expiration = cookie.value(KEY_COOKIE_EXPIRATION);
         const QString displayedExpiration = expiration.isUndefined() ? tr("Session")
-            : QLocale().toString(QDateTime::fromSecsSinceEpoch(expiration.toInteger()), QLocale::ShortFormat);
+            : Remote::numberDateLocale().toString(QDateTime::fromSecsSinceEpoch(expiration.toInteger()), QLocale::ShortFormat);
         auto *item = new QTreeWidgetItem(m_tree, {cookie.value(KEY_COOKIE_DOMAIN).toString(), cookie.value(KEY_COOKIE_PATH).toString(),
             cookie.value(KEY_COOKIE_NAME).toString(), displayedExpiration});
         if (!m_writableValues.at(row))
@@ -213,7 +214,7 @@ void Remote::ServerCookiesDialog::rebuild(const int selectedRow)
 void Remote::ServerCookiesDialog::updateControls()
 {
     const auto &profile = m_connection->profile();
-    const bool connected = (m_connection->state() == Connection::State::Connected) && profile.has_value();
+    const bool connected = (m_connection->dataReady()) && profile.has_value();
     const bool editable = connected && m_loaded && !m_saveRequest && profile->endpoint(Operation::SetServerCookies);
     const bool hasSelection = m_tree->currentItem();
     m_add->setEnabled(editable);
@@ -272,7 +273,7 @@ void Remote::ServerCookiesDialog::editCookie(const int row)
     connect(buttons, &QDialogButtonBox::accepted, &editor, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, &editor, &QDialog::reject);
     connect(this, &QDialog::finished, &editor, &QDialog::reject);
-    if ((editor.exec() != QDialog::Accepted) || (m_connection->state() != Connection::State::Connected))
+    if ((editor.exec() != QDialog::Accepted) || (!m_connection->dataReady()))
         return;
 
     cookie.insert(KEY_COOKIE_DOMAIN, domain->text().trimmed());

@@ -28,6 +28,7 @@
 
 #include "branding.h"
 #include "connection.h"
+#include "sensitiveinfo.h"
 #include "ui_torrentsharelimitswidget.h"
 
 using namespace Qt::Literals::StringLiterals;
@@ -235,9 +236,9 @@ Remote::TorrentShareLimitsDialog::TorrentShareLimitsDialog(Connection *connectio
         updateControls();
     });
     connect(connection, &Connection::sessionReset, this, &TorrentShareLimitsDialog::invalidateSession);
-    connect(connection, &Connection::stateChanged, this, [this](const Connection::State state)
+    connect(connection, &Connection::dataReadyChanged, this, [this](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
             invalidateSession();
     });
     connect(connection->store(), &SyncStore::changed, this, [this]
@@ -510,7 +511,8 @@ void Remote::TorrentShareLimitsDialog::handleRead(const QJsonValue &value)
             displayMixedFields(values);
     }
     if (!supported())
-        m_status->setText(tr("Read-only: qBittorrent %1 does not support this feature.").arg(m_connection->applicationVersion()));
+        m_status->setText(tr("Read-only: qBittorrent %1 does not support this feature.").arg(
+            redactSensitiveInfo(m_connection->applicationVersion())));
     else if (!m_baseline)
         m_status->setText(batch ? tr("Read-only: one or more selected torrents are missing or have invalid sharing values.")
             : tr("Read-only: the target is missing or its sharing fields are incomplete, invalid or unknown."));
@@ -523,7 +525,7 @@ void Remote::TorrentShareLimitsDialog::handleRead(const QJsonValue &value)
 
 void Remote::TorrentShareLimitsDialog::readValues(const bool verifyWrite)
 {
-    if (!m_sameSession || busy() || m_targets.isEmpty() || (m_connection->state() != Connection::State::Connected))
+    if (!m_sameSession || busy() || m_targets.isEmpty() || (!m_connection->dataReady()))
         return;
     if (!verifyWrite)
         m_baseline.reset();
@@ -538,7 +540,7 @@ void Remote::TorrentShareLimitsDialog::readValues(const bool verifyWrite)
 void Remote::TorrentShareLimitsDialog::updateControls()
 {
     const bool writable = m_sameSession && !busy() && !m_reloadRequired && m_baseline && supported()
-        && (m_connection->state() == Connection::State::Connected);
+        && (m_connection->dataReady());
     m_editor->setEnabled(writable);
     m_ui->comboBoxRatioMode->setEnabled(writable && m_ratioEditable);
     m_ui->comboBoxSeedingTimeMode->setEnabled(writable && m_seedingTimeEditable);
@@ -553,13 +555,13 @@ void Remote::TorrentShareLimitsDialog::updateControls()
     m_buttons->button(QDialogButtonBox::Ok)->setEnabled(writable && hasChanges());
     m_buttons->button(QDialogButtonBox::Cancel)->setEnabled(!m_writing && !m_verifying);
     m_reload->setEnabled(m_sameSession && !busy() && !m_targets.isEmpty()
-        && (m_connection->state() == Connection::State::Connected));
+        && (m_connection->dataReady()));
 }
 
 void Remote::TorrentShareLimitsDialog::accept()
 {
     if (!m_sameSession || busy() || m_reloadRequired || !m_baseline || !supported() || !hasChanges()
-        || (m_connection->state() != Connection::State::Connected))
+        || (!m_connection->dataReady()))
     {
         return;
     }
@@ -580,7 +582,7 @@ void Remote::TorrentShareLimitsDialog::accept()
     m_confirming = false;
     if ((result != QMessageBox::Yes) || !m_sameSession || m_reloadRequired || !m_baseline
         || (editorValues() != values) || (writeParameters(values) != parameters)
-        || (m_connection->state() != Connection::State::Connected))
+        || (!m_connection->dataReady()))
     {
         updateControls();
         return;

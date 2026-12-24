@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
 
 #include <QCheckBox>
 #include <QCloseEvent>
@@ -21,6 +22,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QUrl>
+#include <QFont>
 #include <QFontMetrics>
 #include <QGridLayout>
 #include <QGroupBox>
@@ -123,18 +125,6 @@ namespace
         }
     }
 
-    void hideUnsupportedContents(QLayout *layout, const QList<QWidget *> &available)
-    {
-        for (int i = 0; i < layout->count(); ++i)
-        {
-            QLayoutItem *item = layout->itemAt(i);
-            if (QWidget *widget = item->widget(); widget && !available.contains(widget))
-                hideWidgetTree(widget);
-            else if (QLayout *child = item->layout())
-                hideUnsupportedContents(child, available);
-        }
-    }
-
     bool isConnectionField(const QString &key)
     {
         return (key == u"max_connec") || (key == u"max_connec_per_torrent")
@@ -201,12 +191,38 @@ namespace
         return QString::fromUtf8(json.mid(1, json.size() - 2));
     }
 
-    const QStringList &categoryIconNames()
+    struct OptionsPageSpec
     {
-        static const QStringList names {u"preferences-desktop"_s, u"download"_s, u"network-connect"_s,
-            u"speedometer"_s, u"preferences-bittorrent"_s, u"application-rss"_s,
-            u"preferences-webui"_s, u"preferences-advanced"_s};
-        return names;
+        const char *name;
+        const char *icon;
+        bool local;
+    };
+
+    const std::array<OptionsPageSpec, 10> &optionsPageSpecs()
+    {
+        static const std::array<OptionsPageSpec, 10> specs {{
+            {"tabAppearancePage", "preferences-desktop", true},
+            {"tabBehaviorPage", "configure", true},
+            {"tabDownloadsPage", "download", false},
+            {"tabAutomationPage", "folder-remote", false},
+            {"tabConnectionPage", "network-connect", false},
+            {"tabSpeedPage", "speedometer", false},
+            {"tabBitTorrentPage", "preferences-bittorrent", false},
+            {"tabRSSPage", "application-rss", false},
+            {"tabWebUIPage", "preferences-webui", false},
+            {"tabAdvancedPage", "preferences-advanced", false},
+        }};
+        return specs;
+    }
+
+    const OptionsPageSpec *optionsPageSpec(const QString &objectName)
+    {
+        for (const auto &spec : optionsPageSpecs())
+        {
+            if (objectName == QLatin1String(spec.name))
+                return &spec;
+        }
+        return nullptr;
     }
 }
 
@@ -218,10 +234,15 @@ Remote::OptionsDialog::OptionsDialog(Connection *connection, QWidget *parent, QS
 {
     m_ui->setupUi(this);
     setObjectName(u"remoteOptionsDialog"_s);
-    const QString serverName = connection->serverDisplayName();
-    const QString serverUrl = connection->serverUrl().toDisplayString();
-    const QString serverIdentity = (serverName == serverUrl) ? serverUrl : u"%1 — %2"_s.arg(serverName, serverUrl);
-    setWindowTitle(serverIdentity.isEmpty() ? tr("Options") : u"%1 — %2"_s.arg(tr("Options"), serverIdentity));
+    const auto updateTitle = [this]
+    {
+        const QString serverName = m_connection->serverDisplayName();
+        const QString serverUrl = m_connection->serverUrl().toDisplayString();
+        const QString serverIdentity = (serverName == serverUrl) ? serverUrl : u"%1 — %2"_s.arg(serverName, serverUrl);
+        setWindowTitle(serverIdentity.isEmpty() ? tr("Options") : u"%1 — %2"_s.arg(tr("Options"), serverIdentity));
+    };
+    updateTitle();
+    connect(connection, &Connection::profileDisplayNameChanged, this, updateTitle);
     setWindowIcon(applicationIcon());
     m_queue = m_ui->checkEnableQueueing;
     m_downloads = m_ui->spinMaxActiveDownloads;
@@ -248,8 +269,16 @@ Remote::OptionsDialog::OptionsDialog(Connection *connection, QWidget *parent, QS
     m_speedLimits = {m_ui->spinUploadLimit, m_ui->spinDownloadLimit,
         m_ui->spinUploadLimitAlt, m_ui->spinDownloadLimitAlt};
 
-    // Unavailable controls retain their original category, but must not display
-    // Designer defaults as actual local or remote preferences.
+    // Upstream groups that do not apply to the remote client remain in the
+    // Designer form for parity, but stay hidden and disabled.
+    const QList<QWidget *> unsupportedControls {
+        m_ui->boxTorrentContent, m_ui->powerManagementGroupBox, m_ui->checkFileLog,
+        m_ui->checkBoxPerformanceWarning, m_ui->checkShowSplash,
+        m_ui->checkProgramExitConfirm, m_ui->checkProgramAutoExitConfirm,
+        m_ui->checkProgramUpdates, m_ui->checkShowSpeedInDock, m_ui->checkShowMenuBarIcon};
+    for (QWidget *control : unsupportedControls)
+        hideWidgetTree(control);
+
     for (int i = 0; i < m_ui->tabOption->count(); ++i)
     {
         QWidget *page = m_ui->tabOption->widget(i);
@@ -259,44 +288,27 @@ Remote::OptionsDialog::OptionsDialog(Connection *connection, QWidget *parent, QS
         auto *pageLayout = qobject_cast<QVBoxLayout *>(scroll ? scroll->widget()->layout() : page->layout());
         if (!pageLayout)
             continue;
-        if (i == 0)
-        {
-            hideUnsupportedContents(pageLayout, {m_ui->UISettingsBox, m_ui->connectionBarGroup, m_ui->groupBox_4, m_ui->statusBarGroup, m_ui->systrayBox});
-            hideUnsupportedContents(m_ui->systrayBox->layout(), {m_ui->checkShowSystray, m_ui->windowStateLabel, m_ui->windowStateComboBox, m_ui->groupFileAssociation, m_ui->checkStartup});
-            hideUnsupportedContents(m_ui->checkShowSystray->layout(),
-                {m_ui->checkMinimizeToSysTray, m_ui->checkCloseToSystray, m_ui->labelTrayIconStyle, m_ui->comboTrayIcon});
-            m_ui->checkShowSystray->setTitle(tr("Notification area"));
-            m_ui->checkMinimizeToSysTray->setText(tr("Minimize Qbitra to notification area"));
-            m_ui->checkCloseToSystray->setText(tr("Close Qbitra to notification area"));
-        }
-        QString scope;
-        if (i == 0)
-            scope = tr("Interface settings are stored on this computer.");
-        else if (i == 2)
-            scope = tr("Connection and upload-slot limits apply to the connected server. Uncheck a limit for unlimited.");
-        else if (i == 3)
-            scope = tr("Speed limits and scheduling apply to the connected server. Use 0 for unlimited.");
-        else if (i == 4)
-            scope = tr("Queueing and seeding limits apply to the connected server.");
-        else
-            scope = tr("Settings apply to the connected server.");
-        auto *notice = new QLabel(scope, page);
+        auto *notice = new QLabel(noticeForPage(page->objectName()), page);
         configureLabel(notice);
-        notice->setObjectName(u"settingsAvailabilityNotice"_s);
+        notice->setObjectName(u"settingsAvailabilityNotice_"_s + page->objectName());
         pageLayout->insertWidget(0, notice);
-        if (i != 0 && i != 2 && i != 3 && i != 4 && i != 8)
-            pageLayout->addStretch();
     }
     configureLocalSettings();
 
-    updateCategoryIcons();
     configureNavigation();
+    updateCategoryIcons();
     m_ui->hsplitter->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
     m_ui->hsplitter->setStretchFactor(0, 0);
     m_ui->hsplitter->setStretchFactor(1, 1);
-    connect(m_ui->tabSelection, &QListWidget::currentRowChanged, m_ui->tabOption, &QStackedWidget::setCurrentIndex);
-    m_ui->tabSelection->setCurrentRow(0);
-
+    connect(m_ui->tabSelection, &QListWidget::currentRowChanged, this, [this](const int row)
+    {
+        const QListWidgetItem *item = m_ui->tabSelection->item(row);
+        if (!item)
+            return;
+        const QVariant pageIndex = item->data(Qt::UserRole);
+        if (pageIndex.isValid())
+            m_ui->tabOption->setCurrentIndex(pageIndex.toInt());
+    });
     m_slowStatus = new QLabel(this);
     m_slowStatus->setObjectName(u"slowTorrentStatusLabel"_s);
     configureLabel(m_slowStatus);
@@ -482,6 +494,13 @@ Remote::OptionsDialog::OptionsDialog(Connection *connection, QWidget *parent, QS
                 : tr("Settings saved and verified on the server."));
             m_serverSaveFailed = false;
             const bool clientSaved = applyLocalSettings();
+            if (!clientSaved)
+            {
+                // The remote commit already happened and cannot be rolled back by
+                // the local failure, so report both outcomes explicitly.
+                m_status->setText(m_status->text() + u'\n'
+                    + tr("The server settings were saved and verified."));
+            }
             updateControls();
             if (m_closeAfterSave && clientSaved)
                 QDialog::accept();
@@ -543,13 +562,13 @@ Remote::OptionsDialog::OptionsDialog(Connection *connection, QWidget *parent, QS
         updateControls();
     }, Qt::QueuedConnection);
     connect(connection, &Connection::sessionReset, this, &OptionsDialog::invalidateSession);
-    connect(connection, &Connection::stateChanged, this, [this](const Connection::State state)
+    connect(connection, &Connection::dataReadyChanged, this, [this](const bool ready)
     {
-        if (state != Connection::State::Connected)
+        if (!ready)
             invalidateSession();
     });
 
-    if (connection->state() != Connection::State::Connected)
+    if (!connection->dataReady())
     {
         m_status->setText(tr("Client settings are available offline. Connect to a server to read its settings."));
         m_connectionStatus->setText(tr("Not connected to a server."));
@@ -558,51 +577,129 @@ Remote::OptionsDialog::OptionsDialog(Connection *connection, QWidget *parent, QS
         m_sharing->clear(tr("Not connected to a server."));
     }
     updateControls();
+    for (int row = 0; row < m_ui->tabSelection->count(); ++row)
+    {
+        const QVariant pageIndex = m_ui->tabSelection->item(row)->data(Qt::UserRole);
+        if (pageIndex.isValid() && (pageIndex.toInt() == 0))
+        {
+            m_ui->tabSelection->setCurrentRow(row);
+            break;
+        }
+    }
     QTimer::singleShot(0, this, [this] { readSettings(false); });
 }
 
 Remote::OptionsDialog::~OptionsDialog() = default;
 
+QString Remote::OptionsDialog::noticeForPage(const QString &objectName) const
+{
+    if (objectName == u"tabAppearancePage"_s)
+        return tr("Appearance, connection bar, and status bar settings are stored on this computer.");
+    if (objectName == u"tabBehaviorPage"_s)
+        return tr("Behavior settings are stored on this computer.");
+    if (objectName == u"tabDownloadsPage"_s)
+        return tr("Download and storage settings apply to the connected server.");
+    if (objectName == u"tabAutomationPage"_s)
+        return tr("Watched folders, external programs, and notifications are configured on the connected server.");
+    if (objectName == u"tabConnectionPage"_s)
+        return tr("Connection and upload-slot limits apply to the connected server. Uncheck a limit for unlimited.");
+    if (objectName == u"tabSpeedPage"_s)
+        return tr("Speed limits and scheduling apply to the connected server. Use 0 for unlimited.");
+    if (objectName == u"tabBitTorrentPage"_s)
+        return tr("Privacy, queueing, sharing, and tracker settings apply to the connected server.");
+    if (objectName == u"tabRSSPage"_s)
+        return tr("RSS settings apply to the connected server.");
+    if (objectName == u"tabWebUIPage"_s)
+        return tr("Web UI settings apply to the connected server.");
+    if (objectName == u"tabAdvancedPage"_s)
+        return tr("Advanced settings apply to the connected server.");
+    return tr("Settings apply to the connected server.");
+}
+
 void Remote::OptionsDialog::configureNavigation()
 {
     auto *navigation = m_ui->tabSelection;
     navigation->setAccessibleName(tr("Settings categories"));
-    const int iconExtent = navigation->style()->pixelMetric(QStyle::PM_IconViewIconSize, nullptr, navigation);
+    constexpr int iconExtent = 32;
+    constexpr int padding = 6;
     navigation->setIconSize({iconExtent, iconExtent});
+
+    if (!m_navigationSectionsBuilt)
+    {
+        // Designer lists the ten pages in display order. The user role keeps the
+        // navigation-to-stack mapping stable while section captions are inserted.
+        for (int row = 0; row < navigation->count(); ++row)
+            navigation->item(row)->setData(Qt::UserRole, row);
+
+        int serverBoundary = -1;
+        for (int i = 0; i < m_ui->tabOption->count(); ++i)
+        {
+            const OptionsPageSpec *spec = optionsPageSpec(m_ui->tabOption->widget(i)->objectName());
+            if (spec && !spec->local)
+            {
+                serverBoundary = i;
+                break;
+            }
+        }
+        Q_ASSERT(serverBoundary >= 0);
+
+        auto *connected = new QListWidgetItem;
+        connected->setText(tr("Connected server"));
+        connected->setFlags(Qt::NoItemFlags);
+        navigation->insertItem(serverBoundary, connected);
+
+        auto *client = new QListWidgetItem;
+        client->setText(tr("This client"));
+        client->setFlags(Qt::NoItemFlags);
+        navigation->insertItem(0, client);
+
+        m_navigationSectionsBuilt = true;
+    }
+
     const QFontMetrics metrics = navigation->fontMetrics();
-    const int padding = (std::max)(metrics.height() / 2,
-        navigation->style()->pixelMetric(QStyle::PM_FocusFrameHMargin, nullptr, navigation));
+    QFont headerFont = navigation->font();
+    headerFont.setBold(true);
+    const QFontMetrics headerMetrics(headerFont);
     const int itemHeight = iconExtent + metrics.height() + (2 * padding);
+    const int headerHeight = headerMetrics.height() + (2 * padding);
     int textWidth = 0;
-    for (int i = 0; i < navigation->count(); ++i)
-        textWidth = (std::max)(textWidth, metrics.horizontalAdvance(navigation->item(i)->text()));
+    for (int row = 0; row < navigation->count(); ++row)
+    {
+        auto *item = navigation->item(row);
+        if (item->data(Qt::UserRole).isValid())
+        {
+            item->setTextAlignment(Qt::AlignHCenter);
+            // The icon-mode list lays out one native item across the full row.
+            item->setSizeHint({(std::numeric_limits<int>::max)(), itemHeight});
+            item->setData(Qt::AccessibleTextRole, item->text());
+            item->setToolTip(item->text().toHtmlEscaped());
+            textWidth = (std::max)(textWidth, metrics.horizontalAdvance(item->text()));
+        }
+        else
+        {
+            item->setFont(headerFont);
+            item->setTextAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+            item->setSizeHint({(std::numeric_limits<int>::max)(), headerHeight});
+            textWidth = (std::max)(textWidth, headerMetrics.horizontalAdvance(item->text()));
+        }
+    }
     const int frame = 2 * navigation->frameWidth();
     const int scrollbar = navigation->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, navigation);
     const int width = (std::max)(textWidth, iconExtent) + (2 * padding);
     navigation->setMinimumWidth(width + frame + scrollbar);
-    for (int i = 0; i < navigation->count(); ++i)
-    {
-        auto *item = navigation->item(i);
-        item->setTextAlignment(Qt::AlignHCenter);
-        // The icon-mode list lays out one native item across the full row.
-        item->setSizeHint({(std::numeric_limits<int>::max)(), itemHeight});
-        item->setData(Qt::AccessibleTextRole, item->text());
-        item->setToolTip(item->text().toHtmlEscaped());
-    }
 }
 
 void Remote::OptionsDialog::configureKeyboardNavigation()
 {
     auto *themePath = m_ui->customThemeFilePath;
     const QList<QWidget *> controls {m_ui->tabSelection,
-        m_ui->comboLanguage, m_ui->comboStyle, m_ui->comboColorScheme,
+        m_ui->comboLanguage, m_ui->comboNumberDateFormat, m_ui->comboStyle, m_ui->comboColorScheme,
         m_ui->checkUseCustomTheme, themePath->findChild<QLineEdit *>(u"remotePathValue"_s),
         themePath->findChild<QToolButton *>(QString(), Qt::FindDirectChildrenOnly),
         m_chooseThemeFolder, m_reloadTheme, m_ui->checkUseSystemIcon, m_ui->buttonCustomizeUITheme,
-        m_ui->connectionBarVisibility, m_ui->connectionBarFields,
-        m_ui->connectionBarMoveUp, m_ui->connectionBarMoveDown,
-        m_ui->connectionBarAddressFormat, m_ui->connectionBarDetailedTitle,
-        m_ui->connectionBarCompact, m_ui->connectionBarReset,
+        m_ui->connectionBarVisibility, m_ui->connectionBarAddress,
+        m_ui->connectionBarUpdated, m_ui->connectionBarAddressFormat,
+        m_ui->connectionBarDetailedTitle, m_ui->connectionBarReset,
         m_ui->checkMinimizeToSysTray, m_ui->checkCloseToSystray, m_ui->buttonOpenDefaultApps,
         m_ui->checkBoxFreeDiskSpaceStatusBar, m_ui->checkBoxExternalIPStatusBar,
         m_maxConnectionsEnabled, m_maxConnections, m_maxConnectionsPerTorrentEnabled, m_maxConnectionsPerTorrent,
@@ -626,10 +723,15 @@ void Remote::OptionsDialog::configureKeyboardNavigation()
 
 void Remote::OptionsDialog::updateCategoryIcons()
 {
-    const QStringList &names = categoryIconNames();
-    for (int i = 0; i < m_ui->tabSelection->count() && i < names.size(); ++i)
+    for (int row = 0; row < m_ui->tabSelection->count(); ++row)
     {
-        setThemedIcon(m_ui->tabSelection->item(i), names.at(i));
+        auto *item = m_ui->tabSelection->item(row);
+        const QVariant pageIndex = item->data(Qt::UserRole);
+        if (!pageIndex.isValid())
+            continue;
+        const QWidget *page = m_ui->tabOption->widget(pageIndex.toInt());
+        if (const OptionsPageSpec *spec = optionsPageSpec(page->objectName()))
+            setThemedIcon(item, QString::fromLatin1(spec->icon));
     }
 }
 
@@ -658,6 +760,8 @@ void Remote::OptionsDialog::configureExternalThemeSettings()
     m_externalThemeStatus = new QLabel(group);
     m_externalThemeStatus->setObjectName(u"externalThemeStatus"_s);
     configureLabel(m_externalThemeStatus);
+    configureLabel(m_ui->defaultThemeDraftStatus);
+    m_ui->defaultThemeDraftStatus->hide();
 
     auto *groupLayout = m_ui->horizontalLayout_18;
     groupLayout->removeWidget(m_ui->label_16);
@@ -735,6 +839,9 @@ QString Remote::OptionsDialog::updateExternalThemeValidation()
 
 void Remote::OptionsDialog::configureLocalSettings()
 {
+    m_ui->checkShowSystray->setTitle(tr("Notification area"));
+    m_ui->checkMinimizeToSysTray->setText(tr("Minimize Qbitra to notification area"));
+    m_ui->checkCloseToSystray->setText(tr("Close Qbitra to notification area"));
 
     m_ui->checkShowSystray->setChecked(!m_settings || m_settings->value(u"GUI/ShowTray"_s, true).toBool());
     connect(m_ui->checkShowSystray, &QGroupBox::toggled, this, &OptionsDialog::updateControls);
@@ -767,8 +874,30 @@ void Remote::OptionsDialog::configureLocalSettings()
     configureExternalThemeSettings();
     connect(m_ui->buttonCustomizeUITheme, &QPushButton::clicked, this, [this]
     {
-        auto *dialog = new UIThemeDialog(m_settings, this);
+        if (!m_themeDraftLoaded)
+        {
+            DefaultThemeDraft draft;
+            QString error;
+            if (!UIThemeManager::instance()->loadDefaultThemeDraft(&draft, &error))
+            {
+                m_status->setText(tr("The default UI theme could not be read: %1\nNo theme files were changed.").arg(error));
+                return;
+            }
+            m_themeDraft = draft;
+            m_themeBaseline = draft;
+            m_themeBaselineSnapshot = draft.baselineSnapshot;
+            m_themeDraftLoaded = true;
+        }
+        auto *dialog = new UIThemeDialog(m_themeDraft, this);
         dialog->setAttribute(Qt::WA_DeleteOnClose);
+        // Only an accepted editor replaces the outer draft. Cancel, Esc, or
+        // closing the sub-window leaves the previous draft untouched.
+        connect(dialog, &QDialog::accepted, this, [this, dialog]
+        {
+            m_themeDraft = dialog->draft();
+            m_themeDraft.baselineSnapshot = m_themeBaselineSnapshot;
+            updateControls();
+        });
         dialog->open();
     });
 #if (defined(Q_OS_UNIX) && !defined(Q_OS_MACOS))
@@ -817,6 +946,15 @@ void Remote::OptionsDialog::configureLocalSettings()
     hideWidgetTree(m_ui->groupFileAssociation);
     hideWidgetTree(m_ui->checkStartup);
 #endif
+    m_ui->comboNumberDateFormat->addItem(tr("System locale"), u"system"_s);
+    m_ui->comboNumberDateFormat->addItem(tr("Interface language"), u"interface"_s);
+    const QString numberDateFormat = m_settings
+        ? m_settings->value(u"GUI/NumberDateFormat"_s, u"system"_s).toString() : u"system"_s;
+    const int numberDateIndex = m_ui->comboNumberDateFormat->findData(numberDateFormat);
+    m_ui->comboNumberDateFormat->setCurrentIndex(numberDateIndex < 0 ? 0 : numberDateIndex);
+    m_ui->comboNumberDateFormat->setToolTip(tr("System locale uses your operating system's number and date formats. "
+        "Interface language follows the language currently in use; a pending language change applies after restart."));
+    connect(m_ui->comboNumberDateFormat, &QComboBox::currentIndexChanged, this, &OptionsDialog::updateControls);
     m_initialPresentation = presentationSettings();
     m_initialLanguage = Localization::savedLanguageKey(m_settings
         ? m_settings->value(u"GUI/Language"_s).toString() : QString {});
@@ -842,18 +980,22 @@ void Remote::OptionsDialog::configureLocalSettings()
     m_ui->comboLanguage->setCurrentIndex(m_ui->comboLanguage->findData(m_initialLanguage));
     m_ui->comboStyle->setCurrentIndex(m_ui->comboStyle->findData(m_initialStyle));
     m_ui->comboColorScheme->setCurrentIndex(m_ui->comboColorScheme->findData(m_initialColorScheme));
-    m_ui->labelRestartRequired->setText(tr("Language changes take effect after restarting Qbitra."));
+    m_ui->labelRestartRequired->setText(tr("The language selection is saved immediately, but the interface and its "
+        "number and date formats change only after Qbitra restarts."));
     m_ui->labelRestartRequired->setWordWrap(true);
     m_ui->labelStyleHint->setText(tr("System style always uses a light appearance. Color scheme applies to Fusion."));
     m_ui->labelStyleHint->setWordWrap(true);
     const int labelWidth = (std::max)({m_ui->labelLanguage->sizeHint().width(),
-        m_ui->labelStyle->sizeHint().width(), m_ui->labelColorScheme->sizeHint().width()});
-    for (QLabel *label : {m_ui->labelLanguage, m_ui->labelStyle, m_ui->labelColorScheme})
+        m_ui->labelNumberDateFormat->sizeHint().width(), m_ui->labelStyle->sizeHint().width(),
+        m_ui->labelColorScheme->sizeHint().width()});
+    for (QLabel *label : {m_ui->labelLanguage, m_ui->labelNumberDateFormat, m_ui->labelStyle, m_ui->labelColorScheme})
         label->setMinimumWidth(labelWidth);
     m_ui->labelLanguage->setBuddy(m_ui->comboLanguage);
+    m_ui->labelNumberDateFormat->setBuddy(m_ui->comboNumberDateFormat);
     m_ui->labelStyle->setBuddy(m_ui->comboStyle);
     m_ui->labelColorScheme->setBuddy(m_ui->comboColorScheme);
     m_ui->comboLanguage->setAccessibleName(m_ui->labelLanguage->text());
+    m_ui->comboNumberDateFormat->setAccessibleName(m_ui->labelNumberDateFormat->text());
     m_ui->comboStyle->setAccessibleName(m_ui->labelStyle->text());
     m_ui->comboColorScheme->setAccessibleName(m_ui->labelColorScheme->text());
     updateColorSchemeControl();
@@ -873,85 +1015,118 @@ void Remote::OptionsDialog::configureLocalSettings()
     });
 }
 
+void Remote::OptionsDialog::showConnectionBarSettings()
+{
+    m_ui->tabOption->setCurrentWidget(m_ui->tabAppearancePage);
+    for (int row = 0; row < m_ui->tabSelection->count(); ++row)
+    {
+        const auto page = m_ui->tabSelection->item(row)->data(Qt::UserRole);
+        if (page.isValid() && page.toInt() == m_ui->tabOption->indexOf(m_ui->tabAppearancePage))
+        {
+            m_ui->tabSelection->setCurrentRow(row);
+            break;
+        }
+    }
+    m_ui->connectionBarVisibility->setFocus(Qt::OtherFocusReason);
+    for (auto *parent = m_ui->connectionBarVisibility->parentWidget(); parent; parent = parent->parentWidget())
+        if (auto *scroll = qobject_cast<QScrollArea *>(parent))
+        {
+            scroll->ensureWidgetVisible(m_ui->connectionBarVisibility);
+            break;
+        }
+}
+
+QJsonObject Remote::OptionsDialog::savedDisplaySettings() const
+{
+    QJsonObject values {{u"GUI/ConnectionSummary/Visibility"_s, 0},
+        {u"GUI/ConnectionSummary/ShowAddress"_s, false},
+        {u"GUI/ConnectionSummary/ShowLastSynchronization"_s, false},
+        {u"GUI/ConnectionSummary/AddressFormat"_s, 0},
+        {u"GUI/ConnectionSummary/DetailedTitle"_s, false},
+        {u"GUI/FreeSpace"_s, false}, {u"GUI/ExternalIP"_s, false}};
+    if (m_settings)
+    {
+        const QFileInfo source(m_settings->fileName());
+        if (source.exists() && !source.isFile())
+            return {};
+        QSettings reader(m_settings->fileName(), m_settings->format());
+        reader.setFallbacksEnabled(m_settings->fallbacksEnabled());
+        reader.beginGroup(m_settings->group());
+        reader.sync();
+        if (reader.status() != QSettings::NoError)
+            return {};
+        for (auto it = values.begin(); it != values.end(); ++it)
+        {
+            const QVariant value = reader.value(it.key(), it.value().toVariant());
+            it.value() = it.value().isBool() ? QJsonValue(value.toBool())
+                : QJsonValue(qBound(0, value.toInt(), it.key().endsWith(u"Visibility") ? 2 : 1));
+        }
+    }
+    return values;
+}
+
+void Remote::OptionsDialog::displaySettings(const QJsonObject &values)
+{
+    for (const auto &[combo, key] : {std::pair {m_ui->connectionBarVisibility, u"GUI/ConnectionSummary/Visibility"_s},
+        std::pair {m_ui->connectionBarAddressFormat, u"GUI/ConnectionSummary/AddressFormat"_s}})
+        if (values.contains(key))
+        {
+            const QSignalBlocker blocker(combo);
+            combo->setCurrentIndex(values.value(key).toInt());
+        }
+    for (const auto &[check, key] : {std::pair {m_ui->connectionBarAddress, u"GUI/ConnectionSummary/ShowAddress"_s},
+        std::pair {m_ui->connectionBarUpdated, u"GUI/ConnectionSummary/ShowLastSynchronization"_s},
+        std::pair {m_ui->connectionBarDetailedTitle, u"GUI/ConnectionSummary/DetailedTitle"_s},
+        std::pair {m_ui->checkBoxFreeDiskSpaceStatusBar, u"GUI/FreeSpace"_s},
+        std::pair {m_ui->checkBoxExternalIPStatusBar, u"GUI/ExternalIP"_s}})
+        if (values.contains(key))
+        {
+            const QSignalBlocker blocker(check);
+            check->setChecked(values.value(key).toBool());
+        }
+}
+
+void Remote::OptionsDialog::refreshSavedDisplaySettings()
+{
+    const auto saved = savedDisplaySettings();
+    const auto draft = presentationSettings();
+    QJsonObject following;
+    for (auto it = saved.begin(); it != saved.end(); ++it)
+        if (draft.value(it.key()) == m_initialPresentation.value(it.key())
+            || draft.value(it.key()) == it.value())
+        {
+            following.insert(it.key(), it.value());
+            m_initialPresentation.insert(it.key(), it.value());
+        }
+    displaySettings(following);
+    updateControls();
+}
+
 void Remote::OptionsDialog::configureConnectionBarSettings()
 {
+    // New summary preferences deliberately never consult legacy ConnectionBar keys.
     m_ui->connectionBarVisibility->setCurrentIndex(qBound(0,
-        m_settings ? m_settings->value(u"GUI/ConnectionBar/Visibility"_s, 0).toInt() : 0, 2));
-    m_ui->connectionBarCompact->setChecked(m_settings
-        && m_settings->value(u"GUI/ConnectionBar/Compact"_s, false).toBool());
+        m_settings ? m_settings->value(u"GUI/ConnectionSummary/Visibility"_s, 0).toInt() : 0, 2));
     m_ui->connectionBarAddressFormat->setCurrentIndex(qBound(0,
-        m_settings ? m_settings->value(u"GUI/ConnectionBar/AddressFormat"_s, 0).toInt() : 0, 1));
-    m_ui->connectionBarDetailedTitle->setChecked(m_settings
-        && m_settings->value(u"GUI/ConnectionBar/DetailedTitle"_s, false).toBool());
-    connect(m_ui->connectionBarAddressFormat, &QComboBox::currentIndexChanged, this, &OptionsDialog::updateControls);
-    connect(m_ui->connectionBarDetailedTitle, &QCheckBox::toggled, this, &OptionsDialog::updateControls);
+        m_settings ? m_settings->value(u"GUI/ConnectionSummary/AddressFormat"_s, 0).toInt() : 0, 1));
+    for (const auto &[check, key] : {std::pair {m_ui->connectionBarAddress, u"ShowAddress"_s},
+        std::pair {m_ui->connectionBarUpdated, u"ShowLastSynchronization"_s},
+        std::pair {m_ui->connectionBarDetailedTitle, u"DetailedTitle"_s}})
+    {
+        check->setChecked(m_settings && m_settings->value(u"GUI/ConnectionSummary/"_s + key, false).toBool());
+        connect(check, &QCheckBox::toggled, this, &OptionsDialog::updateControls);
+    }
     connect(m_ui->connectionBarVisibility, &QComboBox::currentIndexChanged, this, &OptionsDialog::updateControls);
-    connect(m_ui->connectionBarCompact, &QCheckBox::toggled, this, &OptionsDialog::updateControls);
-    const QStringList order = connectionBarFieldOrder(m_settings);
-    const QMap<QString, QString> captions {{u"Name"_s, tr("Server name")}, {u"Status"_s, tr("Connection status")},
-        {u"Address"_s, tr("Server address")}, {u"Version"_s, tr("Server versions")},
-        {u"Updated"_s, tr("Last successful synchronization")}};
-    auto *fields = m_ui->connectionBarFields;
-    for (const QString &key : order)
+    connect(m_ui->connectionBarAddressFormat, &QComboBox::currentIndexChanged, this, &OptionsDialog::updateControls);
+    connect(m_ui->connectionBarReset, &QPushButton::clicked, this, [this]
     {
-        auto *item = new QListWidgetItem(captions.value(key), fields);
-        item->setData(Qt::UserRole, key);
-        item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
-        const bool visible = m_settings ? m_settings->value(u"GUI/ConnectionBar/"_s + key,
-            key == u"Name" || key == u"Status").toBool() : key == u"Name" || key == u"Status";
-        item->setCheckState(visible ? Qt::Checked : Qt::Unchecked);
-    }
-    setThemedIcon(m_ui->connectionBarMoveUp, u"go-up"_s);
-    setThemedIcon(m_ui->connectionBarMoveDown, u"go-down"_s);
-    const auto updateMoves = [this, fields]
-    {
-        const int row = fields->currentRow();
-        m_ui->connectionBarMoveUp->setEnabled(row > 0);
-        m_ui->connectionBarMoveDown->setEnabled(row >= 0 && row + 1 < fields->count());
-    };
-    connect(fields, &QListWidget::currentRowChanged, this, updateMoves);
-    connect(fields, &QListWidget::itemChanged, this, &OptionsDialog::updateControls);
-    connect(fields->model(), &QAbstractItemModel::rowsMoved, this, [this, updateMoves]
-    {
-        updateMoves();
-        updateControls();
-    });
-    for (const auto &[button, direction] : {std::pair {m_ui->connectionBarMoveUp, -1}, std::pair {m_ui->connectionBarMoveDown, 1}})
-    {
-        connect(button, &QPushButton::clicked, this, [this, fields, direction]
-        {
-            const int row = fields->currentRow();
-            if (row < 0 || row + direction < 0 || row + direction >= fields->count())
-                return;
-            auto *item = fields->takeItem(row);
-            fields->insertItem(row + direction, item);
-            fields->setCurrentItem(item);
-            updateControls();
-        });
-    }
-    connect(m_ui->connectionBarReset, &QPushButton::clicked, this, [this, fields]
-    {
-        for (const QString &key : connectionBarFieldOrder(nullptr))
-        {
-            for (int row = 0; row < fields->count(); ++row)
-            {
-                if (fields->item(row)->data(Qt::UserRole).toString() != key)
-                    continue;
-                auto *item = fields->takeItem(row);
-                item->setCheckState(key == u"Name" || key == u"Status" ? Qt::Checked : Qt::Unchecked);
-                fields->addItem(item);
-                break;
-            }
-        }
-        fields->setCurrentRow(0);
         m_ui->connectionBarVisibility->setCurrentIndex(0);
         m_ui->connectionBarAddressFormat->setCurrentIndex(0);
-        m_ui->connectionBarCompact->setChecked(false);
+        m_ui->connectionBarAddress->setChecked(false);
+        m_ui->connectionBarUpdated->setChecked(false);
         m_ui->connectionBarDetailedTitle->setChecked(false);
         updateControls();
     });
-    fields->setCurrentRow(0);
-    updateMoves();
 }
 
 void Remote::OptionsDialog::updateColorSchemeControl()
@@ -967,7 +1142,8 @@ bool Remote::OptionsDialog::localSettingsChanged() const
     return (presentationSettings() != m_initialPresentation)
         || (m_ui->comboLanguage->currentData().toString() != m_initialLanguage)
         || (m_ui->comboStyle->currentData().toString() != m_initialStyle)
-        || (m_fusionColorScheme != m_initialColorScheme);
+        || (m_fusionColorScheme != m_initialColorScheme)
+        || (m_themeDraftLoaded && (m_themeDraft != m_themeBaseline));
 }
 
 QJsonObject Remote::OptionsDialog::presentationSettings() const
@@ -992,19 +1168,12 @@ QJsonObject Remote::OptionsDialog::presentationSettings() const
         {u"GUI/UseCustomUITheme"_s, m_ui->checkUseCustomTheme->isChecked()},
         {u"GUI/CustomUIThemePath"_s, m_ui->customThemeFilePath->text()},
         {u"GUI/UseSystemIcons"_s, m_ui->checkUseSystemIcon->isChecked()},
-        {u"GUI/ConnectionBar/Visibility"_s, m_ui->connectionBarVisibility->currentIndex()},
-        {u"GUI/ConnectionBar/Compact"_s, m_ui->connectionBarCompact->isChecked()},
-        {u"GUI/ConnectionBar/AddressFormat"_s, m_ui->connectionBarAddressFormat->currentIndex()},
-        {u"GUI/ConnectionBar/DetailedTitle"_s, m_ui->connectionBarDetailedTitle->isChecked()}};
-    QJsonArray order;
-    for (int row = 0; row < m_ui->connectionBarFields->count(); ++row)
-    {
-        const auto *item = m_ui->connectionBarFields->item(row);
-        const QString key = item->data(Qt::UserRole).toString();
-        order.append(key);
-        settings.insert(u"GUI/ConnectionBar/"_s + key, item->checkState() == Qt::Checked);
-    }
-    settings.insert(u"GUI/ConnectionBar/Order"_s, order);
+        {u"GUI/NumberDateFormat"_s, m_ui->comboNumberDateFormat->currentData().toString()},
+        {u"GUI/ConnectionSummary/Visibility"_s, m_ui->connectionBarVisibility->currentIndex()},
+        {u"GUI/ConnectionSummary/ShowAddress"_s, m_ui->connectionBarAddress->isChecked()},
+        {u"GUI/ConnectionSummary/ShowLastSynchronization"_s, m_ui->connectionBarUpdated->isChecked()},
+        {u"GUI/ConnectionSummary/AddressFormat"_s, m_ui->connectionBarAddressFormat->currentIndex()},
+        {u"GUI/ConnectionSummary/DetailedTitle"_s, m_ui->connectionBarDetailedTitle->isChecked()}};
 #ifdef Q_OS_WIN
     settings.insert(u"GUI/RunAtSignIn"_s, m_ui->checkStartup->isChecked());
 #endif
@@ -1013,6 +1182,17 @@ QJsonObject Remote::OptionsDialog::presentationSettings() const
 
 bool Remote::OptionsDialog::applyLocalSettings()
 {
+    // Re-read before every submit and retry. Never construct a writer when the
+    // saved display values cannot be read: a failed write to a directory can
+    // otherwise clear QSettings' shared cache, including untouched menu values.
+    const auto savedDisplay = savedDisplaySettings();
+    if (savedDisplay.isEmpty())
+    {
+        m_status->setText(tr("Client settings could not be saved. Check that the settings location is writable, "
+            "then try again. Your input is preserved."));
+        return false;
+    }
+    refreshSavedDisplaySettings();
     if (!localSettingsChanged())
         return true;
     const QString language = m_ui->comboLanguage->currentData().toString();
@@ -1027,52 +1207,196 @@ bool Remote::OptionsDialog::applyLocalSettings()
         m_status->setText(themeError);
         return false;
     }
+
+    // Prepare the complete default-theme replacement before any local setting
+    // is written. Nothing in the formal theme directory changes until commit.
+    const bool themeDraftChanged = m_themeDraftLoaded && (m_themeDraft != m_themeBaseline);
+    std::unique_ptr<DefaultThemeTransaction> themeTransaction;
+    if (themeDraftChanged)
+    {
+        QString error;
+        themeTransaction = UIThemeManager::instance()->prepareDefaultTheme(m_themeDraft,
+            m_themeBaselineSnapshot, &error);
+        if (!themeTransaction)
+        {
+            m_status->setText(tr("The default UI theme could not be saved: %1\n"
+                "Your theme edits and other input are preserved.").arg(error));
+            return false;
+        }
+    }
+
+    QJsonObject presentation = presentationSettings();
+    const QString visibilityKey = u"GUI/ConnectionSummary/Visibility"_s;
+    const int draftVisibility = m_ui->connectionBarVisibility->currentIndex();
+    const int baselineVisibility = m_initialPresentation.value(visibilityKey).toInt();
+    const int savedVisibility = savedDisplay.value(visibilityKey).toInt();
+    int resolvedVisibility = draftVisibility;
+    if (draftVisibility == baselineVisibility)
+        resolvedVisibility = savedVisibility;
+    else if (savedVisibility != baselineVisibility && savedVisibility != draftVisibility)
+    {
+        QMessageBox confirmation(QMessageBox::Question, tr("Review display setting conflict"),
+            tr("Visibility was changed outside this form.\nDraft: %1\nSaved: %2")
+                .arg(m_ui->connectionBarVisibility->itemText(draftVisibility),
+                    m_ui->connectionBarVisibility->itemText(savedVisibility)),
+            QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel, this);
+        confirmation.setTextFormat(Qt::PlainText);
+        confirmation.button(QMessageBox::Yes)->setText(tr("Use draft"));
+        confirmation.button(QMessageBox::No)->setText(tr("Keep saved value"));
+        confirmation.setDefaultButton(QMessageBox::Cancel);
+        confirmation.setEscapeButton(QMessageBox::Cancel);
+        const auto answer = confirmation.exec();
+        if (answer != QMessageBox::Yes && answer != QMessageBox::No)
+            return false;
+        if (answer == QMessageBox::No)
+            resolvedVisibility = savedVisibility;
+    }
+    // 未修改或保留外部保存的字段不参与本次写入及失败回滚。
+    presentation.insert(visibilityKey, resolvedVisibility);
+    for (auto it = savedDisplay.begin(); it != savedDisplay.end(); ++it)
+        if (presentation.value(it.key()) == it.value())
+            presentation.remove(it.key());
+    QStringList writtenKeys {u"GUI/Language"_s, u"GUI/Style"_s, u"GUI/ColorScheme"_s};
+    for (auto it = presentation.begin(); it != presentation.end(); ++it)
+        writtenKeys.append(it.key());
+    writtenKeys.removeDuplicates();
+
+    struct Backup
+    {
+        QString key;
+        bool existed;
+        QVariant value;
+    };
+    QList<Backup> backups;
+    const auto settingsWriter = [this]() -> std::unique_ptr<QSettings>
+    {
+        if (!m_settings)
+            return {};
+        auto writer = std::make_unique<QSettings>(m_settings->fileName(), m_settings->format());
+        writer->setFallbacksEnabled(m_settings->fallbacksEnabled());
+        if (!m_settings->group().isEmpty())
+            writer->beginGroup(m_settings->group());
+        return writer;
+    };
+    // Restore only the keys this operation writes, never the whole INI.
+    const auto restoreLocalSettings = [this, &backups, &settingsWriter]() -> bool
+    {
+        if (!m_settings || backups.isEmpty())
+            return true;
+        const auto writer = settingsWriter();
+        for (const Backup &backup : backups)
+        {
+            if (backup.existed)
+                writer->setValue(backup.key, backup.value);
+            else
+                writer->remove(backup.key);
+        }
+        writer->sync();
+        m_settings->sync();
+        return writer->status() == QSettings::NoError;
+    };
+    const auto reportFailure = [this](const QString &message, const bool restored)
+    {
+        m_status->setText(restored ? message
+            : tr("%1\nThe previous client settings could not be fully restored. "
+                 "Review the values before trying again.").arg(message));
+    };
+
+#ifdef Q_OS_WIN
+    QSettings startupWriter(u"HKEY_CURRENT_USER/Software/Microsoft/Windows/CurrentVersion/Run"_s,
+        QSettings::NativeFormat);
+    const bool startupExisted = startupWriter.contains(u"Qbitra"_s);
+    const QVariant startupValue = startupWriter.value(u"Qbitra"_s);
+    const auto restoreStartup = [&startupWriter, startupExisted, &startupValue]() -> bool
+    {
+        if (startupExisted)
+            startupWriter.setValue(u"Qbitra"_s, startupValue);
+        else
+            startupWriter.remove(u"Qbitra"_s);
+        startupWriter.sync();
+        return startupWriter.status() == QSettings::NoError;
+    };
+#endif
+
     if (m_settings)
     {
         // QSettings retains its first error. A fresh writer allows an explicit
         // retry after the user repairs the same settings location.
-        QSettings writer(m_settings->fileName(), m_settings->format());
-        writer.setFallbacksEnabled(m_settings->fallbacksEnabled());
-        if (!m_settings->group().isEmpty())
-            writer.beginGroup(m_settings->group());
-        writer.setValue(u"GUI/Language"_s, language);
-        writer.setValue(u"GUI/Style"_s, style);
-        writer.setValue(u"GUI/ColorScheme"_s, scheme);
-        const QJsonObject presentation = presentationSettings();
+        const auto writer = settingsWriter();
+        for (const QString &key : std::as_const(writtenKeys))
+            backups.append({key, writer->contains(key), writer->value(key)});
+        writer->setValue(u"GUI/Language"_s, language);
+        writer->setValue(u"GUI/Style"_s, style);
+        writer->setValue(u"GUI/ColorScheme"_s, scheme);
         for (auto it = presentation.begin(); it != presentation.end(); ++it)
-            writer.setValue(it.key(), it.value().toVariant());
-        writer.sync();
-        if (writer.status() != QSettings::NoError)
+            writer->setValue(it.key(), it.value().toVariant());
+        writer->sync();
+        if (writer->status() != QSettings::NoError)
         {
-            m_status->setText(tr("Client settings could not be saved. Check that the settings location is writable, "
-                "then try again. Your input is preserved."));
+            reportFailure(tr("Client settings could not be saved. Check that the settings location is writable, "
+                "then try again. Your input is preserved."), restoreLocalSettings());
             return false;
         }
         m_settings->sync();
     }
-    m_initialStyle = style;
-    m_initialColorScheme = scheme;
 #ifdef Q_OS_WIN
     if (m_initialPresentation.value(u"GUI/RunAtSignIn"_s).toBool() != m_ui->checkStartup->isChecked())
     {
-        QSettings run(u"HKEY_CURRENT_USER/Software/Microsoft/Windows/CurrentVersion/Run"_s, QSettings::NativeFormat);
         if (m_ui->checkStartup->isChecked())
-            run.setValue(u"Qbitra"_s, QString(u'"' + QDir::toNativeSeparators(QCoreApplication::applicationFilePath()) + u'"'));
+            startupWriter.setValue(u"Qbitra"_s, QString(u'"'
+                + QDir::toNativeSeparators(QCoreApplication::applicationFilePath()) + u'"'));
         else
-            run.remove(u"Qbitra"_s);
-        run.sync();
-        if (run.status() != QSettings::NoError)
+            startupWriter.remove(u"Qbitra"_s);
+        startupWriter.sync();
+        if (startupWriter.status() != QSettings::NoError)
         {
-            m_status->setText(tr("Windows sign-in startup could not be updated."));
+            reportFailure(tr("Windows sign-in startup could not be updated."),
+                restoreLocalSettings() && restoreStartup());
             return false;
         }
     }
 #endif
+    if (themeTransaction)
+    {
+        QString error;
+        if (!UIThemeManager::instance()->commitDefaultTheme(*themeTransaction, &error))
+        {
+            const bool settingsRestored = restoreLocalSettings();
+#ifdef Q_OS_WIN
+            const bool startupRestored = restoreStartup();
+#else
+            const bool startupRestored = true;
+#endif
+            reportFailure(tr("The default UI theme could not be saved: %1\n"
+                "Your theme edits and other input are preserved.").arg(error),
+                settingsRestored && startupRestored);
+            return false;
+        }
+    }
+
+    // Only a fully successful commit advances the baselines, so Apply stays
+    // enabled after a failure and a retry uses the preserved draft.
+    m_initialStyle = style;
+    m_initialColorScheme = scheme;
     m_initialLanguage = language;
+    {
+        const QSignalBlocker blocker(m_ui->connectionBarVisibility);
+        m_ui->connectionBarVisibility->setCurrentIndex(resolvedVisibility);
+    }
     m_initialPresentation = presentationSettings();
+    if (m_themeDraftLoaded)
+    {
+        m_themeBaseline = m_themeDraft;
+        if (themeTransaction)
+            m_themeBaselineSnapshot = UIThemeManager::instance()->defaultThemeSnapshot();
+    }
     setStyleChoice(styleChoiceFromKey(style));
     setColorScheme(colorSchemeFromKey(scheme));
     UIThemeManager::instance()->setTheme(useCustomTheme, themePath, useSystemIcons);
+    // Formatting follows the catalog installed in this process, not a language
+    // choice that still waits for the restart prompt.
+    setNumberDateInterfaceLanguage(Localization::currentLanguageKey());
+    setNumberDateFormatMode(m_ui->comboNumberDateFormat->currentData().toString());
     emit localSettingsApplied();
     if (m_settings && languageChanged)
         emit interfaceLanguageChanged();
@@ -1082,7 +1406,7 @@ bool Remote::OptionsDialog::applyLocalSettings()
 bool Remote::OptionsDialog::canWrite() const
 {
     const auto &profile = m_connection->profile();
-    return m_sameSession && (m_connection->state() == Connection::State::Connected)
+    return m_sameSession && (m_connection->dataReady())
         && profile && profile->supports(Feature::SparsePreferences);
 }
 
@@ -1094,7 +1418,7 @@ bool Remote::OptionsDialog::writePending() const
 void Remote::OptionsDialog::readSettings(const bool verifyWrite)
 {
     if (!m_sameSession || m_issuingRead || m_readID || m_issuingWrite || m_writeID
-        || (m_connection->state() != Connection::State::Connected))
+        || (!m_connection->dataReady()))
         return;
     m_initial.reset();
     m_initialConnections.reset();
@@ -1118,7 +1442,7 @@ void Remote::OptionsDialog::readSettings(const bool verifyWrite)
 void Remote::OptionsDialog::reloadSettings()
 {
     if (!m_sameSession || m_issuingRead || m_readID || writePending()
-        || (m_connection->state() != Connection::State::Connected))
+        || (!m_connection->dataReady()))
         return;
     if (m_serverSaveFailed || !m_sharing->editsComplete() || !changedServerFields().isEmpty())
     {
@@ -1306,7 +1630,7 @@ Remote::ConnectionPreferences Remote::OptionsDialog::displayedConnections() cons
 void Remote::OptionsDialog::updateControls()
 {
     if (!m_serverPreferences) return;
-    const bool connected = m_sameSession && (m_connection->state() == Connection::State::Connected);
+    const bool connected = m_sameSession && (m_connection->dataReady());
     const bool writable = connected && !m_issuingRead && !m_readID && !writePending() && canWrite();
     m_serverPreferences->setWritable(writable && !m_serverSaveFailed);
     const bool queueEditable = writable && m_initial.has_value();
@@ -1344,6 +1668,15 @@ void Remote::OptionsDialog::updateControls()
     const QString themePath = m_ui->customThemeFilePath->text().trimmed();
     m_reloadTheme->setEnabled(m_ui->checkUseCustomTheme->isChecked() && !themePath.isEmpty()
         && themeManager->useCustomTheme() && (themePath == themeManager->customThemePath()));
+    const bool themeDraftDirty = m_themeDraftLoaded && (m_themeDraft != m_themeBaseline);
+    m_ui->defaultThemeDraftStatus->setVisible(themeDraftDirty);
+    if (themeDraftDirty)
+    {
+        m_ui->defaultThemeDraftStatus->setText(m_ui->checkUseCustomTheme->isChecked()
+            ? tr("Your default UI theme edits are kept and Apply or OK saves them. "
+                "They take effect when the custom UI theme is disabled.")
+            : tr("Default UI theme edits are not saved until you choose Apply or OK."));
+    }
     m_ui->systrayBox->setEnabled(!busy);
     m_ui->checkShowSystray->setEnabled(QSystemTrayIcon::isSystemTrayAvailable());
     m_ui->comboHideZero->setEnabled(m_ui->checkHideZero->isChecked());

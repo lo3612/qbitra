@@ -6,150 +6,82 @@
  <author>Christophe Dumez; Qbitra changes by lo3612</author>
  <class>AboutDialog</class>
  <widget class="QDialog" name="AboutDialog">
-  <property name="windowTitle">
-   <string>About Qbitra</string>
-  </property>
+  <property name="windowTitle"><string>About Qbitra</string></property>
   <layout class="QVBoxLayout" name="aboutDlgLayout">
    <item>
-    <layout class="QHBoxLayout" name="titleHBoxLayout">
+    <layout class="QHBoxLayout" name="contentLayout">
      <item>
-      <widget class="QLabel" name="logo"/>
+      <widget class="QListWidget" name="aboutNavigation">
+       <property name="accessibleName"><string>About categories</string></property>
+       <property name="horizontalScrollBarPolicy"><enum>Qt::ScrollBarAlwaysOff</enum></property>
+       <property name="editTriggers"><set>QAbstractItemView::NoEditTriggers</set></property>
+       <item><property name="text"><string>Overview</string></property></item>
+       <item><property name="text"><string>Licenses</string></property></item>
+       <item><property name="text"><string>Authors and Credits</string></property></item>
+       <item><property name="text"><string>Compatibility</string></property></item>
+       <item><property name="text"><string>Build Information</string></property></item>
+      </widget>
      </item>
      <item>
-      <layout class="QVBoxLayout" name="titleLayout">
-       <item>
-        <widget class="QLabel" name="labelName">
-         <property name="textInteractionFlags">
-          <set>Qt::TextSelectableByMouse|Qt::TextSelectableByKeyboard</set>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QLabel" name="labelDescription">
-         <property name="text">
-          <string>Remote qBittorrent client</string>
-         </property>
-        </widget>
-       </item>
-      </layout>
-     </item>
-     <item>
-      <spacer name="titleSpacer">
-       <property name="orientation">
-        <enum>Qt::Horizontal</enum>
-       </property>
-       <property name="sizeHint" stdset="0">
-        <size>
-         <width>0</width>
-         <height>0</height>
-        </size>
-       </property>
-      </spacer>
+      <widget class="QStackedWidget" name="aboutPages">
+       <property name="accessibleName"><string>About content</string></property>
+       <widget class="QWidget" name="overviewPage">
+        <property name="accessibleName"><string>Overview</string></property>
+        <layout class="QVBoxLayout" name="overviewLayout">
+         <item>
+          <layout class="QHBoxLayout" name="titleLayout">
+           <item><widget class="QLabel" name="logo"><property name="accessibleName"><string>Qbitra application icon</string></property></widget></item>
+           <item><widget class="QLabel" name="labelName"><property name="textInteractionFlags"><set>Qt::TextSelectableByMouse</set></property></widget></item>
+           <item><spacer name="titleSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>0</width><height>0</height></size></property></spacer></item>
+          </layout>
+         </item>
+         <item><widget class="QTextBrowser" name="textBrowserAbout"><property name="accessibleName"><string>Application overview and links</string></property></widget></item>
+        </layout>
+       </widget>
+       <widget class="QWidget" name="licensesPage">
+        <property name="accessibleName"><string>Licenses</string></property>
+        <layout class="QVBoxLayout" name="licensesLayout"/>
+       </widget>
+       <widget class="QWidget" name="creditsPage">
+        <property name="accessibleName"><string>Authors and Credits</string></property>
+        <layout class="QVBoxLayout" name="creditsLayout">
+         <item><widget class="QLabel" name="labelCreditsScope"><property name="text"><string>Includes historical qBittorrent credits. For current artwork, see the artwork notices and per-file manifest.</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+         <item><widget class="QListWidget" name="creditsCategories"><property name="accessibleName"><string>Attribution categories</string></property><property name="editTriggers"><set>QAbstractItemView::NoEditTriggers</set></property><property name="horizontalScrollBarPolicy"><enum>Qt::ScrollBarAlwaysOff</enum></property></widget></item>
+         <item><widget class="QTextBrowser" name="textBrowserThanks"><property name="accessibleName"><string>Attribution text and links</string></property></widget></item>
+        </layout>
+       </widget>
+       <widget class="QWidget" name="compatibilityPage">
+        <property name="accessibleName"><string>Compatibility</string></property>
+        <layout class="QVBoxLayout" name="compatibilityLayout"/>
+       </widget>
+       <widget class="QWidget" name="buildPage">
+        <property name="accessibleName"><string>Build Information</string></property>
+        <layout class="QVBoxLayout" name="buildLayout">
+         <item><widget class="QTextBrowser" name="textBrowserBuild"><property name="accessibleName"><string>Complete build information</string></property></widget></item>
+        </layout>
+       </widget>
+      </widget>
      </item>
     </layout>
    </item>
    <item>
-    <widget class="QTabWidget" name="tw_tabs">
-     <widget class="QWidget" name="aboutTab">
-      <attribute name="title">
-       <string>About</string>
-      </attribute>
-      <layout class="QVBoxLayout" name="aboutTabLayout">
-       <item>
-        <widget class="QTextBrowser" name="textBrowserAbout"/>
-       </item>
-      </layout>
-     </widget>
-     <widget class="QWidget" name="thanksTab">
-      <attribute name="title">
-       <string>Authors and Credits</string>
-      </attribute>
-      <layout class="QVBoxLayout" name="thanksTabLayout">
-       <item>
-        <widget class="QLabel" name="labelCreditsScope">
-         <property name="text">
-          <string>Includes historical qBittorrent credits.</string>
-         </property>
-         <property name="wordWrap">
-          <bool>true</bool>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QComboBox" name="creditsDocument"/>
-       </item>
-       <item>
-        <widget class="QTextBrowser" name="textBrowserThanks"/>
-       </item>
-      </layout>
-     </widget>
-     <widget class="QWidget" name="licenseTab">
-      <attribute name="title">
-       <string>Licenses</string>
-      </attribute>
-      <layout class="QVBoxLayout" name="licenseTabLayout">
-       <item>
-        <widget class="QComboBox" name="licenseDocument"/>
-       </item>
-       <item>
-        <widget class="QTextBrowser" name="textBrowserLicense"/>
-       </item>
-      </layout>
-     </widget>
-     <widget class="QWidget" name="SoftwareUsedTab">
-      <attribute name="title">
-       <string>Build Information</string>
-      </attribute>
-      <layout class="QVBoxLayout" name="SoftwareUsedTabLayout">
-       <item>
-        <widget class="QTextBrowser" name="textBrowserBuild"/>
-       </item>
-      </layout>
-     </widget>
-    </widget>
-   </item>
-   <item>
     <layout class="QHBoxLayout" name="buttonsLayout">
-     <item>
-      <widget class="QPushButton" name="btnCopyToClipboard">
-       <property name="text">
-        <string>Copy build information</string>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <spacer name="buttonsSpacer">
-       <property name="orientation">
-        <enum>Qt::Horizontal</enum>
-       </property>
-       <property name="sizeHint" stdset="0">
-        <size>
-         <width>0</width>
-         <height>0</height>
-        </size>
-       </property>
-      </spacer>
-     </item>
-     <item>
-      <widget class="QDialogButtonBox" name="buttonBox">
-       <property name="standardButtons">
-        <set>QDialogButtonBox::Close</set>
-       </property>
-      </widget>
-     </item>
+     <item><widget class="QPushButton" name="btnCopyVersion"><property name="text"><string>Copy version information</string></property><property name="accessibleName"><string>Copy version information</string></property></widget></item>
+     <item><widget class="QPushButton" name="btnCopyBuild"><property name="text"><string>Copy all build information</string></property><property name="accessibleName"><string>Copy all build information</string></property></widget></item>
+     <item><spacer name="buttonsSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>0</width><height>0</height></size></property></spacer></item>
+     <item><widget class="QDialogButtonBox" name="buttonBox"><property name="standardButtons"><set>QDialogButtonBox::Close</set></property></widget></item>
     </layout>
    </item>
   </layout>
  </widget>
  <tabstops>
-  <tabstop>tw_tabs</tabstop>
+  <tabstop>aboutNavigation</tabstop>
   <tabstop>textBrowserAbout</tabstop>
-  <tabstop>creditsDocument</tabstop>
+  <tabstop>creditsCategories</tabstop>
   <tabstop>textBrowserThanks</tabstop>
-  <tabstop>licenseDocument</tabstop>
-  <tabstop>textBrowserLicense</tabstop>
   <tabstop>textBrowserBuild</tabstop>
-  <tabstop>btnCopyToClipboard</tabstop>
+  <tabstop>btnCopyVersion</tabstop>
+  <tabstop>btnCopyBuild</tabstop>
   <tabstop>buttonBox</tabstop>
  </tabstops>
  <resources/>

@@ -28,6 +28,8 @@ add_library(qbt_remote STATIC
     sharingpreferences.h
     syncstore.cpp
     syncstore.h
+    sensitiveinfo.cpp
+    sensitiveinfo.h
     serverpreferences.cpp serverpreferences.h
     speedhistory.cpp
     speedhistory.h
@@ -65,6 +67,7 @@ if (REMOTE_CONNECTION_UI)
         list(APPEND QBITRA_TRANSLATION_OUTPUTS "${qm_file}")
     endforeach()
     add_custom_target(qbitra_translations DEPENDS ${QBITRA_TRANSLATION_OUTPUTS})
+    include("${PROJECT_SOURCE_DIR}/cmake/check-release-sbom.cmake")
     configure_file(translations/qbitra_translations.qrc.in qbitra_translations.qrc @ONLY)
     qt_wrap_ui(REMOTE_UI_HEADERS
         "${CMAKE_CURRENT_SOURCE_DIR}/../gui/aboutdialog.ui"
@@ -84,11 +87,17 @@ if (REMOTE_CONNECTION_UI)
         "${CMAKE_CURRENT_SOURCE_DIR}/../gui/properties/propertieswidget.ui")
     add_library(qbt_remote_widgets STATIC
         aboutdialog.cpp aboutdialog.h
+        licensepage.cpp licensepage.h
+        legalcontent.cpp legalcontent.h
+        releasesbom.cpp releasesbom.h
+        apicompatibilitycatalog.cpp apicompatibilitycatalog.h
+        webapisupportwidget.cpp webapisupportwidget.h
         addtorrentdialog.cpp addtorrentdialog.h
         tagselector.cpp tagselector.h
         torrentoptionlabels.cpp torrentoptionlabels.h
         branding.cpp branding.h
         appearance.cpp appearance.h
+        defaultthemestore.cpp defaultthemestore.h
         uitememanager.cpp uitememanager.h
         uithemedialog.cpp uithemedialog.h
         localization.cpp localization.h
@@ -96,6 +105,7 @@ if (REMOTE_CONNECTION_UI)
         qbitra_legal.qrc
         "${CMAKE_CURRENT_BINARY_DIR}/qbitra_translations.qrc"
         connectionbar.cpp connectionbar.h
+        connectionpanel.cpp connectionpanel.h
         connectionmanagerdialog.cpp connectionmanagerdialog.h
         serverprofiledelegate.cpp serverprofiledelegate.h
         labeldialog.cpp labeldialog.h
@@ -149,7 +159,8 @@ if (REMOTE_CONNECTION_UI)
         ../gui/transferlistfilterswidgetitem.cpp ../gui/transferlistfilterswidgetitem.h
         ${REMOTE_UI_HEADERS}
     )
-    target_include_directories(qbt_remote_widgets PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+    target_include_directories(qbt_remote_widgets PRIVATE
+        "${CMAKE_CURRENT_BINARY_DIR}" "${PROJECT_BINARY_DIR}/generated")
     add_dependencies(qbt_remote_widgets qbitra_translations)
     target_compile_definitions(qbt_remote_widgets PRIVATE
         "QBITRA_VERSION=\"${QBITRA_VERSION}\"" "QBITRA_BUILD_TYPE=\"$<CONFIG>\""

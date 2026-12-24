@@ -250,16 +250,38 @@ QVariant Remote::ServerProfileModel::data(const QModelIndex &index, const int ro
     if (!index.isValid() || (index.row() < 0) || (index.row() >= m_profiles.size()))
         return {};
     const ServerProfile &profile = m_profiles.at(index.row());
+    if (!profile.configurationError.isEmpty())
+    {
+        switch (role)
+        {
+        case Qt::DisplayRole:
+        case Qt::AccessibleTextRole:
+        case Qt::ToolTipRole:
+        case Qt::AccessibleDescriptionRole:
+            return QString(tr("Configuration abnormal") + u" — "_s + profile.configurationError);
+        case NameRole: return tr("Configuration abnormal");
+        case EndpointRole: return profile.configurationError;
+        case IdentityHintRole: return QString();
+        }
+    }
+    // Full IDs are needed only for conflicting visible name/endpoint pairs.
+    // Arbitrary fixed-length prefixes can collide even for distinct profiles.
+    const bool conflict = std::count_if(m_profiles.cbegin(), m_profiles.cend(), [&profile](const ServerProfile &other)
+        { return other.configurationError.isEmpty() && other.name == profile.name
+            && serverProfileEndpoint(other) == serverProfileEndpoint(profile); }) > 1;
+    const QString identityHint = conflict ? u"  ["_s + profile.id + u']' : QString();
     switch (role)
     {
     case Qt::DisplayRole:
     case Qt::AccessibleTextRole:
-        return QString(profile.name + (profile.isDefault ? u"  "_s + tr("[Default]") : QString())
+        return QString(profile.name + identityHint + (profile.isDefault ? u"  "_s + tr("[Default]") : QString())
             + u" — "_s + serverProfileEndpoint(profile));
     case NameRole:
         return profile.name;
     case IdRole:
         return profile.id;
+    case IdentityHintRole:
+        return identityHint;
     case EndpointRole:
         return serverProfileEndpoint(profile);
     case DefaultRole:
@@ -282,7 +304,7 @@ QVariant Remote::ServerProfileModel::data(const QModelIndex &index, const int ro
 QHash<int, QByteArray> Remote::ServerProfileModel::roleNames() const
 {
     static const QHash<int, QByteArray> names {{IdRole, "id"}, {NameRole, "name"},
-        {EndpointRole, "endpoint"}, {DefaultRole, "isDefault"}};
+        {EndpointRole, "endpoint"}, {IdentityHintRole, "identityHint"}, {DefaultRole, "isDefault"}};
     return names;
 }
 
@@ -331,7 +353,7 @@ QList<Remote::ServerProfile> Remote::ServerProfileRepository::profiles() const
     QList<ServerProfile> result = m_profiles;
     for (ServerProfile &profile : result)
     {
-        profile.isDefault = profile.id == m_defaultId;
+        profile.isDefault = !profile.id.isEmpty() && (profile.id == m_defaultId);
         profile.repositoryBaseline.reset();
         profile.repositoryBaseline = std::make_shared<ServerProfile>(profile);
     }
@@ -347,7 +369,7 @@ std::optional<Remote::ServerProfile> Remote::ServerProfileRepository::profile(co
     if (it == m_profiles.cend())
         return std::nullopt;
     ServerProfile result = *it;
-    result.isDefault = result.id == m_defaultId;
+    result.isDefault = !result.id.isEmpty() && (result.id == m_defaultId);
     result.repositoryBaseline.reset();
     result.repositoryBaseline = std::make_shared<ServerProfile>(result);
     return result;
@@ -368,8 +390,12 @@ bool Remote::ServerProfileRepository::saveProfile(ServerProfile &profile, const 
     QList<ServerProfile> updatedProfiles;
     QString newDefaultId;
     QString newRecentId;
-    if (!readProfiles(updatedProfiles, newDefaultId, newRecentId, error))
+    m_loadError.clear();
+    if (!readProfiles(updatedProfiles, newDefaultId, newRecentId, &m_loadError))
+    {
+        setError(error, m_loadError);
         return false;
+    }
 
     const auto original = profile.repositoryBaseline ? std::optional<ServerProfile>(*profile.repositoryBaseline) : this->profile(profile.id);
     const auto it = std::find_if(updatedProfiles.begin(), updatedProfiles.end(), [&profile](const ServerProfile &candidate)
@@ -413,6 +439,8 @@ bool Remote::ServerProfileRepository::saveProfile(ServerProfile &profile, const 
     }
     if (!isValidServerProfile(merged, error))
         return false;
+    merged.configurationError.clear();
+    merged.repositoryValues.clear();
     if (!secret.isEmpty() && !hasSameCredentialIdentity(merged, profile))
     {
         setError(error, QCoreApplication::translate("Remote::ServerProfile",
@@ -631,6 +659,14 @@ QString Remote::ServerProfileRepository::loadError() const
     return m_loadError;
 }
 
+QString Remote::ServerProfileRepository::configurationError() const
+{
+    for (const auto &profile : m_profiles)
+        if (!profile.configurationError.isEmpty())
+            return profile.configurationError;
+    return {};
+}
+
 std::unique_ptr<QLockFile> Remote::ServerProfileRepository::lock(QString *error) const
 {
     if (m_settings->format() != QSettings::IniFormat)
@@ -664,6 +700,15 @@ std::unique_ptr<QLockFile> Remote::ServerProfileRepository::lock(QString *error)
 bool Remote::ServerProfileRepository::readProfiles(QList<ServerProfile> &profiles, QString &defaultId,
     QString &recentId, QString *error) const
 {
+    // A directory in place of the store is not an empty configuration. Check
+    // before QSettings can flush a cached snapshot over the inaccessible path.
+    const QFileInfo source(m_settings->fileName());
+    if (source.exists() && !source.isFile())
+    {
+        setFileError(error, source.filePath(), QCoreApplication::translate("Remote::ServerProfile",
+            "The settings path is not a regular file."));
+        return false;
+    }
     // Flush unrelated pending keys without inheriting the caller's sticky error.
     QSettings current(m_settings->fileName(), m_settings->format());
     if (!syncProfileSettings(current, error))
@@ -678,6 +723,22 @@ bool Remote::ServerProfileRepository::readProfiles(QList<ServerProfile> &profile
         return false;
     settings.beginGroup(m_settings->group());
     settings.beginGroup(QLatin1String(settingsGroup));
+    // QSettings treats a missing or non-numeric array size as zero. That
+    // cannot establish that no profiles exist when entry keys remain on disk.
+    settings.beginGroup(u"Profiles"_s);
+    const QStringList entries = settings.childGroups();
+    bool validSize = true;
+    const qlonglong declaredSize = settings.contains(u"size"_s)
+        ? settings.value(u"size"_s).toLongLong(&validSize) : 0;
+    const bool invalidArray = !validSize || declaredSize < 0 || declaredSize != entries.size()
+        || (!settings.contains(u"size"_s) && !settings.allKeys().isEmpty());
+    settings.endGroup();
+    if (invalidArray)
+    {
+        setError(error, QCoreApplication::translate("Remote::ServerProfile",
+            "The saved connection list is invalid. Check the profile storage before retrying."));
+        return false;
+    }
     const int size = settings.beginReadArray(u"Profiles"_s);
     profiles.clear();
     profiles.reserve(size);
@@ -692,15 +753,23 @@ bool Remote::ServerProfileRepository::readProfiles(QList<ServerProfile> &profile
         const qlonglong port = settings.value(u"Port"_s, 8080).toLongLong(&validPort);
         if (!validPort || (port < 1) || (port > 65535))
         {
-            setError(error, QCoreApplication::translate("Remote::ServerProfile",
-                "Cannot load server profile %1: the port must be a number from 1 to 65535.")
-                .arg(profile.name.isEmpty() ? profile.id : profile.name));
-            return false;
+            // One corrupted entry must not fail the whole store or hide the
+            // healthy profiles beside it.
+            profile.configurationError = QCoreApplication::translate("Remote::ServerProfile",
+                "The saved connection port must be a number from 1 to 65535.");
+            profile.port = 0;
         }
-        profile.port = static_cast<quint16>(port);
+        else
+        {
+            profile.port = static_cast<quint16>(port);
+        }
         profile.https = settings.value(u"Https"_s, false).toBool();
         profile.username = settings.value(u"Username"_s).toString();
-        profile.authentication = authenticationFromKey(settings.value(u"Authentication"_s).toString());
+        const QString authentication = settings.value(u"Authentication"_s).toString();
+        profile.authentication = authenticationFromKey(authentication);
+        if (settings.contains(u"Authentication"_s) && authentication != u"apiKey" && authentication != u"usernamePassword")
+            profile.configurationError = QCoreApplication::translate("Remote::ServerProfile",
+                "The saved authentication method is invalid. Check the saved connection before connecting.");
         profile.credentialReference = settings.value(u"CredentialReference"_s).toString();
         if (profile.credentialReference.isEmpty())
             profile.credentialReference = profile.id;
@@ -710,8 +779,27 @@ bool Remote::ServerProfileRepository::readProfiles(QList<ServerProfile> &profile
         profile.autoReconnect = settings.value(u"AutoReconnect"_s, true).toBool();
         profile.autoConnectOnStartup = settings.value(u"AutoConnectOnStartup"_s, false).toBool();
         profile.credentialRevision = settings.value(u"CredentialRevision"_s).toString();
-        if (!profile.id.isEmpty())
-            profiles.append(profile);
+        if (profile.id.trimmed().isEmpty() || profile.id != profile.id.trimmed()
+            || profile.id.contains(QChar::LineFeed) || profile.id.contains(QChar::CarriageReturn)
+            || profile.id.contains(QChar::Null))
+            profile.configurationError = QCoreApplication::translate("Remote::ServerProfile",
+                "The saved connection has no valid identity and cannot be used until it is repaired.");
+        QString validationError;
+        if (!isValidServerProfile(profile, &validationError) && profile.configurationError.isEmpty())
+            profile.configurationError = validationError;
+        for (const auto &key : settings.allKeys())
+            profile.repositoryValues.insert(key, settings.value(key));
+        profiles.append(profile);
+    }
+    // 重复身份的所有条目都不可连接，不能由读取顺序替用户选择端点。
+    for (auto &profile : profiles)
+    {
+        if (!profile.id.isEmpty() && std::count_if(profiles.cbegin(), profiles.cend(),
+            [&profile](const ServerProfile &other) { return other.id == profile.id; }) > 1)
+            profile.configurationError = QCoreApplication::translate("Remote::ServerProfile",
+                "The saved connection identity is duplicated. Check the saved profiles before connecting.");
+        if (profile.configurationError.isEmpty())
+            profile.repositoryValues.clear();
     }
     settings.endArray();
     defaultId = settings.value(u"DefaultProfileId"_s).toString();
@@ -763,6 +851,15 @@ bool Remote::ServerProfileRepository::writeProfiles(const QList<ServerProfile> &
     {
         const ServerProfile &profile = profiles.at(index);
         settings.setArrayIndex(static_cast<int>(index));
+        if (!profile.configurationError.isEmpty())
+        {
+            // Reading never repairs a damaged entry, including an invalid raw
+            // port or absent ID. Unrelated successful connections may save the
+            // recent ID but must keep these original keys and values intact.
+            for (auto it = profile.repositoryValues.cbegin(); it != profile.repositoryValues.cend(); ++it)
+                settings.setValue(it.key(), it.value());
+            continue;
+        }
         settings.setValue(u"Id"_s, profile.id);
         settings.setValue(u"Name"_s, profile.name);
         settings.setValue(u"Host"_s, profile.host);

@@ -1,8 +1,20 @@
 {
   "project": "Qbitra",
   "version": "@QBITRA_VERSION@",
-  "upstreamBaseline": "9213075dd5f7b352208361c6a84c1c115efc898e",
+  "upstreamBaseline": "@QBITRA_IMPORT_COMMIT@",
   "sourceRevision": "@QBITRA_SOURCE_REVISION@",
   "sourceDirty": "@QBITRA_SOURCE_DIRTY@",
-  "configuredAtUtc": "@QBITRA_CONFIGURED_AT@"
+  "configuredAtUtc": "@QBITRA_CONFIGURED_AT@",
+  "historicalImport": {
+    "version": "@QBITRA_IMPORT_VERSION@",
+    "commit": "@QBITRA_IMPORT_COMMIT@"
+  },
+  "stableUpstreamReference": {
+    "repository": "@QBITRA_UPSTREAM_REPOSITORY@",
+    "version": "@QBITRA_REFERENCE_VERSION@",
+    "tag": "@QBITRA_REFERENCE_TAG@",
+    "tagObject": "@QBITRA_REFERENCE_TAG_OBJECT@",
+    "commit": "@QBITRA_REFERENCE_COMMIT@",
+    "webapiVersion": "@QBITRA_REFERENCE_WEBAPI@"
+  }
 }

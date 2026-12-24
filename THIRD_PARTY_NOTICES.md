@@ -2,8 +2,18 @@
 
 Qbitra includes third-party code, libraries, translations and artwork. Each
 component retains its own copyright, license and applicable notices. This index
-summarizes the recorded versions, sources and modifications; the linked original
-notices and license texts provide the full terms.
+provides supporting source and notice links; the linked original notices and
+license texts provide the full terms. It is a Qbitra-authored index, not an
+original third-party notice or a replacement for the release SBOM.
+
+[Qbitra.spdx.json](Qbitra.spdx.json) is the component-level SPDX 2.3 release SBOM
+and the About window's source for component, version, source and license facts.
+It preserves upstream alternatives in `licenseDeclared` and the actual release
+selection in `licenseConcluded`. The selected SPDX expressions are displayed
+unchanged; localized UI explanations are informal, not legal texts. Original
+English license texts and attribution records remain authoritative. The SBOM
+must be embedded and included unchanged in the source archive and at the
+Windows portable-package root.
 
 Qbitra-authored code is GPL-3.0-or-later. The current application distribution
 uses GNU GPL version 3 because it includes GPL-3.0-only Qt translations. This

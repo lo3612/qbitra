@@ -382,24 +382,74 @@ QString Remote::UIThemeManager::defaultThemeDirectory() const
     return QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + u"/themes/default"_s;
 }
 
+namespace
+{
+    QHash<QString, QIcon> draftIcons(const QHash<QString, Remote::DefaultThemeIcon> &icons)
+    {
+        QHash<QString, QIcon> result;
+        for (auto it = icons.cbegin(); it != icons.cend(); ++it)
+        {
+            QPixmap pixmap;
+            pixmap.loadFromData(it.value().bytes, it.value().format.constData());
+            result.insert(it.key(), QIcon(pixmap));
+        }
+        return result;
+    }
+}
+
+bool Remote::UIThemeManager::loadDefaultThemeDraft(DefaultThemeDraft *draft, QString *error) const
+{
+    DefaultThemeDraft candidate;
+    if (!DefaultThemeStore(defaultThemeDirectory()).load(&candidate, error))
+        return false;
+    m_defaultSnapshot = candidate.baselineSnapshot;
+    *draft = std::move(candidate);
+    return true;
+}
+
+Remote::DefaultThemeSnapshot Remote::UIThemeManager::defaultThemeSnapshot() const
+{
+    return m_defaultSnapshot;
+}
+
+std::unique_ptr<Remote::DefaultThemeTransaction> Remote::UIThemeManager::prepareDefaultTheme(
+    const DefaultThemeDraft &draft, const DefaultThemeSnapshot &baseline, QString *error)
+{
+    return DefaultThemeStore(defaultThemeDirectory()).prepare(draft, baseline, error);
+}
+
+bool Remote::UIThemeManager::commitDefaultTheme(DefaultThemeTransaction &transaction, QString *error)
+{
+    // Materialize caches before touching formal storage. Failed commits never publish them.
+    const auto &draft = transaction.draft();
+    auto lightIcons = draftIcons(draft.lightIcons);
+    auto darkIcons = draftIcons(draft.darkIcons);
+    if (!transaction.commit(error))
+        return false;
+    m_defaultLightColors = draft.lightColors;
+    m_defaultDarkColors = draft.darkColors;
+    m_defaultLightIcons = std::move(lightIcons);
+    m_defaultDarkIcons = std::move(darkIcons);
+    m_defaultSnapshot = draft.baselineSnapshot;
+    emit themeChanged();
+    return true;
+}
+
 void Remote::UIThemeManager::loadDefaultTheme()
 {
-    m_defaultLightColors.clear();
-    m_defaultDarkColors.clear();
-    const QString configPath = defaultThemeDirectory() + u"/config.json"_s;
-    if (!QFileInfo::exists(configPath))
-        return;
+    DefaultThemeDraft candidate;
     QString error;
-    const QJsonObject config = readJsonObject(configPath, &error);
-    if (!error.isEmpty())
+    if (!loadDefaultThemeDraft(&candidate, &error))
     {
         qWarning() << "Could not read default UI theme configuration" << error;
         return;
     }
-    const QHash<QString, QColor> light = colorsFromJson(config.value(KEY_COLORS_LIGHT).toObject());
-    const QHash<QString, QColor> dark = colorsFromJson(config.value(KEY_COLORS_DARK).toObject());
-    m_defaultLightColors = light;
-    m_defaultDarkColors = dark;
+    auto lightIcons = draftIcons(candidate.lightIcons);
+    auto darkIcons = draftIcons(candidate.darkIcons);
+    m_defaultLightColors = std::move(candidate.lightColors);
+    m_defaultDarkColors = std::move(candidate.darkColors);
+    m_defaultLightIcons = std::move(lightIcons);
+    m_defaultDarkIcons = std::move(darkIcons);
 }
 
 QColor Remote::UIThemeManager::defaultThemeColor(const QString &id, const ThemeColorMode mode) const
@@ -474,7 +524,9 @@ QIcon Remote::UIThemeManager::icon(const QString &id) const
         if (!path.isEmpty())
             return QIcon(path);
     }
-    return QIcon(defaultThemeIconPath(id, mode));
+    const auto &icons = (mode == ThemeColorMode::Dark) ? m_defaultDarkIcons : m_defaultLightIcons;
+    const auto it = icons.constFind(id);
+    return (it != icons.cend()) ? it.value() : QIcon(builtinThemeIconPath(id, mode));
 }
 
 void Remote::UIThemeManager::applyStyleSheet()
@@ -517,130 +569,28 @@ bool Remote::UIThemeManager::storeDefaultTheme(const QHash<QString, QColor> &lig
     const QHash<QString, QColor> &darkColors, const QHash<QString, QString> &lightIcons,
     const QHash<QString, QString> &darkIcons, QString *error)
 {
-    const QString root = defaultThemeDirectory();
-    if (!QDir().mkpath(root))
-    {
-        if (error)
-            *error = tr("Could not create the default theme folder.");
+    DefaultThemeDraft draft;
+    if (!loadDefaultThemeDraft(&draft, error))
         return false;
-    }
-
-    QJsonObject config;
-    const QString configPath = root + u"/config.json"_s;
-    if (QFileInfo::exists(configPath))
+    draft.lightColors = lightColors;
+    draft.darkColors = darkColors;
+    draft.lightIcons.clear();
+    draft.darkIcons.clear();
+    const auto freeze = [error](const QHash<QString, QString> &paths, QHash<QString, DefaultThemeIcon> &icons)
     {
-        QString readError;
-        config = readJsonObject(configPath, &readError);
-        if (!readError.isEmpty())
+        for (auto it = paths.cbegin(); it != paths.cend(); ++it)
         {
-            if (error)
-                *error = readError;
-            return false;
-        }
-    }
-    config.insert(u"version"_s, 2);
-    const auto toObject = [](const QHash<QString, QColor> &values)
-    {
-        QJsonObject result;
-        for (auto it = values.cbegin(); it != values.cend(); ++it)
-        {
-            if (it.value().isValid())
-                result.insert(it.key(), it.value().name(QColor::HexArgb));
-        }
-        return result;
-    };
-    const QJsonObject light = toObject(lightColors);
-    const QJsonObject dark = toObject(darkColors);
-    if (light.isEmpty())
-        config.remove(KEY_COLORS_LIGHT);
-    else
-        config.insert(KEY_COLORS_LIGHT, light);
-    if (dark.isEmpty())
-        config.remove(KEY_COLORS_DARK);
-    else
-        config.insert(KEY_COLORS_DARK, dark);
-
-    const QByteArray configData = QJsonDocument(config).toJson();
-    QSaveFile configFile(configPath);
-    if (!configFile.open(QIODevice::WriteOnly)
-        || (configFile.write(configData) != configData.size())
-        || !configFile.commit())
-    {
-        if (error)
-            *error = configFile.errorString();
-        return false;
-    }
-
-    const auto writeIcons = [this, &root, error](const QHash<QString, QString> &icons, const ThemeColorMode mode)
-    {
-        const QString directory = root + ((mode == ThemeColorMode::Light) ? u"/icons/light"_s : u"/icons/dark"_s);
-        if (!QDir().mkpath(directory))
-        {
-            if (error)
-                *error = tr("Could not create the theme icon folder.");
-            return false;
-        }
-        for (const QString &id : defaultUIThemeIcons())
-        {
-            const QString iconName = id;
-            const auto it = icons.constFind(iconName);
-            if (it == icons.cend())
-            {
-                for (const QString &suffix : {u"svg"_s, u"png"_s})
-                {
-                    const QString stalePath = directory + u'/' + iconName + u'.' + suffix;
-                    if (QFileInfo::exists(stalePath) && !QFile::remove(stalePath))
-                    {
-                        if (error)
-                            *error = tr("Could not remove customized icon: %1").arg(stalePath);
-                        return false;
-                    }
-                }
-                continue;
-            }
-
-            QFile source(it.value());
-            if (!source.open(QIODevice::ReadOnly))
-            {
-                if (error)
-                    *error = tr("Could not read icon file: %1").arg(it.value());
+            DefaultThemeIcon icon;
+            if (!DefaultThemeStore::readIcon(it.value(), &icon, error))
                 return false;
-            }
-            const QByteArray content = source.readAll();
-            const QString suffix = QFileInfo(it.value()).suffix().toLower();
-            if ((suffix != u"svg") && (suffix != u"png"))
-            {
-                if (error)
-                    *error = tr("UI theme icons must be SVG or PNG files.");
-                return false;
-            }
-            for (const QString &oldSuffix : {u"svg"_s, u"png"_s})
-            {
-                const QString oldPath = directory + u'/' + it.key() + u'.' + oldSuffix;
-                if ((oldSuffix != suffix) && QFileInfo::exists(oldPath) && !QFile::remove(oldPath))
-                {
-                    if (error)
-                        *error = tr("Could not replace icon file: %1").arg(oldPath);
-                    return false;
-                }
-            }
-            const QString targetPath = directory + u'/' + iconName + u'.' + suffix;
-            QSaveFile target(targetPath);
-            if (!target.open(QIODevice::WriteOnly) || (target.write(content) != content.size()) || !target.commit())
-            {
-                if (error)
-                    *error = target.errorString();
-                return false;
-            }
+            icons.insert(it.key(), std::move(icon));
         }
         return true;
     };
-    if (!writeIcons(lightIcons, ThemeColorMode::Light) || !writeIcons(darkIcons, ThemeColorMode::Dark))
+    if (!freeze(lightIcons, draft.lightIcons) || !freeze(darkIcons, draft.darkIcons))
         return false;
-
-    loadDefaultTheme();
-    emit themeChanged();
-    return true;
+    auto transaction = prepareDefaultTheme(draft, draft.baselineSnapshot, error);
+    return transaction && commitDefaultTheme(*transaction, error);
 }
 
 void Remote::UIThemeManager::apply()

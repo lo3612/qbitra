@@ -12,10 +12,18 @@
 #include <QStringView>
 
 class QCoreApplication;
+class QObject;
 class QTranslator;
 
 namespace Remote
 {
+    // Number/date formatting follows the OS locale unless the user selects the
+    // current UI language as the formatting locale. Widgets are kept in sync so
+    // input controls use the same locale as the formatted text.
+    QLocale numberDateLocale();
+    void setNumberDateFormatMode(QStringView mode);
+    void setNumberDateInterfaceLanguage(QStringView languageKey);
+
     // Own this object for the application lifetime, after QCoreApplication is created.
     // Install before constructing windows; a saved language change applies on restart.
     class Localization final
@@ -33,12 +41,15 @@ namespace Remote
         explicit Localization(QCoreApplication &application);
         ~Localization();
 
-        // Failure preserves the installed language. Number/date formatting is unaffected.
+        // Failure preserves the installed language and number/date format mode.
         bool install(Language requested, const QLocale &systemLocale = QLocale::system());
         bool installSavedLanguage(QStringView key, const QLocale &systemLocale = QLocale::system());
         // Use the key accessor to identify installed packs outside the legacy enum.
         Language effectiveLanguage() const;
         QString effectiveLanguageKey() const;
+        // Key of the catalog installed in this process. Unlike the saved setting,
+        // this never reports a language selection that still requires a restart.
+        static QString currentLanguageKey();
 
         static QStringList installedLanguageKeys();
         static QString savedLanguageKey(QStringView key);
@@ -50,6 +61,7 @@ namespace Remote
         bool installLanguageKey(const QString &key);
 
         QCoreApplication &m_application;
+        std::unique_ptr<QObject> m_localeFilter;
         std::unique_ptr<QTranslator> m_qtTranslator;
         std::unique_ptr<QTranslator> m_clientTranslator;
         QString m_effectiveLanguageKey = QStringLiteral("en");

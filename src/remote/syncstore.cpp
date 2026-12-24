@@ -93,6 +93,17 @@ bool Remote::SyncStore::hasTrackerMap() const
 
 bool Remote::SyncStore::apply(const QJsonObject &response)
 {
+    if (response.contains(u"labels"_s) || response.contains(u"labels_removed"_s))
+    {
+        QJsonObject normalized = response;
+        if (!normalized.contains(u"categories"_s) && normalized.contains(u"labels"_s))
+            normalized.insert(u"categories"_s, normalized.value(u"labels"_s));
+        if (!normalized.contains(u"categories_removed"_s) && normalized.contains(u"labels_removed"_s))
+            normalized.insert(u"categories_removed"_s, normalized.value(u"labels_removed"_s));
+        normalized.remove(u"labels"_s);
+        normalized.remove(u"labels_removed"_s);
+        return apply(normalized);
+    }
     const QJsonValue rid = response.value(u"rid"_s);
     const int responseId = rid.toInt(-1);
     if (!rid.isDouble() || (responseId < 0) || (rid.toDouble() != responseId))
@@ -173,7 +184,10 @@ bool Remote::SyncStore::apply(const QJsonObject &response)
     QStringList updated;
     for (auto it = incoming.begin(); it != incoming.end(); ++it)
     {
-        merge(m_torrents[it.key()], it.value().toObject());
+        QJsonObject torrent = it.value().toObject();
+        if (!torrent.contains(u"category"_s) && torrent.value(u"label"_s).isString())
+            torrent.insert(u"category"_s, torrent.take(u"label"_s));
+        merge(m_torrents[it.key()], torrent);
         updated.append(it.key());
     }
     QSet<QString> removedTorrents;

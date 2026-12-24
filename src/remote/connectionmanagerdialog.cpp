@@ -5,13 +5,15 @@
 
 #include "connectionmanagerdialog.h"
 
+#include <algorithm>
+#include <utility>
+
 #include <QCheckBox>
 #include <QAction>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QMenu>
 #include <QTimer>
-#include <algorithm>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -19,26 +21,53 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QItemSelectionModel>
+#include <QKeyEvent>
 #include <QListView>
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QProgressBar>
-#include <QProgressDialog>
+#include <QScopeGuard>
 #include <QScreen>
 #include <QScrollArea>
 #include <QShowEvent>
+#include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStringList>
 #include <QUrl>
 #include <QVBoxLayout>
 
 #include "serverprofiledelegate.h"
+#include "uitememanager.h"
 
 using namespace Qt::Literals::StringLiterals;
 
 namespace
 {
+    bool isEnterKey(const QKeyEvent *event)
+    {
+        return event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter;
+    }
+
+    bool hasSameProfileIdentity(const Remote::ServerProfile &first, const Remote::ServerProfile &second)
+    {
+        return first.id == second.id && Remote::hasSameCredentialIdentity(first, second);
+    }
+
+    bool hasSameCredentialConfiguration(const Remote::ServerProfile &first, const Remote::ServerProfile &second)
+    {
+        return hasSameProfileIdentity(first, second) && first.credentialRevision == second.credentialRevision
+            && first.credentialReference == second.credentialReference && first.rememberCredentials == second.rememberCredentials;
+    }
+
+    bool profileMatchesFilter(const Remote::ServerProfile &profile, const QString &filter)
+    {
+        const QString text = profile.configurationError.isEmpty()
+        ? profile.name + u' ' + Remote::serverProfileEndpoint(profile)
+        : profile.configurationError;
+        return text.contains(filter, Qt::CaseInsensitive);
+    }
+
     class ProfileEditor final : public QDialog
     {
     public:
@@ -364,6 +393,16 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
     setWindowTitle(tr("Qbitra — Remote connections"));
     setObjectName(u"connectionManagerDialog"_s);
     auto *layout = new QVBoxLayout(this);
+    auto *actions = new QHBoxLayout;
+    m_add = new QPushButton(tr("Add…"), this);
+    m_add->setObjectName(u"addServerProfileButton"_s);
+    setThemedIcon(m_add, u"list-add"_s);
+    m_more = new QPushButton(tr("More actions"), this);
+    actions->addWidget(m_add);
+    actions->addWidget(m_more);
+    actions->addStretch();
+    layout->addLayout(actions);
+
     auto *serversLabel = new QLabel(tr("Saved connections:"), this);
     layout->addWidget(serversLabel);
     auto *filterRow = new QHBoxLayout;
@@ -376,58 +415,76 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
     filterRow->addWidget(m_filter, 1);
     filterRow->addWidget(m_sort);
     layout->addLayout(filterRow);
-    auto *connections = new QHBoxLayout;
-    auto *serverArea = new QVBoxLayout;
     m_servers = new QListView(this);
     m_servers->setObjectName(u"serverProfilesList"_s);
     m_servers->setModel(m_model);
     m_servers->setItemDelegate(new ServerProfileDelegate(m_servers));
     m_servers->setSelectionMode(QAbstractItemView::SingleSelection);
     m_servers->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_servers->setResizeMode(QListView::Adjust);
+    m_servers->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_servers->setMinimumHeight(6 * fontMetrics().lineSpacing());
     m_servers->setAccessibleName(tr("Saved connections"));
+    m_servers->installEventFilter(this);
     serversLabel->setBuddy(m_servers);
-    serverArea->addWidget(m_servers);
-    m_emptyState = new QLabel(tr("No saved connections yet.\nChoose Add to set up your qBittorrent WebAPI server."), this);
+    layout->addWidget(m_servers, 1);
+    m_emptyState = new QLabel(this);
     m_emptyState->setObjectName(u"connectionManagerEmptyState"_s);
     m_emptyState->setTextFormat(Qt::PlainText);
     m_emptyState->setAlignment(Qt::AlignCenter);
     m_emptyState->setWordWrap(true);
     m_emptyState->setMinimumHeight(6 * fontMetrics().lineSpacing());
-    serverArea->addWidget(m_emptyState);
-    connections->addLayout(serverArea, 1);
-    auto *actions = new QVBoxLayout;
-    m_add = new QPushButton(tr("Add…"), this); m_add->setObjectName(u"addServerProfileButton"_s);
-    actions->addWidget(m_add);
-    auto *menu = new QMenu(m_servers);
+    layout->addWidget(m_emptyState, 1);
+
+    auto *menu = new QMenu(m_more);
     menu->setObjectName(u"serverProfileContextMenu"_s);
     m_edit = menu->addAction(tr("Edit…")); m_edit->setObjectName(u"editServerProfileAction"_s);
     m_default = menu->addAction(tr("Make default")); m_default->setObjectName(u"makeDefaultServerProfileAction"_s);
     m_remove = menu->addAction(tr("Delete")); m_remove->setObjectName(u"deleteServerProfileAction"_s);
+    setThemedIcon(m_edit, u"edit-rename"_s);
+    setThemedIcon(m_remove, u"list-remove"_s);
+    m_more->setMenu(menu);
     m_servers->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(m_servers, &QWidget::customContextMenuRequested, this, [this, menu](const QPoint &point)
     {
         const auto index = m_servers->indexAt(point);
-        if (!index.isValid())
+        if (!m_servers->isEnabled() || !index.isValid() || m_servers->isRowHidden(index.row()))
             return;
-        m_servers->setCurrentIndex(index);
-        menu->exec(m_servers->viewport()->mapToGlobal(point));
+        m_servers->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect);
+        menu->popup(m_servers->viewport()->mapToGlobal(point));
     });
-    actions->addStretch();
-    connections->addLayout(actions);
-    layout->addLayout(connections, 1);
+
     m_summary = new QLabel(this);
     m_summary->setObjectName(u"connectionManagerSummary"_s);
     m_summary->setTextFormat(Qt::PlainText);
+    m_summary->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     m_summary->setWordWrap(true);
-    m_summary->setMinimumHeight(2 * fontMetrics().lineSpacing());
     layout->addWidget(m_summary);
     m_status = new QLabel(this);
     m_status->setObjectName(u"connectionManagerStatus"_s);
     m_status->setTextFormat(Qt::PlainText);
+    m_status->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     m_status->setWordWrap(true);
-    m_status->setMinimumHeight(2 * fontMetrics().lineSpacing());
     layout->addWidget(m_status);
+
+    m_certificateDetailsButton = new QPushButton(tr("Show certificate details"), this);
+    m_certificateDetailsButton->setCheckable(true);
+    layout->addWidget(m_certificateDetailsButton, 0, Qt::AlignLeft);
+    m_certificateDetails = new QPlainTextEdit(this);
+    m_certificateDetails->setAccessibleName(tr("Certificate error details"));
+    m_certificateDetails->setReadOnly(true);
+    m_certificateDetails->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+    m_certificateDetails->setTabChangesFocus(true);
+    m_certificateDetails->setFixedHeight((4 * m_certificateDetails->fontMetrics().lineSpacing())
+        + (2 * m_certificateDetails->frameWidth()));
+    m_certificateDetails->hide();
+    layout->addWidget(m_certificateDetails);
+    connect(m_certificateDetailsButton, &QPushButton::toggled, this, [this](const bool expanded)
+    {
+        m_certificateDetailsButton->setText(expanded ? tr("Hide certificate details") : tr("Show certificate details"));
+        m_certificateDetails->setVisible(expanded);
+    });
+
     m_connectionProgressBar = new QProgressBar(this);
     m_connectionProgressBar->setObjectName(u"connectionManagerProgress"_s);
     m_connectionProgressBar->setRange(0, 0);
@@ -436,74 +493,78 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
     layout->addWidget(m_connectionProgressBar);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this); buttons->setObjectName(u"connectionManagerButtons"_s);
     m_connect = buttons->addButton(tr("Connect"), QDialogButtonBox::AcceptRole); m_connect->setObjectName(u"connectServerProfileButton"_s);
+    m_retryRead = buttons->addButton(tr("Retry reading"), QDialogButtonBox::ActionRole);
     layout->addWidget(buttons);
-    for (auto *button : {m_add, buttons->button(QDialogButtonBox::Close)})
-        button->setAutoDefault(false);
-    setTabOrder(m_servers, m_add);
-    setTabOrder(m_add, m_connect);
-    setTabOrder(m_connect, buttons->button(QDialogButtonBox::Close));
+    connect(m_retryRead, &QPushButton::clicked, this, [this]
+    {
+        if (reloadProfiles())
+        {
+            if (m_servers->isVisible())
+                m_servers->setFocus();
+            else if (m_filter->isVisible())
+                m_filter->setFocus();
+            else
+                m_add->setFocus();
+        }
+    });
     connect(m_add, &QPushButton::clicked, this, &ConnectionManagerDialog::addProfile);
     connect(m_edit, &QAction::triggered, this, &ConnectionManagerDialog::editProfile);
     connect(m_remove, &QAction::triggered, this, &ConnectionManagerDialog::removeProfile);
     connect(m_default, &QAction::triggered, this, &ConnectionManagerDialog::setDefaultProfile);
     connect(m_connect, &QPushButton::clicked, this, [this]
     {
-        if (m_waitingForSync)
+        if (m_attempt)
         {
+            const auto profile = m_attempt->profile;
             disconnectProfile();
-            m_connectionStatus = tr("Connection canceled.");
+            m_feedback = ConnectionFeedback {profile, tr("Connection canceled."), {}};
             refreshStatus();
+            if (m_servers->isEnabled())
+                m_servers->setFocus();
         }
+        else if (m_connection->attemptingConnection()
+            || (!m_attempt && m_connection->synchronizingData()))
+            disconnectProfile();
         else
-            connectProfile();
+        {
+            const auto *profile = selectedProfile();
+            const bool reauthenticate = profile && m_reauthenticationErrors.contains(profile->id);
+            connectProfile(reauthenticate);
+        }
     });
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    connect(m_servers->selectionModel(), &QItemSelectionModel::currentChanged, this, [this] { updateSelection(); });
-    connect(m_connection, &Connection::stateChanged, this, &ConnectionManagerDialog::updateConnectionState); connect(m_connection, &Connection::synchronized, this, &ConnectionManagerDialog::onSynchronized);
+    connect(m_servers->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this] { updateSelection(); });
+    connect(m_connection, &Connection::stateChanged, this, &ConnectionManagerDialog::updateConnectionState);
+    connect(m_connection, &Connection::runtimeStateChanged, this, &ConnectionManagerDialog::updateSelection);
+    connect(m_connection, &Connection::initialSyncStarted, this, [this]
+    {
+        if (m_connection->currentNotification() && m_attempt)
+        {
+            m_attempt->status = tr("Synchronizing…");
+            refreshStatus();
+        }
+    });
+    connect(m_connection, &Connection::synchronized, this, &ConnectionManagerDialog::onSynchronized);
     connect(m_connection, &Connection::sessionReset, this, [this]
     {
+        if (!m_connection->currentNotification())
+            return;
         m_activeProfileId.clear();
         m_activeProfile.reset();
         m_profileRequiringReconnect.clear();
         updateSelection();
     });
-    connect(m_servers, &QListView::activated, this, [this](const QModelIndex &index)
+    connect(m_servers, &QListView::doubleClicked, this, [this](const QModelIndex &index)
     {
-        m_servers->setCurrentIndex(index);
+        if (m_attempt || !index.isValid() || m_servers->isRowHidden(index.row()))
+            return;
+        m_servers->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect);
         connectProfile();
     });
-    connect(m_connection, &Connection::errorOccurred, this, [this](const Connection::Failure failure, const QString &message)
-    {
-        const bool switching = m_connectionProgress && m_waitingForSync;
-        if (m_connection->state() == Connection::State::Reconnecting)
-            m_connectionStatus = message;
-        else
-        {
-            QString visibleMessage = message;
-            if (failure == Connection::Failure::InvalidCredentials)
-            {
-                QString credentialError;
-                const auto &profile = m_connectingProfile ? m_connectingProfile : m_activeProfile;
-                if (profile && !discardAuthenticationCredential(*profile, credentialError))
-                    visibleMessage += u" "_s + credentialError;
-            }
-            m_enteredCredential.reset();
-            m_waitingForSync = false;
-            m_connectingProfileId.clear();
-            m_connectingProfile.reset();
-            updateSelection();
-            m_connectionStatus = visibleMessage;
-        }
-        refreshStatus();
-        if (switching && !m_waitingForSync)
-        {
-            showError(m_connectionStatus);
-            m_connectionProgress->reject();
-        }
-    });
+    connect(m_connection, &Connection::errorOccurred, this, &ConnectionManagerDialog::onConnectionError);
     connect(this, &QDialog::rejected, this, [this]
     {
-        if (m_waitingForSync)
+        if (m_attempt && !m_attempt->inlineAttempt)
             disconnectProfile();
     });
     QString startupProfile = m_repository.recentProfileId();
@@ -522,16 +583,44 @@ Remote::ConnectionManagerDialog::ConnectionManagerDialog(Connection *connection,
         reloadProfiles(profile ? profile->id : QString());
     });
     updateConnectionState(m_connection->state());
-    if (m_model->rowCount() == 0)
+    if (m_retryRead->isEnabled())
+        m_retryRead->setFocus();
+    else if (m_model->rowCount() == 0)
         m_add->setFocus();
     else
         m_servers->setFocus();
-    const QRect available = screen()->availableGeometry();
-    resize(qMin(720, available.width() * 9 / 10), qMin(460, available.height() * 9 / 10));
+    resize(sizeHint().boundedTo(screen()->availableGeometry().size() * 0.9));
+}
+
+bool Remote::ConnectionManagerDialog::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == m_servers && event->type() == QEvent::KeyPress)
+    {
+        const auto *key = static_cast<QKeyEvent *>(event);
+        if (isEnterKey(key))
+        {
+            if (!key->isAutoRepeat())
+                connectProfile();
+            return true;
+        }
+    }
+    return QDialog::eventFilter(watched, event);
+}
+
+void Remote::ConnectionManagerDialog::keyPressEvent(QKeyEvent *event)
+{
+    // Buttons handle Enter themselves. Do not submit the default button when
+    // a browse control (such as the filter) leaves the key unhandled.
+    if (isEnterKey(event))
+        event->accept();
+    else
+        QDialog::keyPressEvent(event);
 }
 
 void Remote::ConnectionManagerDialog::showEvent(QShowEvent *event)
 {
+    if (m_feedback && !m_feedback->certificateDetails.isEmpty())
+        m_feedback.reset();
     const QString id = selectedProfile() ? selectedProfile()->id : QString();
     reloadProfiles(id);
     QDialog::showEvent(event);
@@ -544,23 +633,46 @@ void Remote::ConnectionManagerDialog::showEvent(QShowEvent *event)
         return;
     QTimer::singleShot(0, this, [this, defaultId]
     {
-        if (!isVisible() || m_waitingForSync || !reloadProfiles(defaultId))
+        if (!isVisible() || m_attempt || !reloadProfiles(defaultId))
             return;
         if (selectedProfile() && (selectedProfile()->id == defaultId))
             connectProfile();
     });
 }
 
-bool Remote::ConnectionManagerDialog::reloadProfiles(QString preferredId)
+bool Remote::ConnectionManagerDialog::reloadProfiles(QString preferredId, const bool revealPreferred)
 {
     const auto previousProfiles = m_repository.profiles();
-    QString error;
-    if (!m_repository.reload(&error))
+    const bool recovering = !m_repository.loadError().isEmpty();
+    if (!m_repository.reload())
     {
-        m_model->setProfiles({});
-        updateSelection();
-        showError(error);
+        m_connection->updateProfileAvailability(std::nullopt, m_repository.loadError());
+        showProfileLoadError();
         return false;
+    }
+    if (!m_connection->runtimeState().targetProfileId.isEmpty()
+        && !m_repository.profile(m_connection->runtimeState().targetProfileId))
+        m_connection->clearTargetProfile();
+    m_connection->updateProfileAvailability(!m_repository.profiles().isEmpty(), {}, m_repository.configurationError());
+    // Publish only valid names obtained from a successful repository read.
+    // Drafts, canceled edits, failed saves and damaged profiles never reach
+    // the shared presentation of an otherwise usable session.
+    for (const auto &profile : m_repository.profiles())
+        if (profile.configurationError.isEmpty())
+            m_connection->updateProfileDisplayName(profile.id, profile.name);
+    if (recovering && preferredId.isEmpty())
+        preferredId = m_repository.recentProfileId();
+    // Compare to the actual rejection snapshot; a write may already have updated the repository cache.
+    m_reauthenticationErrors.removeIf([this](const QHash<QString, CredentialRejection>::iterator &entry)
+    {
+        const auto current = m_repository.profile(entry.key());
+        return !current || !hasSameCredentialConfiguration(entry.value().profile, *current);
+    });
+    if (m_feedback)
+    {
+        const auto current = m_repository.profile(m_feedback->profile.id);
+        if (!current || !hasSameProfileIdentity(m_feedback->profile, *current))
+            m_feedback.reset();
     }
     for (const auto &previous : previousProfiles)
     {
@@ -570,15 +682,16 @@ bool Remote::ConnectionManagerDialog::reloadProfiles(QString preferredId)
         if (identityChanged)
         {
             m_sessionCredentials.remove(previous.id);
-            if (m_connectingProfileId == previous.id)
+            if (m_attempt && m_attempt->profile.id == previous.id
+                && m_connection->state() != Connection::State::Connected)
                 disconnectProfile();
         }
         if (m_activeProfileId == previous.id)
         {
-            if (!current)
-                disconnectProfile();
-            else if (identityChanged || previous.autoReconnect != current->autoReconnect
-                || previous.rememberCredentials != current->rememberCredentials)
+            // Local profile removal only invalidates the next target. The
+            // current server session remains usable until explicitly ended.
+            if (current && (identityChanged || previous.autoReconnect != current->autoReconnect
+                || previous.rememberCredentials != current->rememberCredentials))
                 m_profileRequiringReconnect = previous.id;
         }
     }
@@ -596,24 +709,56 @@ bool Remote::ConnectionManagerDialog::reloadProfiles(QString preferredId)
     {
         if (m_model->profileAt(row)->isDefault)
             selectedRow = row;
-        if (m_model->profileAt(row)->id == preferredId)
+        if (!preferredId.isEmpty() && m_model->profileAt(row)->id == preferredId)
         {
             selectedRow = row;
             break;
         }
     }
+    const auto *target = m_model->profileAt(selectedRow);
+    if (profiles.size() <= 1 || (revealPreferred && target && target->id == preferredId
+        && !profileMatchesFilter(*target, m_filter->text())))
+    {
+        // Clear a filter that the user cannot see, or one hiding an explicit connection target.
+        const QSignalBlocker blocker(m_filter);
+        m_filter->clear();
+    }
     m_servers->setCurrentIndex(m_model->index(selectedRow));
-    updateSelection();
-    m_filter->setVisible(profiles.size() > 1);
-    m_sort->setVisible(profiles.size() > 1);
     filterProfiles();
     return true;
 }
 
+void Remote::ConnectionManagerDialog::showProfileLoadError()
+{
+    m_connection->updateProfileAvailability(std::nullopt, m_repository.loadError());
+    m_feedback.reset();
+    m_operationStatus.clear();
+    m_model->setProfiles({});
+    updateSelection();
+    if (m_retryRead->isVisible() && m_retryRead->isEnabled())
+        m_retryRead->setFocus();
+}
+
+bool Remote::ConnectionManagerDialog::saveEditedProfile(ServerProfile &profile)
+{
+    QString error;
+    if (m_repository.saveProfile(profile, {}, &error))
+    {
+        // The save is committed now, even if a later reload cannot be read.
+        m_connection->updateProfileDisplayName(profile.id, profile.name);
+        return true;
+    }
+    if (m_repository.loadError().isEmpty())
+        showError(error);
+    else
+        showProfileLoadError();
+    return false;
+}
+
 void Remote::ConnectionManagerDialog::selectProfile(const QString &id)
 {
-    m_filter->clear();
-    if (!reloadProfiles(id))
+    if (m_attempt || m_connection->runtimeState().preparingProfile || m_connection->attemptingConnection()
+        || !reloadProfiles(id, true))
         return;
     if (!selectedProfile() || selectedProfile()->id != id)
         return;
@@ -624,61 +769,22 @@ void Remote::ConnectionManagerDialog::selectProfile(const QString &id)
     });
 }
 
-int Remote::ConnectionManagerDialog::execProfile(const QString &id, QWidget *parent)
+void Remote::ConnectionManagerDialog::startInlineProfile(const QString &id, QWidget *parent)
 {
-    if (isVisible() || m_connectionProgress || m_waitingForSync)
-        return QDialog::Rejected;
-
-    QProgressDialog progress(parent);
-    progress.setObjectName(u"connectionSwitchProgress"_s);
-    progress.setWindowTitle(tr("Switching server"));
-    progress.setWindowModality(Qt::WindowModal);
-    progress.setRange(0, 0);
-    progress.setMinimumDuration(0);
-    progress.setAutoClose(false);
-    progress.setAutoReset(false);
-    progress.setCancelButtonText(tr("Cancel"));
-    auto *label = new QLabel(&progress);
-    label->setTextFormat(Qt::PlainText);
-    label->setWordWrap(true);
-    progress.setLabel(label);
-    m_connectionProgress = &progress;
+    // A confirmed session may still own its first-sync attempt; choosing
+    // another profile explicitly replaces it, as with any switch.
+    const bool confirmedSession = m_connection->state() == Connection::State::Connected;
+    if (isVisible() || (m_attempt && !confirmedSession) || m_connection->runtimeState().preparingProfile
+        || m_connection->attemptingConnection() || id.isEmpty() || !parent)
+        return;
     m_startupAutoConnectPending = false;
-    connect(this, &QDialog::accepted, &progress, &QDialog::accept);
-    connect(&progress, &QProgressDialog::canceled, &progress, &QDialog::reject);
-    connect(&progress, &QDialog::rejected, this, [this]
+    if (reloadProfiles(id, true) && selectedProfile() && selectedProfile()->id == id)
     {
-        if (m_waitingForSync)
-            disconnectProfile();
-    });
-
-    m_filter->clear();
-    if (!reloadProfiles(id))
-    {
-        m_connectionProgress = nullptr;
-        return QDialog::Rejected;
+        const auto &runtime = m_connection->runtimeState();
+        const bool reauthenticate = runtime.targetProfileId == id && runtime.lastFailure
+            && Connection::isAuthenticationFailure(*runtime.lastFailure);
+        connectProfile(reauthenticate, parent);
     }
-    if (!selectedProfile() || selectedProfile()->id != id)
-    {
-        showError(tr("This saved connection no longer exists. Choose another connection."));
-        m_connectionProgress = nullptr;
-        return QDialog::Rejected;
-    }
-    m_operationStatus.clear();
-    m_connectionStatus = tr("Connecting…");
-    refreshStatus();
-    QTimer::singleShot(0, &progress, [this, &progress]
-    {
-        if (!progress.isVisible())
-            return;
-        connectProfile();
-        // Credential entry may be canceled, or an already active profile reused.
-        if (!m_waitingForSync && progress.isVisible())
-            progress.reject();
-    });
-    const int result = progress.exec();
-    m_connectionProgress = nullptr;
-    return result;
 }
 
 void Remote::ConnectionManagerDialog::filterProfiles()
@@ -687,47 +793,77 @@ void Remote::ConnectionManagerDialog::filterProfiles()
     for (int row = 0; row < m_model->rowCount(); ++row)
     {
         const auto *profile = m_model->profileAt(row);
-        const QString text = profile->name + u' ' + serverProfileEndpoint(*profile);
-        const bool shown = text.contains(m_filter->text(), Qt::CaseInsensitive);
+        const bool shown = profileMatchesFilter(*profile, m_filter->text());
         m_servers->setRowHidden(row, !shown);
         if (shown && first < 0) first = row;
     }
-    if (!m_servers->currentIndex().isValid() || m_servers->isRowHidden(m_servers->currentIndex().row()))
-        m_servers->setCurrentIndex(first < 0 ? QModelIndex() : m_model->index(first));
+    m_noFilterMatches = (first < 0) && (m_model->rowCount() > 0);
+    if (!selectedProfileIndex().isValid())
+        m_servers->selectionModel()->setCurrentIndex(m_model->index(first), QItemSelectionModel::ClearAndSelect);
     updateSelection();
+}
+
+QModelIndex Remote::ConnectionManagerDialog::selectedProfileIndex() const
+{
+    if (!m_connection->runtimeState().profileLoadError.isEmpty())
+        return {};
+    const auto index = m_servers->selectionModel()->selectedIndexes().value(0);
+    return index.isValid() && !m_servers->isRowHidden(index.row()) ? index : QModelIndex();
 }
 
 const Remote::ServerProfile *Remote::ConnectionManagerDialog::selectedProfile() const
 {
-    return m_model->profileAt(m_servers->currentIndex().row());
+    return m_model->profileAt(selectedProfileIndex().row());
 }
 
 void Remote::ConnectionManagerDialog::updateSelection()
 {
     const auto *profile = selectedProfile();
     const bool selected = profile != nullptr;
-    const bool busy = m_waitingForSync || !m_repository.loadError().isEmpty();
+    const bool loadFailed = !m_connection->runtimeState().profileLoadError.isEmpty();
+    // A confirmed session that is still synchronizing keeps its flow ownership
+    // for this window (Disconnect, progress) even though the user may start a
+    // switch from another entry.
+    const bool sharedFlowActive = !m_attempt
+        && (m_connection->attemptingConnection() || m_connection->synchronizingData());
+    const bool externalAttempt = sharedFlowActive;
+    const bool busy = m_attempt || externalAttempt || loadFailed || m_connection->runtimeState().preparingProfile;
     const auto state = m_connection->state();
-    m_connectionProgressBar->setVisible(m_waitingForSync || (state == Connection::State::Connecting)
-        || (state == Connection::State::Authenticating) || (state == Connection::State::Reconnecting));
+    const bool selectedActive = profile && (m_activeProfileId == profile->id);
+    m_connectionProgressBar->setVisible(m_attempt || externalAttempt);
     const bool empty = m_model->rowCount() == 0;
-    m_servers->setVisible(!empty);
-    m_emptyState->setVisible(empty);
-    if (!m_repository.loadError().isEmpty())
-        m_emptyState->setText(tr("Saved connections could not be loaded. Close this window and retry after fixing the storage error."));
+    const bool showList = !loadFailed && !empty && !m_noFilterMatches;
+    m_servers->setVisible(showList);
+    m_emptyState->setVisible(!showList);
+    if (!showList)
+        m_emptyState->setText(loadFailed ? tr("Unable to read connection profiles.")
+            : empty ? tr("No saved connections yet.\nChoose Add to set up your qBittorrent WebAPI server.")
+            : tr("No connections match the filter."));
+    const bool canBrowse = !loadFailed && (m_model->rowCount() > 1);
+    m_filter->setVisible(canBrowse);
+    m_sort->setVisible(canBrowse);
+    m_retryRead->setVisible(loadFailed);
+    m_retryRead->setEnabled(loadFailed && !m_attempt);
     m_add->setEnabled(!busy);
     m_servers->setEnabled(!busy);
+    m_filter->setEnabled(!busy);
+    m_sort->setEnabled(!busy);
+    m_more->setEnabled(selected && !busy);
     m_edit->setEnabled(selected && !busy);
     m_remove->setEnabled(selected && !busy);
     m_default->setEnabled(selected && !busy && !profile->isDefault);
-    m_connect->setEnabled(m_waitingForSync || (selected && !busy));
-    const bool active = profile && (m_connection->state() == Connection::State::Connected)
-        && (m_activeProfileId == profile->id);
-    const bool needsReconnect = profile && (m_profileRequiringReconnect == profile->id);
-    m_connect->setText(m_waitingForSync ? tr("Cancel connection")
+    m_connect->setEnabled(m_attempt || externalAttempt || (selected && !busy && profile->configurationError.isEmpty()));
+    const bool active = selectedActive && m_connection->dataReady();
+    const bool needsReconnect = profile && !profile->id.isEmpty() && (m_profileRequiringReconnect == profile->id);
+    const bool needsReauthentication = profile && m_reauthenticationErrors.contains(profile->id);
+    m_connect->setText((m_attempt || externalAttempt) && state == Connection::State::Connected ? tr("Disconnect")
+        : (m_attempt || externalAttempt) && m_connection->reconnectAttempts() > 0 ? tr("Stop reconnecting")
+        : m_attempt || externalAttempt ? tr("Cancel connection") : needsReauthentication ? tr("Re-authenticate")
         : needsReconnect ? tr("Reconnect") : active ? tr("Use connection") : tr("Connect"));
     m_add->setDefault(empty && !busy);
-    m_connect->setDefault(selected && (!busy || m_waitingForSync));
+    m_connect->setDefault(selected && (!busy || m_attempt));
+    m_retryRead->setDefault(loadFailed && !m_attempt);
+    m_summary->setVisible(showList);
     if (profile)
     {
         QString summary = (profile->authentication == Authentication::ApiKey ? tr("API key")
@@ -739,7 +875,8 @@ void Remote::ConnectionManagerDialog::updateSelection()
         }
         if (needsReconnect)
             summary += u'\n' + tr("Settings changed. Reconnect to apply them.");
-        m_summary->setText(summary);
+        m_summary->setText(profile->configurationError.isEmpty() ? summary
+            : tr("Configuration abnormal") + u'\n' + profile->configurationError);
     }
     else
         m_summary->setText(tr("No connection selected."));
@@ -748,40 +885,92 @@ void Remote::ConnectionManagerDialog::updateSelection()
 
 void Remote::ConnectionManagerDialog::refreshStatus()
 {
-    m_status->setText(m_operationStatus.isEmpty() ? m_connectionStatus
-        : m_connectionStatus.isEmpty() ? m_operationStatus : m_connectionStatus + u'\n' + m_operationStatus);
-    if (m_connectionProgress)
+    const auto *profile = selectedProfile();
+    const auto *feedback = !m_attempt && m_feedback && profile
+        && hasSameProfileIdentity(m_feedback->profile, *profile) ? &*m_feedback : nullptr;
+    const bool showCertificate = feedback && !feedback->certificateDetails.isEmpty();
+    if (showCertificate)
     {
-        const auto *profile = selectedProfile();
-        const QString target = profile ? profile->name : QString();
-        m_connectionProgress->setLabelText(target + u'\n' + m_status->text());
+        if (m_certificateDetails->toPlainText() != feedback->certificateDetails)
+            m_certificateDetails->setPlainText(feedback->certificateDetails);
     }
+    else
+    {
+        m_certificateDetailsButton->setChecked(false);
+        m_certificateDetails->clear();
+    }
+    m_certificateDetailsButton->setVisible(showCertificate);
+
+    const QString loadError = m_connection->runtimeState().profileLoadError;
+    const QString &operation = loadError.isEmpty() ? m_operationStatus : loadError;
+    QString connectionStatus;
+    if (!loadError.isEmpty() && m_connection->state() == Connection::State::Connected)
+        connectionStatus = m_connectionStatus + u'\n'
+            + tr("Connection profile: %1").arg(m_connection->serverDisplayName());
+    QString target;
+    if (loadError.isEmpty())
+    {
+        if (m_attempt)
+        {
+            target = m_attempt->profile.name;
+            connectionStatus = m_attempt->status;
+            const QString heading = m_attempt->switching ? tr("Switching to %1…") : tr("Connection profile: %1");
+            connectionStatus.prepend(heading.arg(target) + u'\n');
+        }
+        else if (m_connection->attemptingConnection() || m_connection->synchronizingData())
+        {
+            // The list selection is only a browsing choice, not the shared target.
+            target = m_connection->serverDisplayName();
+            const auto &error = m_connection->runtimeState().errorMessage;
+            connectionStatus = error.isEmpty() ? m_connectionStatus : error;
+            connectionStatus += u'\n' + tr("Connection profile: %1").arg(target);
+        }
+        else if (m_connection->state() == Connection::State::Connected)
+        {
+            connectionStatus = m_connectionStatus;
+            connectionStatus += u'\n' + tr("Connection profile: %1").arg(m_connection->serverDisplayName());
+        }
+        else if (feedback)
+            connectionStatus = feedback->message;
+        else if (profile)
+        {
+            const auto rejected = m_reauthenticationErrors.constFind(profile->id);
+            if (rejected != m_reauthenticationErrors.cend())
+                connectionStatus = rejected->message;
+            else if (m_connection->runtimeState().targetProfileId == profile->id
+                && !m_connection->runtimeState().errorMessage.isEmpty())
+                connectionStatus = m_connection->runtimeState().errorMessage;
+            else if (m_connection->runtimeState().targetProfileId == profile->id
+                || m_activeProfileId == profile->id || m_connection->state() == Connection::State::Disconnected)
+                connectionStatus = m_connectionStatus;
+        }
+    }
+    m_status->setText(operation.isEmpty() ? connectionStatus
+        : connectionStatus.isEmpty() ? operation : connectionStatus + u'\n' + operation);
 }
+
 void Remote::ConnectionManagerDialog::addProfile()
 {
-    if (m_waitingForSync)
+    if (m_attempt || !m_repository.loadError().isEmpty())
         return;
     ServerProfile blank {.name = tr("New connection"), .isDefault = m_repository.profiles().isEmpty()};
     ProfileEditor editor(blank, std::nullopt, this);
     if (editor.exec() != QDialog::Accepted)
         return;
-    QString error;
     auto profile = editor.profile();
-    if (!m_repository.saveProfile(profile, {}, &error))
-    {
-        showError(error);
+    if (!saveEditedProfile(profile))
         return;
-    }
     if (!editor.secret().isEmpty())
         m_sessionCredentials.insert(profile.id, {profile.authentication, profile.username, editor.secret()});
-    reloadProfiles(profile.id);
     if (editor.connectAfterSave())
-        connectProfile();
+        selectProfile(profile.id);
+    else
+        reloadProfiles(profile.id);
 }
 void Remote::ConnectionManagerDialog::editProfile()
 {
     const auto *current = selectedProfile();
-    if (!current || m_waitingForSync)
+    if (!current || m_attempt)
         return;
     const ServerProfile original = *current;
     const auto credential = m_sessionCredentials.contains(original.id)
@@ -791,18 +980,16 @@ void Remote::ConnectionManagerDialog::editProfile()
     ProfileEditor editor(original, credential, this);
     if (editor.exec() != QDialog::Accepted)
         return;
-    QString error;
     auto profile = editor.profile();
     const ServerProfile submitted = profile;
     const QString secret = editor.secret();
     const bool credentialChanged = credential ? (credential->secret != secret) : !secret.isEmpty();
-    if (!m_repository.saveProfile(profile, {}, &error))
-    {
-        showError(error);
+    if (!saveEditedProfile(profile))
         return;
-    }
     const bool identityChanged = !hasSameCredentialIdentity(original, profile);
     const bool mergedIdentityChanged = !hasSameCredentialIdentity(submitted, profile);
+    if (credentialChanged)
+        m_reauthenticationErrors.remove(profile.id);
     QString credentialClearError;
     if (!mergedIdentityChanged && secret.isEmpty() && credential && profile.rememberCredentials && CredentialStore::isAvailable())
         m_repository.discardCredential(profile, &credentialClearError);
@@ -814,20 +1001,24 @@ void Remote::ConnectionManagerDialog::editProfile()
         m_sessionCredentials.remove(profile.id);
     else
         m_sessionCredentials.insert(profile.id, {profile.authentication, profile.username, secret});
-    reloadProfiles(profile.id);
+    if (editor.connectAfterSave() && !mergedIdentityChanged && credentialClearError.isEmpty())
+    {
+        selectProfile(profile.id);
+        return;
+    }
+    if (!reloadProfiles(profile.id))
+        return;
     if (mergedIdentityChanged)
         showError(tr("This connection's server address changed in another instance. Enter credentials again for the updated server."));
     if (!credentialClearError.isEmpty())
         showError(credentialClearError);
-    if (editor.connectAfterSave() && !mergedIdentityChanged && credentialClearError.isEmpty())
-        connectProfile();
 }
 void Remote::ConnectionManagerDialog::removeProfile()
 {
     const auto *current = selectedProfile();
-    if (!current || m_waitingForSync) return;
+    if (!current || m_attempt) return;
     const QString id = current->id;
-    const int row = m_servers->currentIndex().row();
+    const int row = selectedProfileIndex().row();
     const auto *neighbor = m_model->profileAt(row + 1 < m_model->rowCount() ? row + 1 : row - 1);
     const QString neighborId = neighbor ? neighbor->id : QString();
     QMessageBox confirmation(QMessageBox::Question, tr("Delete connection"), tr("Delete ‘%1’?").arg(current->name),
@@ -838,9 +1029,10 @@ void Remote::ConnectionManagerDialog::removeProfile()
         return;
     QString error;
     if (!m_repository.removeProfile(id, &error)) { showError(error); return; }
-    if ((id == m_activeProfileId) || (id == m_connectingProfileId))
+    if ((id == m_activeProfileId) || (m_attempt && id == m_attempt->profile.id))
         disconnectProfile();
     m_sessionCredentials.remove(id);
+    m_reauthenticationErrors.remove(id);
     if (m_profileRequiringReconnect == id) m_profileRequiringReconnect.clear();
     reloadProfiles(neighborId);
 }
@@ -848,13 +1040,13 @@ void Remote::ConnectionManagerDialog::setDefaultProfile()
 {
     const auto *current = selectedProfile(); if (!current) return; QString error; if (!m_repository.setDefaultProfile(current->id, &error)) showError(error); else reloadProfiles(current->id);
 }
-bool Remote::ConnectionManagerDialog::connectionOptions(const ServerProfile &profile, ConnectionOptions &options,
-    QString &error, std::optional<StoredCredential> &enteredCredential)
+bool Remote::ConnectionManagerDialog::connectionOptions(ServerProfile &profile, ConnectionOptions &options,
+    QString &error, std::optional<StoredCredential> &enteredCredential, const bool reauthenticate, bool &usedSavedCredential, QWidget *promptParent)
 {
     const bool usesPassword = profile.authentication == Authentication::UsernamePassword;
-    const bool hasSessionCredential = m_sessionCredentials.contains(profile.id);
-    auto credential = m_sessionCredentials.value(profile.id);
-    if (credential.secret.isEmpty() && profile.rememberCredentials && CredentialStore::isAvailable())
+    const bool hasSessionCredential = !reauthenticate && m_sessionCredentials.contains(profile.id);
+    auto credential = hasSessionCredential ? m_sessionCredentials.value(profile.id) : StoredCredential();
+    if (!reauthenticate && credential.secret.isEmpty() && profile.rememberCredentials && CredentialStore::isAvailable())
     {
         const auto stored = CredentialStore::get(profile.credentialReference, &error);
         if (stored)
@@ -862,37 +1054,40 @@ bool Remote::ConnectionManagerDialog::connectionOptions(const ServerProfile &pro
         else if (!error.isEmpty())
             return false;
     }
-    if (credential.secret.isEmpty() || (credential.authentication != profile.authentication)
-        || (usesPassword && (credential.username != profile.username)))
+    usedSavedCredential = !credential.secret.isEmpty() && (credential.authentication == profile.authentication)
+        && (!usesPassword || (credential.username == profile.username));
+    bool provided = true;
+    if (!usedSavedCredential)
     {
         bool accepted = false;
         const QString label = usesPassword ? tr("Password for %1 on %2:").arg(profile.username, profile.name)
             : tr("API key for %1:").arg(profile.name);
-        QWidget *promptParent = m_connectionProgress ? static_cast<QWidget *>(m_connectionProgress) : this;
         credential.secret = QInputDialog::getText(promptParent, tr("Remote connection"), label,
             QLineEdit::Password, {}, &accepted);
-        if (!accepted || credential.secret.isEmpty())
-            return false;
+        provided = accepted && !credential.secret.isEmpty();
         credential.authentication = profile.authentication;
         credential.username = profile.username;
-        enteredCredential = credential;
     }
-    else if (hasSessionCredential)
-        enteredCredential = credential;
-    // A credential prompt can stay open while another instance edits this profile.
-    if (!m_repository.reload(&error))
+    // Reload through the dialog so edits made while the prompt was open invalidate
+    // the old credential feedback and refresh the list, even on cancellation.
+    if (!reloadProfiles(profile.id))
         return false;
     const auto current = m_repository.profile(profile.id);
-    if (!current || !hasSameCredentialIdentity(profile, *current)
-        || profile.credentialRevision != current->credentialRevision)
+    if (!current || !current->configurationError.isEmpty() || !hasSameCredentialConfiguration(profile, *current))
     {
         m_sessionCredentials.remove(profile.id);
         if (m_activeProfileId == profile.id)
             m_profileRequiringReconnect = profile.id;
-        reloadProfiles(profile.id);
-        error = tr("This connection changed in another instance. Select it again before connecting.");
+        if (provided)
+            error = tr("This connection changed in another instance. Select it again before connecting.");
         return false;
     }
+    const auto *selected = selectedProfile();
+    if (!provided || !selected || selected->id != profile.id)
+        return false;
+    profile = *current;
+    if (!usedSavedCredential || hasSessionCredential)
+        enteredCredential = credential;
     options = {
         .baseUrl = QUrl(serverProfileEndpoint(profile)),
         .username = usesPassword ? profile.username : QString(),
@@ -901,137 +1096,228 @@ bool Remote::ConnectionManagerDialog::connectionOptions(const ServerProfile &pro
         .autoReconnect = profile.autoReconnect
     };
     options.profileName = profile.name;
+    options.profileId = profile.id;
     return true;
 }
-void Remote::ConnectionManagerDialog::connectProfile()
+void Remote::ConnectionManagerDialog::connectProfile(const bool reauthenticate, QWidget *inlineParent)
 {
     const auto *selected = selectedProfile();
-    if (!selected || m_waitingForSync)
+    if (!selected || (m_attempt && m_connection->state() != Connection::State::Connected))
         return;
     const QString selectedId = selected->id;
+    // Credential entry runs a nested event loop. Reserve before refreshing the
+    // list or prompting, without tearing down the current session.
+    if (!m_connection->reserveProfile())
+        return;
+    const auto release = qScopeGuard([this] { m_connection->releaseProfile(); });
+    // Only the labeled action may open the replacement prompt. Quick switching
+    // keeps its original credential flow.
+    if (!inlineParent && (m_reauthenticationErrors.contains(selectedId) != reauthenticate))
+        return;
     if (!reloadProfiles(selectedId))
         return;
     selected = selectedProfile();
-    if (!selected || selected->id != selectedId)
+    if (!selected || selected->id != selectedId || !selected->configurationError.isEmpty()
+        || (reauthenticate && !inlineParent && !m_reauthenticationErrors.contains(selectedId)))
         return;
-    const ServerProfile profile = *selected;
-    if ((m_connection->state() == Connection::State::Connected) && (m_activeProfileId == profile.id)
+    auto profile = *selected;
+    if (m_connection->dataReady() && (m_activeProfileId == profile.id)
         && (m_profileRequiringReconnect != profile.id))
     {
-        accept();
+        if (!inlineParent)
+            accept();
         return;
     }
     ConnectionOptions options;
     QString error;
     std::optional<StoredCredential> enteredCredential = std::nullopt;
-    if (!connectionOptions(profile, options, error, enteredCredential))
+    bool usedSavedCredential = false;
+    const bool replaceCredential = reauthenticate || m_reauthenticationErrors.contains(profile.id);
+    if (!connectionOptions(profile, options, error, enteredCredential, replaceCredential, usedSavedCredential,
+        inlineParent ? inlineParent : this))
     {
         if (!error.isEmpty())
-            showError(error);
+        {
+            if (inlineParent)
+                m_connection->setErrorMessage(error);
+            else
+                showError(error);
+        }
         return;
     }
-    m_enteredCredential = std::move(enteredCredential);
-    m_connectingProfileId = profile.id;
-    m_connectingProfile = profile;
-    m_waitingForSync = true;
-    m_operationStatus.clear();
-    m_connectionStatus = tr("Connecting to %1…").arg(profile.name);
-    updateSelection();
-    // A selected profile can use the same endpoint with a different identity.
-    if (m_connection->state() != Connection::State::Disconnected)
+    // A transport failure during the credential prompt may have started recovery.
+    if (m_connection->attemptingConnection())
+        return;
+    // Capture the switch before disconnecting clears the active profile.
+    const bool switching = m_connection->state() == Connection::State::Connected
+        && m_connection->runtimeState().targetProfileId != profile.id;
+    const bool retrying = m_connection->runtimeState().targetProfileId == profile.id
+        && (m_connection->state() == Connection::State::Failed
+            || m_connection->state() == Connection::State::AuthenticationRequired);
+    // Let the connection layer decide cache ownership. A retry of the same
+    // profile, endpoint and identity keeps its view; a switch never does.
+    if (!m_connection->canResumeSession(options))
         m_connection->disconnectFromServer();
-    m_connection->connectToServer(std::move(options));
+    m_attempt = ConnectionAttempt {std::move(profile), std::move(enteredCredential), tr("Connecting…"),
+        inlineParent != nullptr, switching, usedSavedCredential || reauthenticate};
+    m_feedback.reset();
+    m_operationStatus.clear();
+    updateSelection();
+    if (!inlineParent)
+        m_connect->setFocus();
+    m_connection->connectToServer(std::move(options), switching ? Connection::AttemptKind::Switch
+        : retrying ? Connection::AttemptKind::Retry : Connection::AttemptKind::Initial);
 }
 void Remote::ConnectionManagerDialog::disconnectProfile()
 {
-    m_enteredCredential.reset();
-    m_waitingForSync = false;
-    m_connectingProfileId.clear();
-    m_connectingProfile.reset();
+    m_attempt.reset();
+    m_feedback.reset();
     m_operationStatus.clear();
     m_connection->disconnectFromServer();
     m_connectionStatus = tr("Disconnected.");
     updateSelection();
 }
+
 void Remote::ConnectionManagerDialog::updateConnectionState(const Connection::State state)
 {
+    if (!m_connection->currentNotification())
+        return;
+    if (state == Connection::State::Disconnected)
+        m_attempt.reset();
     const int reconnectAttempts = m_connection->reconnectAttempts();
     const QString retryStatus = reconnectAttempts > 0
         ? tr("Retrying (%1/%2)…").arg(reconnectAttempts).arg(m_connection->maxReconnectAttempts()) : QString();
+    QString &status = m_attempt ? m_attempt->status : m_connectionStatus;
     switch (state)
     {
     case Connection::State::Disconnected:
-        m_connectionStatus = tr("Disconnected.");
+        status = tr("Disconnected.");
         break;
     case Connection::State::Connecting:
-        m_connectionStatus = !retryStatus.isEmpty() ? retryStatus
-            : !m_waitingForSync && !m_activeProfileId.isEmpty()
+        status = !retryStatus.isEmpty() ? retryStatus
+            : !m_attempt && !m_activeProfileId.isEmpty()
                 ? tr("Connection interrupted. Reconnecting…") : tr("Connecting…");
         break;
     case Connection::State::Authenticating:
-        m_connectionStatus = !retryStatus.isEmpty() ? retryStatus
-            : !m_waitingForSync && !m_activeProfileId.isEmpty()
+        status = !retryStatus.isEmpty() ? retryStatus
+            : !m_attempt && !m_activeProfileId.isEmpty()
                 ? tr("Reconnecting… Authenticating…") : tr("Authenticating…");
         break;
     case Connection::State::Connected:
     {
-        const QString profileId = m_waitingForSync ? m_connectingProfileId : m_activeProfileId;
-        const auto profile = m_repository.profile(profileId);
-        m_connectionStatus = m_waitingForSync ? tr("Synchronizing…")
+        const auto profile = m_repository.profile(m_activeProfileId);
+        status = !m_connection->dataReady() ? tr("Connected · Synchronizing…")
+            : m_attempt ? tr("Synchronizing…")
             : profile ? tr("Connected to %1.").arg(profile->name) : tr("Connected and synchronized.");
         break;
     }
     case Connection::State::Reconnecting:
-        m_connectionStatus = retryStatus.isEmpty() ? tr("Connection interrupted. Reconnecting…") : retryStatus;
+        status = retryStatus.isEmpty() ? tr("Connection interrupted. Reconnecting…") : retryStatus;
         break;
     case Connection::State::AuthenticationRequired:
-        m_connectionStatus = tr("Authentication required.");
+        status = tr("Authentication required.");
         break;
     case Connection::State::Failed:
-        m_connectionStatus = tr("Connection failed.");
+        status = tr("Connection failed.");
         break;
     }
     updateSelection();
-    refreshStatus();
 }
+
+void Remote::ConnectionManagerDialog::onConnectionError(const Connection::Failure failure, const QString &message)
+{
+    if (!m_connection->currentNotification())
+        return;
+    if (m_connection->state() == Connection::State::Reconnecting)
+    {
+        (m_attempt ? m_attempt->status : m_connectionStatus) = message;
+        refreshStatus();
+        return;
+    }
+
+    const auto attempt = std::exchange(m_attempt, std::nullopt);
+    const auto *profile = attempt ? &attempt->profile : m_activeProfile ? &*m_activeProfile : nullptr;
+    QString visibleMessage = message;
+    if (profile && failure == Connection::Failure::InvalidCredentials)
+    {
+        QString credentialError;
+        const bool discarded = discardAuthenticationCredential(*profile, credentialError);
+        if (!discarded)
+            visibleMessage += u" "_s + credentialError;
+        if (attempt && attempt->reauthenticateIfRejected)
+        {
+            // Removing a stored credential advances its revision; bind the prompt to the resulting snapshot.
+            const auto rejected = discarded ? m_repository.profile(profile->id).value_or(*profile) : *profile;
+            m_reauthenticationErrors.insert(profile->id, {rejected, tr("Authentication failed.") + u" "_s + visibleMessage});
+            updateSelection();
+            return;
+        }
+    }
+    if (profile)
+    {
+        QString details;
+        if (attempt && failure == Connection::Failure::TLSCertificate)
+        {
+            details = message + u"\n\n"_s + tr("Check the server certificate chain and your system's certificate trust settings.");
+            visibleMessage = tr("TLS certificate verification failed.");
+        }
+        else if (failure == Connection::Failure::Transport)
+            visibleMessage.prepend(tr("Connection profile: %1").arg(profile->name) + u'\n');
+        m_feedback = ConnectionFeedback {*profile, std::move(visibleMessage), std::move(details)};
+    }
+    updateSelection();
+}
+
 void Remote::ConnectionManagerDialog::onSynchronized()
 {
-    if (!m_waitingForSync)
+    if (!m_connection->currentNotification())
         return;
-    m_waitingForSync = false;
-    m_activeProfileId = m_connectingProfileId;
-    m_activeProfile = m_connectingProfile;
+    const auto attempt = std::exchange(m_attempt, std::nullopt);
+    if (!attempt)
+    {
+        // An observing manager must follow shared readiness without accepting
+        // itself or writing recent/credentials for someone else's attempt.
+        if (m_connection->dataReady())
+        {
+            m_connectionStatus = tr("Connected and synchronized.");
+            updateSelection();
+        }
+        return;
+    }
+    m_activeProfile = attempt->profile;
+    m_activeProfileId = attempt->profile.id;
+    m_reauthenticationErrors.remove(m_activeProfileId);
     const QString connectedProfileId = m_activeProfileId;
     QStringList warnings;
     QString credentialError;
-    if (m_enteredCredential && m_activeProfile)
+    if (attempt->pendingCredential)
     {
-        if (rememberCredential(*m_activeProfile, *m_enteredCredential, credentialError))
-            m_activeProfile = m_repository.profile(m_activeProfileId);
+        if (rememberCredential(attempt->profile, *attempt->pendingCredential, credentialError))
+            m_activeProfile = m_repository.profile(connectedProfileId);
         else
             warnings.append(tr("Connected, but the credential could not be saved. %1").arg(credentialError));
     }
-    m_enteredCredential.reset();
-    m_connectingProfileId.clear();
-    m_connectingProfile.reset();
     QString settingsError;
-    if (!m_repository.setRecentProfileId(m_activeProfileId, &settingsError))
+    if (!m_repository.setRecentProfileId(connectedProfileId, &settingsError))
         warnings.append(tr("Connected, but Qbitra could not remember the last server. %1").arg(settingsError));
     m_profileRequiringReconnect.clear();
-    updateSelection();
     m_connectionStatus = tr("Connected and synchronized.");
-    refreshStatus();
+    updateSelection();
     if (!warnings.isEmpty())
-        showError(warnings.join(u"\n\n"_s));
-    if ((m_connection->state() == Connection::State::Connected) && (m_activeProfileId == connectedProfileId))
+    {
+        if (attempt->inlineAttempt)
+            m_connection->setErrorMessage(warnings.join(u"\n\n"_s));
+        else
+            showError(warnings.join(u"\n\n"_s));
+    }
+    if (!attempt->inlineAttempt && m_connection->dataReady() && (m_activeProfileId == connectedProfileId))
         accept();
 }
 void Remote::ConnectionManagerDialog::showError(const QString &message)
 {
     m_operationStatus = message;
     refreshStatus();
-    QWidget *promptParent = m_connectionProgress ? static_cast<QWidget *>(m_connectionProgress) : this;
-    QMessageBox box(QMessageBox::Warning, tr("Remote connection"), message, QMessageBox::Ok, promptParent);
+    QMessageBox box(QMessageBox::Warning, tr("Remote connection"), message, QMessageBox::Ok, this);
     box.setTextFormat(Qt::PlainText);
     box.exec();
 }
